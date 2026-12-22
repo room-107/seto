@@ -15,10 +15,13 @@ SETO
 
 ## 소개
 
-SETO는 자주 쓰는 라이브러리, 프레임워크, 데이터베이스의 버전마다 알려진 취약점이 몇 건 걸리는지,
-어느 버전으로 올리면 안전한지를 패키지 하나에 표 하나로 보여줍니다.
+SETO는 자주 쓰는 라이브러리, 프레임워크, 언어, 데이터베이스의 버전마다 알려진 취약점이 몇 건 걸리는지,
+알려진 취약점이 없는 버전은 어느 것인지를 패키지 하나에 표 하나로 보여줍니다.
 
-- 대상 211개: npm, Maven, PyPI, Packagist, RubyGems, Go, crates.io, NuGet, PostgreSQL
+공개 데이터에 등록된 취약점만 다룹니다. 취약점이 없다고 나와도 안전하다는 뜻은 아닙니다.
+
+- 대상 221개: npm, Maven, PyPI, Packagist, RubyGems, Go, crates.io, NuGet,
+  언어(PHP, Node.js, Python, Ruby, Go), PostgreSQL, nginx
 - 취약점마다 심각도, CVSS, EPSS, 실제 공격 여부(CISA KEV)
 - 한국어, 영어, 일본어
 - 정적 사이트이고 데이터는 하루에 한 번 갱신합니다
