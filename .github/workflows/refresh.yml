@@ -1,0 +1,53 @@
+# 하루 한 번 데이터를 다시 수집해 저장소에 올린다. 배포는 하지 않는다.
+# 검증이나 테스트가 실패하면 커밋하지 않으므로 기존 데이터가 그대로 남는다.
+name: 데이터 갱신
+
+on:
+  schedule:
+    - cron: '17 19 * * *' # 매일 04:17 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # 일부 패키지가 실패해도 그 패키지만 기존 데이터를 유지하고 계속한다.
+      - name: 수집
+        run: pnpm collect || echo "::warning::일부 패키지 수집에 실패해 기존 데이터를 유지했습니다"
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+      - name: 출처와 대조
+        run: pnpm verify
+
+      - run: pnpm check
+      - run: pnpm test:unit
+      - run: pnpm build
+
+      - name: 바뀐 데이터 커밋
+        run: |
+          if git diff --quiet -- static/data; then
+            echo "바뀐 데이터가 없습니다"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static/data
+          git commit -m "데이터 갱신 $(date -u +%F)"
+          git push

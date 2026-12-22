@@ -1,0 +1,192 @@
+/**
+ * 수집한 표가 출처의 답과 같은지 확인한다. 패키지마다 버전 3개(최신 정식, 취약점이 가장 많은 버전, 가운데 버전)를
+ * 골라 출처에 버전을 지정해 묻고, 표의 취약점 집합과 비교한다.
+ *   node scripts/verify.ts [--only npm/next,...]
+ */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
+import { inInterval } from '#lib/judge/affected.ts';
+import type { VersionScheme } from '#lib/versions/scheme.ts';
+import { targets } from '../seto.config.ts';
+import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
+
+const DATA_DIR = path.join(import.meta.dirname, '../static/data');
+
+/**
+ * 데이터베이스·서버는 제조사가 지원이 끝난 계열을 공지에 적지 않는다.
+ * 그래서 가장 새로운 세 계열에서 최신 버전, 다음 계열의 첫 버전, 그다음 계열의 가운데 버전을 고른다.
+ */
+function pickSupportedVersions(data: PackageData): VersionEntry[] {
+	const lines = [...new Set(data.versions.map((entry) => entry.line))];
+	const inLine = (line: string) => data.versions.filter((entry) => entry.line === line);
+	const [second, third] = [inLine(lines[1] ?? ''), inLine(lines[2] ?? '')];
+	return [data.versions[0], second.at(-1), third[Math.floor(third.length / 2)]].filter(
+		(entry) => entry !== undefined
+	);
+}
+
+function pickVersions(data: PackageData): VersionEntry[] {
+	if (data.ecosystem === 'db') return pickSupportedVersions(data);
+	const stable = data.versions.filter((entry) => !entry.prerelease);
+	const mostAffected = stable.reduce((top, entry) =>
+		entry.vulns.length > top.vulns.length ? entry : top
+	);
+	const candidates = [
+		stable[0],
+		mostAffected,
+		stable[Math.floor(stable.length / 2)],
+		stable[Math.floor(stable.length / 4)],
+		stable[stable.length - 1]
+	];
+	return [...new Set(candidates)].slice(0, 3);
+}
+
+/**
+ * GitHub은 고쳐지지 않은 취약점에 "여기까지 영향받는다"는 상한을 따로 적는다(last_known_affected_version_range).
+ * OSV의 버전 조회는 이 값을 보지 않아서 상한 위 버전도 해당한다고 답한다. 표는 상한을 따르므로 이 차이는 예외로 센다.
+ */
+function isAboveKnownUpperBound(
+	version: string,
+	vulnerability: Vulnerability | undefined,
+	scheme: VersionScheme
+): boolean {
+	const normalized = scheme.normalize(version);
+	if (!normalized || !vulnerability) return false;
+	return vulnerability.intervals.some(
+		({ introduced, before, lastAffected }) =>
+			(before !== undefined || lastAffected !== undefined) &&
+			inInterval(normalized, { introduced }, scheme)
+	);
+}
+
+const at = process.argv.indexOf('--only');
+const only = at < 0 ? undefined : new Set(process.argv[at + 1]?.split(','));
+let mismatches = 0;
+let exceptions = 0;
+let checked = 0;
+let relatedChecked = 0;
+let relatedMismatches = 0;
+let relatedExceptions = 0;
+
+for (const target of targets) {
+	const key = `${target.ecosystem}/${target.slug ?? target.name}`;
+	if (only ? !only.has(key) : target.excluded) continue;
+	const ecosystem = ECOSYSTEMS[target.ecosystem];
+	if (!ecosystem) continue;
+	const data = JSON.parse(await readFile(path.join(DATA_DIR, `${key}.json`), 'utf8')) as PackageData;
+	const indexOfId = new Map<string, number>();
+	data.vulnerabilities.forEach((vulnerability, index) => {
+		for (const id of [vulnerability.id, vulnerability.sourceId, ...vulnerability.aliases]) {
+			indexOfId.set(id, index);
+		}
+	});
+
+	// 같이 설치되는 패키지의 취약점도 표에 합쳤으므로, 그 버전에 정해진 패키지 버전으로도 묻는다.
+	const pinnedOf = new Map(
+		data.bundled
+			? (await ecosystem.listReleases(target.name)).releases.map((release) => [
+					release.version,
+					release.pinned ?? {}
+				])
+			: []
+	);
+	const askSource = async (version: string): Promise<string[]> => {
+		const own = await ecosystem.queryAffectedIds(target.name, version);
+		const pinned = pinnedOf.get(version) ?? {};
+		const bundled = await Promise.all(
+			(data.bundled ?? [])
+				.filter((name) => pinned[name])
+				.map((name) => ecosystem.queryAffectedIds(name, pinned[name]))
+		);
+		// 같은 취약점이 두 패키지에 있으면 번호가 겹친다. 표에서 하나로 세므로 한 번만 센다.
+		const shown = (id: string) => data.vulnerabilities[indexOfId.get(id) ?? -1]?.id ?? id;
+		return [...new Set([...own, ...bundled.flat()].map(shown))];
+	};
+
+	for (const entry of pickVersions(data)) {
+		const sourceIds = await askSource(entry.version);
+		const fromSource = new Set(sourceIds.map((id) => indexOfId.get(id)));
+		const inTable = new Set(entry.vulns);
+		const notInTable = sourceIds.filter((id) => !inTable.has(indexOfId.get(id) ?? -1));
+		const expected = notInTable.filter((id) =>
+			isAboveKnownUpperBound(
+				entry.version,
+				data.vulnerabilities[indexOfId.get(id) ?? -1],
+				ecosystem.scheme(target.name)
+			)
+		);
+		const missing = notInTable.filter((id) => !expected.includes(id));
+		// Go의 vN.x.y+incompatible은 기본 경로에 올라간 버전이다. OSV는 기본 경로의 범위만 보지만,
+		// 같은 번호의 /vN 경로 범위가 적용되는 게 실제 코드와 맞다(chi v4.0.4+incompatible). 이 차이는 예외로 센다.
+		// 그 메이저의 /vN 경로가 실제로 있을 때만이다. docker처럼 /vN 경로가 없으면 예외가 아니다.
+		const incompatible =
+			target.ecosystem === 'go' &&
+			entry.version.includes('+incompatible') &&
+			data.versions.some(
+				(other) => other.line === entry.line && !other.version.includes('+incompatible')
+			);
+		const extraAll = entry.vulns
+			.filter((index) => !fromSource.has(index))
+			.map((index) => data.vulnerabilities[index].id);
+		const extra = incompatible ? [] : extraAll;
+		if (incompatible) expected.push(...extraAll);
+		checked++;
+		if (missing.length || extra.length) {
+			mismatches++;
+			console.log(`불일치 ${key} ${entry.version}: 표에 없음 [${missing}] 표에만 있음 [${extra}]`);
+		} else if (expected.length) {
+			exceptions++;
+			console.log(`예외 ${key} ${entry.version}: 알려진 상한 또는 Go 경로 차이 [${expected}]`);
+		} else {
+			console.log(`일치 ${key} ${entry.version}: ${entry.vulns.length}건`);
+		}
+	}
+
+	// 함께 배포되는 관련 패키지: 같은 버전들로 출처에 묻고 표의 관련 패키지 칸과 비교한다.
+	for (const pkg of data.related.filter((related) => related.lockstep)) {
+		const scheme = ecosystem.scheme(pkg.name);
+		const published = new Set(
+			(await ecosystem.listReleases(pkg.name)).releases
+				.map((release) => scheme.normalize(release.version))
+				.filter((version) => version !== undefined)
+		);
+		const relatedIndex = new Map<string, number>();
+		pkg.vulnerabilities.forEach((vulnerability, index) => {
+			for (const id of [vulnerability.id, vulnerability.sourceId, ...vulnerability.aliases]) {
+				relatedIndex.set(id, index);
+			}
+		});
+		for (const entry of pickVersions(data)) {
+			const normalized = scheme.normalize(entry.version);
+			if (!normalized || !published.has(normalized)) continue;
+			const sourceIds = await ecosystem.queryAffectedIds(pkg.name, entry.version);
+			const fromSource = new Set(sourceIds.map((id) => relatedIndex.get(id) ?? -1));
+			const inTable = new Set(entry.related?.[pkg.name] ?? []);
+			const notInTable = sourceIds.filter((id) => !inTable.has(relatedIndex.get(id) ?? -1));
+			const expected = notInTable.filter((id) =>
+				isAboveKnownUpperBound(
+					entry.version,
+					pkg.vulnerabilities[relatedIndex.get(id) ?? -1],
+					scheme
+				)
+			);
+			const missing = notInTable.filter((id) => !expected.includes(id));
+			const extra = [...inTable].filter((index) => !fromSource.has(index));
+			relatedChecked++;
+			if (expected.length) relatedExceptions++;
+			if (missing.length || extra.length) {
+				relatedMismatches++;
+				console.log(
+					`불일치 ${key} ${entry.version} 관련 ${pkg.name}: 표에 없음 [${missing}] 표에만 있음 [${extra.map((index) => pkg.vulnerabilities[index].id)}]`
+				);
+			}
+		}
+	}
+}
+
+console.log(`버전 ${checked}개 확인, 불일치 ${mismatches}개, 알려진 상한 예외 ${exceptions}개`);
+console.log(
+	`함께 배포되는 관련 패키지 ${relatedChecked}건 확인, 불일치 ${relatedMismatches}건, 알려진 상한 예외 ${relatedExceptions}건`
+);
+if (mismatches || relatedMismatches) process.exitCode = 1;

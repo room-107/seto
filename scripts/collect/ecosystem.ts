@@ -1,0 +1,48 @@
+import type { Vulnerability } from '#lib/data/types.ts';
+import type { VersionScheme } from '#lib/versions/scheme.ts';
+import type { EpssScores } from './epss.ts';
+import { queryPackage, queryVersion } from './osv.ts';
+import { toVulnerabilities } from './osv-vulnerabilities.ts';
+
+export type Release = {
+	version: string;
+	released: string;
+	/** 이 버전을 설치하면 같이 설치되며 버전이 하나로 정해진 의존 패키지. 이름 → 버전. npm만 준다. */
+	pinned?: Record<string, string>;
+};
+
+export type ReleaseList = { releases: Release[]; latest?: string };
+
+/** 종류(npm, Maven 등)마다 다른 수집 방법. 나머지 과정은 종류를 모른다. */
+export type Ecosystem = {
+	/** 대부분은 종류마다 하나지만, 데이터베이스는 제품마다 계열 규칙이 다르다. */
+	scheme(name: string): VersionScheme;
+	listReleases(name: string): Promise<ReleaseList>;
+	loadVulnerabilities(name: string, epss: EpssScores): Promise<Vulnerability[]>;
+	registryUrl(name: string): string;
+	/** 출처에 버전을 지정해 물었을 때 해당한다고 답하는 취약점 번호. 검증에 쓴다. */
+	queryAffectedIds(name: string, version: string): Promise<string[]>;
+};
+
+type OsvBacked = Pick<Ecosystem, 'loadVulnerabilities' | 'queryAffectedIds'>;
+
+/** OSV에서 취약점을 받는 종류가 같이 쓰는 부분. */
+export function osvBacked(
+	osvEcosystem: string,
+	scheme: VersionScheme,
+	sameName: (a: string, b: string) => boolean = (a, b) => a === b
+): OsvBacked {
+	return {
+		async loadVulnerabilities(name, epss) {
+			return toVulnerabilities(await queryPackage(osvEcosystem, name), {
+				matches: (pkg) => pkg.ecosystem === osvEcosystem && sameName(pkg.name, name),
+				scheme,
+				epss
+			});
+		},
+		async queryAffectedIds(name, version) {
+			const records = await queryVersion(osvEcosystem, name, version);
+			return records.filter((record) => !record.withdrawn).map((record) => record.id);
+		}
+	};
+}

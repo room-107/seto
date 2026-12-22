@@ -1,0 +1,99 @@
+/**
+ * 대상 패키지를 수집해 static/data에 패키지별 JSON과 목록(index.json)을 쓴다.
+ *   node scripts/collect.ts                 전부
+ *   node scripts/collect.ts --only npm/next  일부만(쉼표로 여러 개)
+ * 한 패키지가 실패하면 그 패키지만 기존 파일을 그대로 둔다.
+ * 설정에서 excluded로 표시한 대상은 목록에 넣지 않는다. --only로 이름을 대면 검증용 파일만 만든다.
+ */
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { BrandIconData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
+import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
+import { buildPackage, type SharedSources } from './collect/build-package.ts';
+import { loadCweNames } from './collect/cwe.ts';
+import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
+import { loadEpss } from './collect/epss.ts';
+import { findIcon } from './collect/icons.ts';
+import { loadKev } from './collect/kev.ts';
+import { buildTranslatedFiles } from './translate/build.ts';
+
+const DATA_DIR = path.join(import.meta.dirname, '../static/data');
+const INDEX_FILE = path.join(DATA_DIR, 'index.json');
+
+const keyOf = (item: { ecosystem: string; slug?: string; name: string }) =>
+	`${item.ecosystem}/${item.slug ?? item.name}`;
+
+async function readIndex(): Promise<SiteIndex> {
+	try {
+		return JSON.parse(await readFile(INDEX_FILE, 'utf8')) as SiteIndex;
+	} catch {
+		return { packages: [], icons: {} };
+	}
+}
+
+function parseOnly(argv: string[]): Set<string> | undefined {
+	const at = argv.indexOf('--only');
+	return at < 0 ? undefined : new Set(argv[at + 1]?.split(',') ?? []);
+}
+
+async function collect(target: Target, sources: SharedSources) {
+	const ecosystem = ECOSYSTEMS[target.ecosystem];
+	if (!ecosystem) throw new Error(`${target.ecosystem} 수집 모듈이 없다`);
+	const built = await buildPackage(target, ecosystem, sources);
+	const file = path.join(DATA_DIR, `${keyOf(target)}.json`);
+	await mkdir(path.dirname(file), { recursive: true });
+	await writeFile(file, JSON.stringify(built.data));
+	return built.summary;
+}
+
+const duplicates = findDuplicateSlugs(targets);
+if (duplicates.length) throw new Error(`주소 이름이 겹친다: ${duplicates.join(', ')}`);
+const fileLike = findFileLikeSlugs(targets);
+if (fileLike.length) throw new Error(`주소 이름이 파일처럼 보인다: ${fileLike.join(', ')}`);
+
+const only = parseOnly(process.argv);
+const previous = new Map((await readIndex()).packages.map((summary) => [keyOf(summary), summary]));
+const [epss, kev, cweNames] = await Promise.all([loadEpss(), loadKev(), loadCweNames()]);
+const sources: SharedSources = { epss, kev, cweNames };
+
+const failures: string[] = [];
+const results = await Promise.all(
+	targets.map(async (target): Promise<PackageSummary | undefined> => {
+		const key = keyOf(target);
+		if (target.excluded) {
+			if (only?.has(key)) await collect(target, sources);
+			else await rm(path.join(DATA_DIR, `${key}.json`), { force: true });
+			return undefined;
+		}
+		if (only && !only.has(key)) return previous.get(key);
+		try {
+			const summary = await collect(target, sources);
+			console.log(`${key}: 버전 ${summary.stableCount + summary.prereleaseCount}개, 취약점 ${summary.total}건`);
+			return summary;
+		} catch (error) {
+			failures.push(`${key}: ${error instanceof Error ? error.message : String(error)}`);
+			return previous.get(key);
+		}
+	})
+);
+
+const packages = results.filter((summary) => summary !== undefined);
+const icons: Record<string, BrandIconData> = {};
+for (const { icon } of packages) {
+	if (!icon || icons[icon]) continue;
+	const found = findIcon(icon);
+	if (found) icons[icon] = found;
+	else console.warn(`simple-icons에 ${icon}이 없다. SETO 로고로 표시한다.`);
+}
+await mkdir(DATA_DIR, { recursive: true });
+await writeFile(INDEX_FILE, JSON.stringify({ packages, icons } satisfies SiteIndex));
+
+// 원문이 바뀐 항목의 옛 번역이 화면에 남지 않게, 화면용 번역 파일을 지금 데이터에 맞춰 다시 만든다.
+for (const { language, translated, total } of await buildTranslatedFiles()) {
+	console.log(`번역 ${language}: ${translated}/${total}건`);
+}
+
+if (failures.length) {
+	console.error(`실패 ${failures.length}건. 기존 데이터를 유지했다.\n${failures.join('\n')}`);
+	process.exitCode = 1;
+}
