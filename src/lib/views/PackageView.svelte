@@ -6,6 +6,7 @@
 		PackageSummary,
 		VersionEntry
 	} from '#lib/data/types.ts';
+	import emptySearch from '#lib/assets/empty-search.png';
 	import {
 		Button,
 		EmptyState,
@@ -90,7 +91,7 @@
 	]);
 </script>
 
-<main class="container">
+<main class="container fill">
 	<Panel>
 		<div class="heading">
 			<PackageLogo {icon} size="lg" />
@@ -137,7 +138,7 @@
 		</Panel>
 	{/if}
 
-	<Panel>
+	<Panel fill>
 		<Toolbar title={m.package.versions} count={data ? visible.length : undefined}>
 			<SearchField label={m.package.search} value={query.q} oninput={(q) => onpatch({ q })} />
 			<Select
@@ -176,7 +177,7 @@
 				onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
 			/>
 		{:else}
-			<EmptyState message={m.package.empty}>
+			<EmptyState message={m.package.empty} image={emptySearch}>
 				<Button
 					variant="text"
 					onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: true })}

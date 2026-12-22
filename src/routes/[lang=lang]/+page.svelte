@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import emptySearch from '#lib/assets/empty-search.png';
 	import {
 		Button,
 		EmptyState,
@@ -102,7 +103,7 @@
 />
 
 {#snippet content()}
-	<main class="container">
+	<main class="container fill">
 		<Panel>
 			<h1>{m.home.heading}</h1>
 			<p class="lead">{m.home.lead}</p>
@@ -131,7 +132,7 @@
 			</div>
 		</Panel>
 
-		<Panel>
+		<Panel fill>
 			<Toolbar title={m.home.packages} count={matches.length} />
 			{#if matches.length}
 				<TableScroll label={m.home.tableLabel}>
@@ -153,7 +154,7 @@
 					</tbody>
 				</TableScroll>
 			{:else}
-				<EmptyState message={m.home.empty}>
+				<EmptyState message={m.home.empty} image={emptySearch}>
 					<Button variant="text" onclick={() => patch({ q: '', role: '', lang: '' })}>
 						{m.common.reset}
 					</Button>

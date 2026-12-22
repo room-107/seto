@@ -50,6 +50,14 @@ h2 {
 	padding-inline: var(--page-gutter);
 }
 
+/* 화면 높이가 남으면 본문이 채운다. 안의 판에 fill을 주면 그 판이 나머지를 차지한다. */
+.container.fill {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
 .sr-only {
 	position: absolute;
 	width: 1px;

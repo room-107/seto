@@ -87,6 +87,8 @@
 
 	/* 좁은 내용이 줄을 벗어나 넓어지지 않게 한다. */
 	.content {
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
 	}
 

@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import emptySearch from '#lib/assets/empty-search.png';
 	import preview from '#storybook/preview.ts';
 	import Button from './Button.svelte';
 	import EmptyState from './EmptyState.svelte';
@@ -14,5 +15,9 @@
 <Story name="Message only" />
 
 <Story name="With action">
+	<Button variant="text">검색과 필터 지우기</Button>
+</Story>
+
+<Story name="With image" args={{ image: emptySearch }}>
 	<Button variant="text">검색과 필터 지우기</Button>
 </Story>
