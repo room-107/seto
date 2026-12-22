@@ -1,7 +1,10 @@
 import semver from 'semver';
 import { mergeSpecs } from '#lib/judge/affected.ts';
 import { covers, restrict, type Bounds } from '#lib/judge/module-bounds.ts';
+import type { Lifecycle } from '#lib/judge/lifecycle.ts';
+import { dottedScheme } from '#lib/versions/dotted.ts';
 import { npmScheme } from '#lib/versions/npm.ts';
+import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { osvBacked, type Ecosystem } from '../ecosystem.ts';
 import { HttpError, request, requestJson } from '../http.ts';
 
@@ -71,9 +74,48 @@ async function moduleBounds(name: string): Promise<Map<string, Bounds>> {
 
 const osv = osvBacked('Go', npmScheme);
 
+/**
+ * Go 자체. 취약점 목록에는 표준 라이브러리(stdlib)와 도구(toolchain)로 나뉘어 있고 둘 다 Go 릴리스 번호를 쓴다.
+ * 모듈 프록시에 없어서 릴리스 목록은 따로 받고, 계열은 1.27처럼 두 자리다.
+ * 범위의 경계는 `1.16.0-0`(1.16의 시험판부터), `1.21.0-rc.4`처럼 시험판으로 적히기도 한다.
+ * 표에는 정식 버전만 있으므로 붙임표 뒤를 떼고 읽는다. 1.21.0-0 이상 1.21.0-rc.4 미만은 정식 버전이 없는 빈 범위가 된다.
+ */
+const RUNTIME_PACKAGES = ['stdlib', 'toolchain'];
+const dotted = dottedScheme();
+const runtimeScheme: VersionScheme = {
+	...dotted,
+	normalize: (version) => dotted.normalize(version.trim().replace(/-.*$/, ''))
+};
+const runtimeOsv = osvBacked('Go', runtimeScheme);
+const isRuntime = (name: string) => RUNTIME_PACKAGES.includes(name);
+
+type RuntimeReleases = { versions: Record<string, { name: string; date: string }> };
+
+async function listRuntimeReleases(name: string) {
+	const data = await requestJson<RuntimeReleases>(
+		'https://raw.githubusercontent.com/endoflife-date/release-data/main/releases/go.json'
+	);
+	return {
+		releases: Object.values(data.versions).map((version) => ({
+			version: version.name,
+			released: version.date,
+			// Go를 설치하면 같은 번호의 도구가 같이 온다. 도구의 취약점을 본체에 합친다.
+			...(name === 'stdlib' ? { pinned: { toolchain: version.name } } : {})
+		}))
+	};
+}
+
 export const go: Ecosystem = {
-	scheme: () => npmScheme,
+	scheme: (name) => (isRuntime(name) ? runtimeScheme : npmScheme),
+	async endOfLife(name): Promise<Lifecycle> {
+		if (!isRuntime(name)) return {};
+		const cycles = await requestJson<{ cycle: string; eol: string | boolean }[]>(
+			'https://endoflife.date/api/go.json'
+		);
+		return Object.fromEntries(cycles.map(({ cycle, eol }) => [String(cycle), eol]));
+	},
 	async listReleases(name) {
+		if (isRuntime(name)) return listRuntimeReleases(name);
 		const perModule = await Promise.all(
 			modulesOf(name).map(async (module) => {
 				const tags = await listTags(module);
@@ -103,6 +145,7 @@ export const go: Ecosystem = {
 		};
 	},
 	async loadVulnerabilities(name, epss) {
+		if (isRuntime(name)) return runtimeOsv.loadVulnerabilities(name, epss);
 		const bounds = await moduleBounds(name);
 		const perModule = await Promise.all(
 			[...bounds].map(async ([module, range]) =>
@@ -134,8 +177,9 @@ export const go: Ecosystem = {
 			(a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id)
 		);
 	},
-	registryUrl: (name) => `https://pkg.go.dev/${name}`,
+	registryUrl: (name) => (isRuntime(name) ? 'https://pkg.go.dev/std' : `https://pkg.go.dev/${name}`),
 	queryAffectedIds(name, version) {
+		if (isRuntime(name)) return runtimeOsv.queryAffectedIds(name, version);
 		const module = moduleOf(name, version);
 		return osv.queryAffectedIds(module, version);
 	}

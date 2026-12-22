@@ -1,7 +1,10 @@
 import { inInterval } from '#lib/judge/affected.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import { pep440Scheme } from '#lib/versions/pep440.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { request } from './http.ts';
+import { isNodeAffected, loadNodeCore } from './node-core.ts';
+import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
 
 /**
  * 제조사 보안 공지가 그 버전에 해당한다고 적은 CVE. 수집한 표를 검증하는 데만 쓴다.
@@ -104,7 +107,173 @@ const mysql: Reader = async (version, scheme) => {
 	return [...affected];
 };
 
-const READERS: Record<string, Reader> = { PostgreSQL: postgresql, nginx, MySQL: mysql };
+type GithubAdvisory = {
+	cve_id: string | null;
+	withdrawn_at: string | null;
+	vulnerabilities: { vulnerable_version_range: string | null }[] | null;
+};
+
+const githubHeaders = {
+	accept: 'application/vnd.github+json',
+	// 토큰 없이는 한 시간에 60번까지다. 자동 갱신에서는 저장소 토큰을 넣는다.
+	...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
+};
+
+const repositoryAdvisories = new Map<string, Promise<GithubAdvisory[]>>();
+
+/** 저장소가 GitHub에 올린 보안 공지 전부. */
+function loadRepositoryAdvisories(repository: string): Promise<GithubAdvisory[]> {
+	let loading = repositoryAdvisories.get(repository);
+	if (!loading) {
+		loading = (async () => {
+			const all: GithubAdvisory[] = [];
+			for (let page = 1; ; page++) {
+				const url = `https://api.github.com/repos/${repository}/security-advisories?per_page=100&page=${page}`;
+				const batch = (await (await request(url, { headers: githubHeaders })).json()) as GithubAdvisory[];
+				all.push(...batch);
+				if (batch.length < 100) return all;
+			}
+		})();
+		repositoryAdvisories.set(repository, loading);
+	}
+	return loading;
+}
+
+/**
+ * GitHub 보안 공지의 범위는 `< 8.2.37` 또는 `>= 8.3.0, < 8.3.38` 꼴이다.
+ * CVE 기록과 따로 적은 글이라 서로 맞춰 볼 수 있다.
+ */
+const githubRepository =
+	(repository: string): Reader =>
+	async (version, scheme) => {
+		const affected = new Set<string>();
+		for (const advisory of await loadRepositoryAdvisories(repository)) {
+			if (!advisory.cve_id || advisory.withdrawn_at) continue;
+			const entries = (advisory.vulnerabilities ?? [])
+				.map((item) => ({ version: item.vulnerable_version_range ?? '', status: 'affected' }))
+				.filter((entry) => entry.version);
+			const { intervals } = toCveIntervals(entries, scheme);
+			if (intervals.some((interval) => inInterval(version, interval, scheme))) {
+				affected.add(advisory.cve_id);
+			}
+		}
+		return [...affected];
+	};
+
+type GithubFile = { name: string; path: string };
+
+/** GitHub 저장소의 한 폴더에 든 파일. */
+async function listRepositoryFiles(repository: string, folder: string): Promise<GithubFile[]> {
+	const url = `https://api.github.com/repos/${repository}/contents/${folder}`;
+	return (await (await request(url, { headers: githubHeaders })).json()) as GithubFile[];
+}
+
+/**
+ * Ruby는 표와 같은 목록(ruby-advisory-db)을 다시 읽는다. 다른 정답지가 없어서, 목록의 조건을
+ * 버전마다 직접 풀어 표를 만들 때의 범위 계산이 틀리지 않았는지만 본다.
+ */
+const ruby: Reader = async (version, scheme) => [
+	...new Set(
+		(await loadRubyAdvisories())
+			.filter((advisory) => isRubyAffected(version, advisory, scheme))
+			.map((advisory) => advisory.id)
+	)
+];
+
+type PsfAdvisory = { aliases?: string[]; withdrawn?: string };
+type CveAffected = {
+	containers: {
+		cna: { affected?: { product?: string; versions?: { version?: string; lessThan?: string; status?: string }[] }[] };
+	};
+};
+
+const cveRecordUrl = (id: string) => {
+	const [, year, number] = id.split('-');
+	return `https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/${year}/${number.slice(0, -3) || '0'}xxx/${id}.json`;
+};
+
+let pythonAdvisories: Promise<{ id: string; ranges: { from?: string; below: string }[] }[]> | undefined;
+
+/**
+ * Python 보안 대응팀의 공지 목록(PSF-연도-번호)에 든 CVE마다, CVE 기록의 범위를 PEP 440 순서로 직접 푼다.
+ * 표는 번호를 NVD에서 찾고 시험판 표시를 떼어 범위를 읽으므로, 번호 목록과 범위 계산을 둘 다 다른 길로 확인한다.
+ */
+const python: Reader = async (version) => {
+	pythonAdvisories ??= (async () => {
+		const files = await listRepositoryFiles('psf/advisory-database', 'advisories/python');
+		const ids = new Set<string>();
+		await Promise.all(
+			files
+				.filter((file) => file.name.endsWith('.json'))
+				.map(async (file) => {
+					const advisory = JSON.parse(
+						await text(`https://raw.githubusercontent.com/psf/advisory-database/main/${file.path}`)
+					) as PsfAdvisory;
+					if (advisory.withdrawn) return;
+					for (const alias of advisory.aliases ?? []) if (alias.startsWith('CVE-')) ids.add(alias);
+				})
+		);
+		return Promise.all(
+			[...ids].map(async (id) => {
+				const record = JSON.parse(await text(cveRecordUrl(id)).catch(() => '{}')) as Partial<CveAffected>;
+				const ranges = (record.containers?.cna.affected ?? [])
+					.filter((entry) => entry.product?.toLowerCase() === 'cpython')
+					.flatMap((entry) => entry.versions ?? [])
+					.filter((entry) => entry.status === 'affected' && entry.lessThan)
+					.map((entry) => ({
+						from: entry.version && entry.version !== '0' ? pep440Scheme.normalize(entry.version) : undefined,
+						below: pep440Scheme.normalize(entry.lessThan as string)
+					}))
+					.filter((range): range is { from: string | undefined; below: string } => range.below !== undefined);
+				return { id, ranges };
+			})
+		);
+	})();
+	const target = pep440Scheme.normalize(version);
+	if (!target) return [];
+	return (await pythonAdvisories)
+		.filter(({ ranges }) =>
+			ranges.some(
+				({ from, below }) =>
+					(from === undefined || pep440Scheme.compare(target, from) >= 0) &&
+					pep440Scheme.compare(target, below) < 0
+			)
+		)
+		.map(({ id }) => id);
+};
+
+/**
+ * Node.js는 표와 같은 목록을 다시 읽는다. 다른 정답지가 없어서, 목록의 표기를 버전마다 직접 풀어
+ * 표를 만들 때의 범위 계산이 틀리지 않았는지만 본다.
+ */
+const nodeCore: Reader = async (version) => [
+	...new Set(
+		(await loadNodeCore())
+			.filter((entry) => isNodeAffected(version, entry))
+			.flatMap((entry) => entry.cve ?? [])
+	)
+];
+
+const READERS: Record<string, Reader> = {
+	PostgreSQL: postgresql,
+	nginx,
+	MySQL: mysql,
+	PHP: githubRepository('php/php-src'),
+	'Node.js': nodeCore,
+	Ruby: ruby,
+	Python: python
+};
+
+/**
+ * 공지 목록에 올라 있는 CVE 번호. 목록이 CVE 공개보다 늦게 채워지는 제품에서,
+ * 표에만 있는 번호가 아직 목록에 없는 것인지 가리는 데 쓴다. 목록을 알 수 없는 제품은 undefined다.
+ */
+export async function knownVendorIds(name: string): Promise<Set<string> | undefined> {
+	if (name === 'Python' && pythonAdvisories) {
+		return new Set((await pythonAdvisories).map(({ id }) => id));
+	}
+	return undefined;
+}
 
 export function queryVendorAdvisories(
 	name: string,

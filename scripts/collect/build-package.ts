@@ -7,6 +7,7 @@ import type {
 } from '#lib/data/types.ts';
 import { inInterval, isAffected } from '#lib/judge/affected.ts';
 import { mergeBundled } from '#lib/judge/bundled.ts';
+import { endedOn } from '#lib/judge/lifecycle.ts';
 import { isLockstep } from '#lib/judge/lockstep.ts';
 import { findSaferVersions } from '#lib/judge/safe.ts';
 import { highestSeverity } from '#lib/severity.ts';
@@ -16,9 +17,36 @@ import type { Ecosystem, Release, ReleaseList } from './ecosystem.ts';
 import type { CweNames } from './cwe.ts';
 import type { EpssScores } from './epss.ts';
 import type { KevCatalog } from './kev.ts';
+import { carriedIds, loadUnreviewed } from './unreviewed.ts';
 
 /** 모든 패키지가 같이 쓰는 보조 자료. 실행마다 한 번 받는다. */
 export type SharedSources = { epss: EpssScores; kev: KevCatalog; cweNames: CweNames };
+
+/** 한 패키지의 취약점. 출처가 아직 검토하지 않은 것은 CVE 공식 기록에서 보충한다. */
+async function loadVulnerabilities(
+	name: string,
+	target: Target,
+	ecosystem: Ecosystem,
+	sources: SharedSources,
+	previous: PackageData | undefined
+): Promise<Vulnerability[]> {
+	const known = await ecosystem.loadVulnerabilities(name, sources.epss);
+	// 데이터베이스와 언어는 처음부터 CVE 공식 기록이나 제조사 목록으로 만든다.
+	if (target.ecosystem === 'db') return known;
+	const unreviewed = await loadUnreviewed({
+		ecosystem: target.ecosystem,
+		name,
+		scheme: ecosystem.scheme(name),
+		known,
+		carried: carriedIds(previous, name, target.name),
+		epss: sources.epss
+	});
+	if (!unreviewed.length) return known;
+	console.log(`${name}: 출처 검토 전인 취약점 ${unreviewed.length}건을 CVE 기록에서 보충`);
+	return [...known, ...unreviewed].sort(
+		(a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id)
+	);
+}
 
 /** 출처가 주지 않는 정보를 붙인다. 실제 공격 목록(KEV)은 CVE 번호로, 약점 이름은 CWE 번호로 찾는다. */
 function enrich(vulnerability: Vulnerability, sources: SharedSources): Vulnerability {
@@ -78,12 +106,14 @@ type BuiltRelated = {
 
 async function loadRelated(
 	name: string,
+	target: Target,
 	ecosystem: Ecosystem,
-	sources: SharedSources
+	sources: SharedSources,
+	previous: PackageData | undefined
 ): Promise<BuiltRelated> {
 	const [list, loaded] = await Promise.all([
 		ecosystem.listReleases(name),
-		ecosystem.loadVulnerabilities(name, sources.epss)
+		loadVulnerabilities(name, target, ecosystem, sources, previous)
 	]);
 	const scheme = ecosystem.scheme(name);
 	const rows = toRows(list, scheme);
@@ -109,16 +139,21 @@ function withoutCoveredExact(vulnerability: Vulnerability, scheme: VersionScheme
 
 export type BuiltPackage = { data: PackageData; summary: PackageSummary };
 
+/** previous는 지난 수집 결과다. 그때 보충해 넣은 취약점을 이번에도 확인하는 데 쓴다. */
 export async function buildPackage(
 	target: Target,
 	ecosystem: Ecosystem,
-	sources: SharedSources
+	sources: SharedSources,
+	previous?: PackageData
 ): Promise<BuiltPackage> {
 	const scheme = ecosystem.scheme(target.name);
-	const [list, loaded, loadedRelated] = await Promise.all([
+	const [list, loaded, lifecycle, loadedRelated] = await Promise.all([
 		ecosystem.listReleases(target.name),
-		ecosystem.loadVulnerabilities(target.name, sources.epss),
-		Promise.all((target.related ?? []).map((name) => loadRelated(name, ecosystem, sources)))
+		loadVulnerabilities(target.name, target, ecosystem, sources, previous),
+		ecosystem.endOfLife?.(target.name),
+		Promise.all(
+			(target.related ?? []).map((name) => loadRelated(name, target, ecosystem, sources, previous))
+		)
 	]);
 	const own = loaded.map((vulnerability) => enrich(vulnerability, sources));
 	const rows = toRows(list, scheme);
@@ -142,18 +177,36 @@ export async function buildPackage(
 		return [...found].sort((a, b) => a - b);
 	}
 
+	// 지원이 끝난 계열. 목록보다 오래된 계열은 목록에 없어도 끝난 것으로 본다.
+	const today = new Date().toISOString().slice(0, 10);
+	const listed = lifecycle
+		? rows.filter((row) => scheme.line(row.normalized) in lifecycle).map((row) => row.normalized)
+		: [];
+	const oldestListed = listed.reduce<string | undefined>(
+		(oldest, version) => (oldest && scheme.compare(oldest, version) <= 0 ? oldest : version),
+		undefined
+	);
+	function eolOf(normalized: string): string | true | undefined {
+		if (!lifecycle || !oldestListed) return undefined;
+		const line = scheme.line(normalized);
+		if (line in lifecycle) return endedOn(line, lifecycle, today);
+		return scheme.compare(normalized, oldestListed) < 0 ? true : undefined;
+	}
+
 	const judged = rows.map((row) => ({
 		...row,
 		prerelease: scheme.isPrerelease(row.normalized),
 		line: scheme.line(row.normalized),
-		vulns: vulnsOf(row)
+		vulns: vulnsOf(row),
+		eol: eolOf(row.normalized)
 	}));
 	const safer = findSaferVersions(
 		judged.map((row) => ({
 			version: row.normalized,
 			line: row.line,
 			prerelease: row.prerelease,
-			affected: row.vulns.length > 0
+			// 지원이 끝난 계열은 옮겨 갈 버전으로 권하지 않는다.
+			affected: row.vulns.length > 0 || row.eol !== undefined
 		})),
 		scheme
 	);
@@ -199,6 +252,7 @@ export async function buildPackage(
 			...(row.prerelease ? { prerelease: true as const } : {}),
 			line: row.line,
 			vulns: row.vulns,
+			...(row.eol ? { eol: row.eol } : {}),
 			...(guide?.safe ? { safe: displayOf.get(guide.safe) } : {}),
 			...(guide?.saferLine ? { saferLine: displayOf.get(guide.saferLine) } : {}),
 			...(relatedFor ? { related: relatedFor } : {})
@@ -212,7 +266,7 @@ export async function buildPackage(
 		data: {
 			ecosystem: target.ecosystem,
 			slug,
-			name: target.name,
+			name: target.label ?? target.name,
 			versions,
 			...(bundled.length ? { bundled: bundled.map((pkg) => pkg.name) } : {}),
 			vulnerabilities: vulnerabilities.map((vulnerability) =>
@@ -223,8 +277,9 @@ export async function buildPackage(
 		summary: {
 			ecosystem: target.ecosystem,
 			slug,
-			name: target.name,
+			name: target.label ?? target.name,
 			role: target.role,
+			...(target.language ? { language: target.language } : {}),
 			icon: target.icon,
 			latest: latest.version,
 			latestReleased: latest.released,

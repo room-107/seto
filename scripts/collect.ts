@@ -7,7 +7,7 @@
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { BrandIconData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
+import type { BrandIconData, PackageData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
 import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
 import { buildPackage, type SharedSources } from './collect/build-package.ts';
 import { loadCweNames } from './collect/cwe.ts';
@@ -31,6 +31,14 @@ async function readIndex(): Promise<SiteIndex> {
 	}
 }
 
+async function readPackage(file: string): Promise<PackageData | undefined> {
+	try {
+		return JSON.parse(await readFile(file, 'utf8')) as PackageData;
+	} catch {
+		return undefined;
+	}
+}
+
 function parseOnly(argv: string[]): Set<string> | undefined {
 	const at = argv.indexOf('--only');
 	return at < 0 ? undefined : new Set(argv[at + 1]?.split(',') ?? []);
@@ -39,8 +47,8 @@ function parseOnly(argv: string[]): Set<string> | undefined {
 async function collect(target: Target, sources: SharedSources) {
 	const ecosystem = ECOSYSTEMS[target.ecosystem];
 	if (!ecosystem) throw new Error(`${target.ecosystem} 수집 모듈이 없다`);
-	const built = await buildPackage(target, ecosystem, sources);
 	const file = path.join(DATA_DIR, `${keyOf(target)}.json`);
+	const built = await buildPackage(target, ecosystem, sources, await readPackage(file));
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, JSON.stringify(built.data));
 	return built.summary;
@@ -86,7 +94,10 @@ for (const { icon } of packages) {
 	else console.warn(`simple-icons에 ${icon}이 없다. SETO 로고로 표시한다.`);
 }
 await mkdir(DATA_DIR, { recursive: true });
-await writeFile(INDEX_FILE, JSON.stringify({ packages, icons } satisfies SiteIndex));
+await writeFile(
+	INDEX_FILE,
+	JSON.stringify({ updatedAt: new Date().toISOString(), packages, icons } satisfies SiteIndex)
+);
 
 // 원문이 바뀐 항목의 옛 번역이 화면에 남지 않게, 화면용 번역 파일을 지금 데이터에 맞춰 다시 만든다.
 for (const { language, translated, total } of await buildTranslatedFiles()) {

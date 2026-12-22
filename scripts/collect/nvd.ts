@@ -21,6 +21,7 @@ export type NvdCpeMatch = {
 export type NvdCve = {
 	id: string;
 	vulnStatus?: string;
+	references?: { url: string }[];
 	metrics?: Record<string, { cvssData: NvdCvssData; baseSeverity?: string }[]>;
 	configurations?: { nodes: { cpeMatch?: NvdCpeMatch[] }[] }[];
 };
@@ -44,9 +45,20 @@ function throttled<T>(task: () => Promise<T>): Promise<T> {
 	return run;
 }
 
-/** 조건에 맞는 CVE 전부. query는 `virtualMatchString=...` 같은 검색 조건이다. */
-export async function searchNvd(query: Record<string, string>): Promise<NvdCve[]> {
-	const found: NvdCve[] = [];
+/**
+ * 조건에 맞는 CVE 전부. query는 `virtualMatchString=...` 같은 검색 조건이다.
+ * 건수가 많을 때는 pick으로 쓸 값만 남긴다. 기록을 통째로 들고 있으면 메모리를 많이 쓴다.
+ */
+export async function searchNvd(query: Record<string, string>): Promise<NvdCve[]>;
+export async function searchNvd<T>(
+	query: Record<string, string>,
+	pick: (cve: NvdCve) => T
+): Promise<T[]>;
+export async function searchNvd<T>(
+	query: Record<string, string>,
+	pick?: (cve: NvdCve) => T
+): Promise<(T | NvdCve)[]> {
+	const found: (T | NvdCve)[] = [];
 	let total = Infinity;
 	while (found.length < total) {
 		const params = new URLSearchParams({
@@ -59,7 +71,7 @@ export async function searchNvd(query: Record<string, string>): Promise<NvdCve[]
 		);
 		total = page.totalResults;
 		if (!page.vulnerabilities.length) break;
-		found.push(...page.vulnerabilities.map((item) => item.cve));
+		found.push(...page.vulnerabilities.map((item) => (pick ? pick(item.cve) : item.cve)));
 	}
 	return found;
 }

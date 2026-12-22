@@ -1,4 +1,4 @@
-import type { RoleId } from '#lib/roles.ts';
+import type { LanguageId, RoleId } from '#lib/roles.ts';
 import type { SeverityLevel } from '#lib/severity.ts';
 
 /** 수집 결과의 공통 형식. 화면은 종류(npm, Maven 등)를 모르고 이 형식만 읽는다. */
@@ -73,6 +73,11 @@ export type Vulnerability = {
 	 * intervals와 exact는 그 패키지의 버전이다.
 	 */
 	package?: string;
+	/**
+	 * 출처(OSV, GitHub Advisory Database)가 아직 검토하지 않아 CVE 공식 기록의 범위를 그대로 옮긴 취약점.
+	 * 출처가 등록하면 이 표시 없이 출처의 범위로 바뀐다.
+	 */
+	unreviewed?: true;
 };
 
 export type VersionEntry = {
@@ -83,7 +88,12 @@ export type VersionEntry = {
 	line: string;
 	/** vulnerabilities 배열의 위치. */
 	vulns: number[];
-	/** 같은 계열에서 알려진 취약점이 없는 가장 낮은 상위 정식 버전. */
+	/**
+	 * 이 버전의 계열이 지원 종료된 날. 날짜를 모르면 true다. 언어와 서버에만 있다.
+	 * 제조사가 그 뒤에 나온 취약점을 이 계열에 대해 평가하지 않으므로, 표에 없어도 영향받을 수 있다.
+	 */
+	eol?: string | true;
+	/** 같은 계열에서 알려진 취약점이 없고 지원 중인 가장 낮은 상위 정식 버전. */
 	safe?: string;
 	/** 같은 계열에 없을 때, 위 계열에서 가장 가까운 안전한 버전. */
 	saferLine?: string;
@@ -121,6 +131,8 @@ export type PackageSummary = {
 	slug: string;
 	name: string;
 	role: RoleId;
+	/** 언어 런타임처럼 저장소 종류로 언어를 알 수 없는 대상의 언어. */
+	language?: LanguageId;
 	icon?: string;
 	latest: string;
 	latestReleased: string;
@@ -149,6 +161,8 @@ export type IdIndex = Record<string, string[][]>;
 export type BrandIconData = { hex: string; path: string; darkGlyph?: boolean };
 
 export type SiteIndex = {
+	/** 마지막으로 수집한 시각(ISO 8601). */
+	updatedAt?: string;
 	packages: PackageSummary[];
 	icons: Record<string, BrandIconData>;
 };

@@ -26,3 +26,18 @@ describe('dottedScheme', () => {
 		expect(postgres.line('9.6.24')).toBe('9.6');
 	});
 });
+
+describe('dottedScheme: 시험판 표시', () => {
+	it('기본은 시험판 표시가 붙은 버전을 읽지 않는다', () => {
+		expect(dottedScheme().normalize('3.14.0a1')).toBeUndefined();
+	});
+
+	it('stripPrerelease를 켜면 숫자 부분만 읽는다 (Python)', () => {
+		const scheme = dottedScheme(undefined, { stripPrerelease: true });
+		expect(scheme.normalize('3.14.0a1')).toBe('3.14.0');
+		expect(scheme.normalize('3.14.5rc1')).toBe('3.14.5');
+		expect(scheme.normalize('3.15.0b3')).toBe('3.15.0');
+		expect(scheme.normalize('3.13.9')).toBe('3.13.9');
+		expect(scheme.normalize('3.x')).toBeUndefined();
+	});
+});

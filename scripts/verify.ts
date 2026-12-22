@@ -9,6 +9,7 @@ import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.t
 import { inInterval } from '#lib/judge/affected.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets } from '../seto.config.ts';
+import { isPublishedCve } from './collect/cve-list.ts';
 import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
 
 const DATA_DIR = path.join(import.meta.dirname, '../static/data');
@@ -18,10 +19,12 @@ const DATA_DIR = path.join(import.meta.dirname, '../static/data');
  * 그래서 가장 새로운 세 계열에서 최신 버전, 다음 계열의 첫 버전, 그다음 계열의 가운데 버전을 고른다.
  */
 function pickSupportedVersions(data: PackageData): VersionEntry[] {
-	const lines = [...new Set(data.versions.map((entry) => entry.line))];
-	const inLine = (line: string) => data.versions.filter((entry) => entry.line === line);
+	// 지원이 끝난 계열은 제조사가 평가하지 않아 공지와 맞춰 볼 수 없다. 화면에도 지원 종료로 표시한다.
+	const supported = data.versions.filter((entry) => !entry.eol);
+	const lines = [...new Set(supported.map((entry) => entry.line))];
+	const inLine = (line: string) => supported.filter((entry) => entry.line === line);
 	const [second, third] = [inLine(lines[1] ?? ''), inLine(lines[2] ?? '')];
-	return [data.versions[0], second.at(-1), third[Math.floor(third.length / 2)]].filter(
+	return [supported[0], second.at(-1), third[Math.floor(third.length / 2)]].filter(
 		(entry) => entry !== undefined
 	);
 }
@@ -65,6 +68,7 @@ const only = at < 0 ? undefined : new Set(process.argv[at + 1]?.split(','));
 let mismatches = 0;
 let exceptions = 0;
 let checked = 0;
+let unreviewed = 0;
 let relatedChecked = 0;
 let relatedMismatches = 0;
 let relatedExceptions = 0;
@@ -116,6 +120,12 @@ for (const target of targets) {
 				ecosystem.scheme(target.name)
 			)
 		);
+		// 제조사 공지에는 있지만 CVE 공식 기록이 아직 공개되지 않은 취약점은 표에 넣을 수 없다. 예외로 센다.
+		if (target.ecosystem === 'db') {
+			for (const id of notInTable.filter((candidate) => !expected.includes(candidate))) {
+				if (!(await isPublishedCve(id))) expected.push(id);
+			}
+		}
 		const missing = notInTable.filter((id) => !expected.includes(id));
 		// Go의 vN.x.y+incompatible은 기본 경로에 올라간 버전이다. OSV는 기본 경로의 범위만 보지만,
 		// 같은 번호의 /vN 경로 범위가 적용되는 게 실제 코드와 맞다(chi v4.0.4+incompatible). 이 차이는 예외로 센다.
@@ -126,18 +136,26 @@ for (const target of targets) {
 			data.versions.some(
 				(other) => other.line === entry.line && !other.version.includes('+incompatible')
 			);
+		// 출처가 아직 검토하지 않아 CVE 기록에서 보충한 취약점은 출처에 물어도 나오지 않는다. 대조하지 않는다.
+		const supplemented = entry.vulns.filter((index) => data.vulnerabilities[index].unreviewed);
+		unreviewed += supplemented.length;
 		const extraAll = entry.vulns
-			.filter((index) => !fromSource.has(index))
+			.filter((index) => !fromSource.has(index) && !supplemented.includes(index))
 			.map((index) => data.vulnerabilities[index].id);
-		const extra = incompatible ? [] : extraAll;
-		if (incompatible) expected.push(...extraAll);
+		// 공지 목록이 CVE 공개보다 늦게 채워지는 제품에서, 목록에 아직 없는 번호는 대조할 수 없다. 예외로 센다.
+		const known = await ecosystem.knownIds?.(target.name);
+		const unlisted = known ? extraAll.filter((id) => !known.has(id)) : [];
+		const extra = incompatible ? [] : extraAll.filter((id) => !unlisted.includes(id));
+		expected.push(...(incompatible ? extraAll : unlisted));
 		checked++;
 		if (missing.length || extra.length) {
 			mismatches++;
 			console.log(`불일치 ${key} ${entry.version}: 표에 없음 [${missing}] 표에만 있음 [${extra}]`);
 		} else if (expected.length) {
 			exceptions++;
-			console.log(`예외 ${key} ${entry.version}: 알려진 상한 또는 Go 경로 차이 [${expected}]`);
+			console.log(
+				`예외 ${key} ${entry.version}: 알려진 상한, Go 경로 차이, 공개 전 CVE 기록 또는 공지 목록에 아직 없음 [${expected}]`
+			);
 		} else {
 			console.log(`일치 ${key} ${entry.version}: ${entry.vulns.length}건`);
 		}
@@ -172,7 +190,11 @@ for (const target of targets) {
 				)
 			);
 			const missing = notInTable.filter((id) => !expected.includes(id));
-			const extra = [...inTable].filter((index) => !fromSource.has(index));
+			const supplemented = [...inTable].filter((index) => pkg.vulnerabilities[index].unreviewed);
+			unreviewed += supplemented.length;
+			const extra = [...inTable].filter(
+				(index) => !fromSource.has(index) && !supplemented.includes(index)
+			);
 			relatedChecked++;
 			if (expected.length) relatedExceptions++;
 			if (missing.length || extra.length) {
@@ -189,4 +211,5 @@ console.log(`버전 ${checked}개 확인, 불일치 ${mismatches}개, 알려진 
 console.log(
 	`함께 배포되는 관련 패키지 ${relatedChecked}건 확인, 불일치 ${relatedMismatches}건, 알려진 상한 예외 ${relatedExceptions}건`
 );
+if (unreviewed) console.log(`출처 검토 전이라 대조하지 않은 취약점 ${unreviewed}건(CVE 기록에서 보충)`);
 if (mismatches || relatedMismatches) process.exitCode = 1;

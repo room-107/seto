@@ -1,9 +1,10 @@
 import type { EcosystemId } from '#lib/data/types.ts';
-import type { RoleId } from '#lib/roles.ts';
+import type { LanguageId, RoleId } from '#lib/roles.ts';
 
 /**
  * 수집 대상. 한 줄을 추가하면 수집부터 화면까지 반영된다.
  * - name: 저장소에 등록된 이름
+ * - label: 화면에 적는 이름. 저장소의 이름이 제품 이름과 다를 때만 쓴다(Go의 표준 라이브러리는 stdlib다)
  * - slug: 주소에 쓰는 이름(/ko/next). 없으면 name. 모든 대상에서 겹치면 안 된다
  * - role: 메인 목록의 역할 필터에 쓰는 분류
  * - icon: simple-icons의 slug. 없으면 SETO 로고
@@ -12,8 +13,11 @@ import type { RoleId } from '#lib/roles.ts';
 export type Target = {
 	ecosystem: EcosystemId;
 	name: string;
+	label?: string;
 	slug?: string;
 	role: RoleId;
+	/** 저장소 종류로 언어를 알 수 없는 대상(언어 런타임)의 언어. 메인의 언어 필터에 쓴다. */
+	language?: LanguageId;
 	icon?: string;
 	related?: string[];
 	db?: DbSource;
@@ -24,7 +28,7 @@ export type Target = {
 /**
  * 데이터베이스·서버를 수집하는 방법.
  * - releases: endoflife.date release-data의 제품 이름
- * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다
+ * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터 첫 자리다
  * - cpes: NVD에서 CVE 번호를 찾을 때 쓰는 CPE(제조사:제품)
  * - cnas: 그 제품의 CVE를 내는 기관. keyword가 있으면 그 말이 든 것만 찾는다
  * - products: CVE 기록의 affected에서 이 제품으로 볼 이름
@@ -32,7 +36,14 @@ export type Target = {
  */
 export type DbSource = {
 	releases: string;
-	series: 'major' | 'minor' | 'postgresql';
+	series: 'major' | 'minor' | 'postgresql' | 'nodejs';
+	/** 영향 범위의 경계를 시험판(3.14.0a1)으로 적는 제품. 시험판 표시를 떼고 읽는다. */
+	prereleaseBounds?: boolean;
+	/**
+	 * 영향 범위를 CVE 기록 대신 얻는 곳. Node.js는 CVE 기록에 계열만 적혀 있고, Ruby는 같이 든
+	 * 기본 라이브러리의 취약점이 그 라이브러리 이름으로만 올라 있어서 각자의 취약점 목록을 쓴다.
+	 */
+	feed?: 'nodejs-core' | 'ruby-advisory-db';
 	cpes: string[];
 	cnas: { source: string; keyword?: string }[];
 	products: string[];
@@ -261,8 +272,6 @@ export const targets: Target[] = [
 		name: 'nginx',
 		slug: 'nginx',
 		role: 'server',
-		excluded:
-			'지원이 끝난 계열(1.29.x)에서 CVE 기록에 계열이 빠져 제조사 공지보다 적게 나온다',
 		icon: 'nginx',
 		db: {
 			releases: 'nginx',
@@ -274,6 +283,97 @@ export const targets: Target[] = [
 			advisories: 'https://nginx.org/en/security_advisories.html'
 		}
 	},
+
+	// 언어 런타임. 데이터베이스·서버와 같은 방법(CVE 공식 기록)으로 수집한다.
+	{
+		ecosystem: 'db',
+		name: 'PHP',
+		slug: 'php',
+		role: 'runtime',
+		language: 'php',
+		icon: 'php',
+		db: {
+			releases: 'php',
+			series: 'minor',
+			cpes: ['php:php'],
+			cnas: [{ source: 'security@php.net' }],
+			products: ['PHP'],
+			advisoryHost: 'github.com',
+			advisories: 'https://github.com/php/php-src/security/advisories'
+		}
+	},
+
+	{
+		ecosystem: 'db',
+		name: 'Node.js',
+		slug: 'nodejs',
+		role: 'runtime',
+		language: 'javascript',
+		icon: 'nodedotjs',
+		db: {
+			releases: 'nodejs',
+			series: 'nodejs',
+			feed: 'nodejs-core',
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'nodejs.org',
+			advisories: 'https://nodejs.org/en/blog/vulnerability'
+		}
+	},
+
+	{
+		ecosystem: 'db',
+		name: 'Python',
+		slug: 'python',
+		role: 'runtime',
+		language: 'python',
+		icon: 'python',
+		db: {
+			releases: 'python',
+			series: 'minor',
+			prereleaseBounds: true,
+			cpes: ['python:python'],
+			cnas: [{ source: 'cna@python.org' }],
+			products: ['CPython'],
+			advisoryHost: 'mail.python.org',
+			advisories: 'https://www.python.org/dev/security/'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'Ruby',
+		slug: 'ruby',
+		role: 'runtime',
+		language: 'ruby',
+		icon: 'ruby',
+		db: {
+			releases: 'ruby',
+			series: 'minor',
+			feed: 'ruby-advisory-db',
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'www.ruby-lang.org',
+			advisories: 'https://www.ruby-lang.org/en/security/'
+		}
+	},
+
+	{
+		ecosystem: 'go',
+		name: 'stdlib',
+		label: 'Go',
+		slug: 'go',
+		role: 'runtime',
+		icon: 'go',
+		related: ['toolchain']
+	},
+
+	// 모바일 프레임워크. 취약점은 대부분 OS나 앱에 등록돼서 프레임워크에 걸린 건수는 적다.
+	{ ecosystem: 'npm', name: 'react-native', role: 'mobile', icon: 'react' },
+	{ ecosystem: 'npm', name: 'expo', role: 'mobile', icon: 'expo' },
+	{ ecosystem: 'npm', name: '@ionic/core', role: 'mobile', icon: 'ionic' },
+	{ ecosystem: 'npm', name: 'cordova-android', role: 'mobile', icon: 'apachecordova' },
 
 	{ ecosystem: 'packagist', name: 'laravel/framework', role: 'backend', icon: 'laravel' },
 	{ ecosystem: 'packagist', name: 'symfony/http-foundation', role: 'backend', icon: 'symfony' },

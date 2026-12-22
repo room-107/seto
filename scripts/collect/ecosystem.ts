@@ -1,4 +1,5 @@
 import type { Vulnerability } from '#lib/data/types.ts';
+import type { Lifecycle } from '#lib/judge/lifecycle.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import type { EpssScores } from './epss.ts';
 import { queryPackage, queryVersion } from './osv.ts';
@@ -20,8 +21,12 @@ export type Ecosystem = {
 	listReleases(name: string): Promise<ReleaseList>;
 	loadVulnerabilities(name: string, epss: EpssScores): Promise<Vulnerability[]>;
 	registryUrl(name: string): string;
+	/** 계열마다의 지원 종료. 언어와 서버처럼 제조사가 지원 기간을 정한 종류만 준다. */
+	endOfLife?(name: string): Promise<Lifecycle>;
 	/** 출처에 버전을 지정해 물었을 때 해당한다고 답하는 취약점 번호. 검증에 쓴다. */
 	queryAffectedIds(name: string, version: string): Promise<string[]>;
+	/** 대조하는 출처가 알고 있는 번호 전부. 출처가 늦게 채워지는 종류만 준다. queryAffectedIds 뒤에 부른다. */
+	knownIds?(name: string): Promise<Set<string> | undefined>;
 };
 
 type OsvBacked = Pick<Ecosystem, 'loadVulnerabilities' | 'queryAffectedIds'>;

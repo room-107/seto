@@ -1,57 +1,38 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
-import { toCveIntervals, type CveVersion } from '#lib/judge/cve-record.ts';
+import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import { toLineIntervals } from '#lib/judge/runs.ts';
+import { supplementBelow } from '#lib/judge/supplement.ts';
 import { dottedScheme } from '#lib/versions/dotted.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets, type DbSource } from '../../../seto.config.ts';
 import type { Ecosystem } from '../ecosystem.ts';
-import { HttpError, requestJson } from '../http.ts';
+import {
+	CVSS_SEVERITIES,
+	fetchRecord,
+	pickMetric,
+	recordMetrics,
+	weaknessesOf,
+	type CveRecord,
+	type CvssMetric
+} from '../cve-list.ts';
+import { requestJson } from '../http.ts';
+import { isNodeAffected, loadNodeCore } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { pickReferences } from '../references.ts';
+import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { excerpt, firstSentence } from '../text.ts';
-import { queryVendorAdvisories } from '../vendor-advisories.ts';
+import { knownVendorIds, queryVendorAdvisories } from '../vendor-advisories.ts';
 
 /**
  * 데이터베이스·서버. CVE 번호는 NVD에서 찾고, 영향 버전은 CVE 공식 기록(cvelistV5)에서
  * 제조사가 적은 값을 쓴다. 제조사 값이 없는 옛 기록만 NVD의 분석 범위로 채운다.
  */
 
-type CvssMetric = {
-	version: string;
-	baseScore: number;
-	baseSeverity?: string;
-	vectorString?: string;
-};
-
-type CveRecord = {
-	cveMetadata: { cveId: string; state: string; datePublished?: string; dateUpdated?: string };
-	containers: {
-		cna: CveContainer;
-		adp?: CveContainer[];
-	};
-};
-
-type CveContainer = {
-	title?: string;
-	descriptions?: { lang: string; value: string }[];
-	affected?: { vendor?: string; product?: string; versions?: CveVersion[] }[];
-	metrics?: Record<string, unknown>[];
-	references?: { url: string }[];
-	problemTypes?: { descriptions?: { cweId?: string }[] }[];
-};
-
 const SERIES: Record<DbSource['series'], (parts: number[]) => string> = {
 	major: ([major]) => String(major),
 	minor: ([major, minor = 0]) => `${major}.${minor}`,
-	postgresql: ([major, minor = 0]) => (major >= 10 ? String(major) : `${major}.${minor}`)
-};
-
-const CVSS_PRIORITY = ['4.0', '3.1', '3.0'];
-
-const SEVERITY_LABELS: Record<string, KnownSeverity> = {
-	CRITICAL: 'critical',
-	HIGH: 'high',
-	MEDIUM: 'moderate',
-	LOW: 'low'
+	postgresql: ([major, minor = 0]) => (major >= 10 ? String(major) : `${major}.${minor}`),
+	nodejs: ([major, minor = 0]) => (major >= 1 ? String(major) : `0.${minor}`)
 };
 
 function sourceOf(name: string): DbSource {
@@ -61,32 +42,8 @@ function sourceOf(name: string): DbSource {
 }
 
 function schemeOf(name: string): VersionScheme {
-	return dottedScheme(SERIES[sourceOf(name).series]);
-}
-
-function recordUrl(id: string): string {
-	const [, year, number] = id.split('-');
-	return `https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/${year}/${number.slice(0, -3) || '0'}xxx/${id}.json`;
-}
-
-async function fetchRecord(id: string): Promise<CveRecord | undefined> {
-	try {
-		return await requestJson<CveRecord>(recordUrl(id));
-	} catch (error) {
-		if (error instanceof HttpError && error.status === 404) return undefined;
-		throw error;
-	}
-}
-
-/** 기록에 든 CVSS를 제조사, 보강 기관 순으로 모은다. */
-function recordMetrics(record: CveRecord): CvssMetric[] {
-	return [record.containers.cna, ...(record.containers.adp ?? [])].flatMap((container) =>
-		(container.metrics ?? []).flatMap((metric) =>
-			Object.entries(metric)
-				.filter(([key]) => key.startsWith('cvssV'))
-				.map(([, value]) => value as CvssMetric)
-		)
-	);
+	const source = sourceOf(name);
+	return dottedScheme(SERIES[source.series], { stripPrerelease: source.prereleaseBounds });
 }
 
 function nvdMetrics(cve: NvdCve | undefined): CvssMetric[] {
@@ -98,17 +55,6 @@ function nvdMetrics(cve: NvdCve | undefined): CvssMetric[] {
 				baseSeverity: item.cvssData.baseSeverity ?? item.baseSeverity
 			}))
 	);
-}
-
-/** 4.0이 있으면 4.0, 없으면 3.x. 같은 방식이면 앞에 모은 출처가 우선이다. */
-function pickMetric(metrics: CvssMetric[]): CvssMetric | undefined {
-	for (const version of CVSS_PRIORITY) {
-		const found = metrics.find(
-			(metric) => metric.version === version && typeof metric.baseScore === 'number'
-		);
-		if (found) return found;
-	}
-	return undefined;
 }
 
 /** NVD가 분석한 CPE 범위. 제조사 기록에 버전이 없을 때만 쓴다. */
@@ -149,18 +95,6 @@ function nvdRanges(
 	return { intervals, exact: [...new Set(exact)] };
 }
 
-function weaknessesOf(container: CveContainer): Vulnerability['weaknesses'] {
-	const ids = [
-		...new Set(
-			(container.problemTypes ?? [])
-				.flatMap((type) => type.descriptions ?? [])
-				.map((description) => description.cweId)
-				.filter((id): id is string => id !== undefined && /^CWE-\d+$/.test(id))
-		)
-	];
-	return ids.length ? ids.map((id) => ({ id })) : undefined;
-}
-
 type Built = { vulnerability?: Vulnerability; reason?: 'rejected' | 'other-product' | 'no-versions' };
 
 function build(
@@ -182,7 +116,10 @@ function build(
 	);
 	let exact: string[] = [];
 	let fromVendor = true;
-	if (!intervals.length) {
+	if (intervals.length) {
+		// 제조사가 적지 않은 옛 계열은 NVD의 분석 범위로 채운다.
+		intervals = [...intervals, ...supplementBelow(intervals, nvdRanges(nvd, source, scheme).intervals, scheme)];
+	} else {
 		({ intervals, exact } = nvdRanges(nvd, source, scheme));
 		fromVendor = false;
 		if (!intervals.length && !exact.length) {
@@ -206,7 +143,7 @@ function build(
 			aliases: [],
 			title: cna.title?.trim() || (description ? firstSentence(description) : id),
 			summary: description ? excerpt(description) : undefined,
-			severity: label && label in SEVERITY_LABELS ? SEVERITY_LABELS[label] : 'unknown',
+			severity: label && label in CVSS_SEVERITIES ? CVSS_SEVERITIES[label] : 'unknown',
 			cvss: metric
 				? { score: metric.baseScore, version: metric.version, vector: metric.vectorString }
 				: undefined,
@@ -226,7 +163,141 @@ function build(
 	};
 }
 
+const FEED_SEVERITIES: Record<string, KnownSeverity> = {
+	critical: 'critical',
+	high: 'high',
+	medium: 'moderate',
+	moderate: 'moderate',
+	low: 'low'
+};
+
+/** CVSS 명세가 정한 점수 구간의 등급. https://www.first.org/cvss/specification-document */
+function severityOfScore(score: number): KnownSeverity {
+	if (score >= 9) return 'critical';
+	if (score >= 7) return 'high';
+	if (score >= 4) return 'moderate';
+	return 'low';
+}
+
+/** 버전마다 영향 여부를 알려 주는 목록의 한 항목. Node.js와 Ruby가 이런 목록을 낸다. */
+type FeedItem = {
+	id: string;
+	aliases?: string[];
+	title: string;
+	description?: string;
+	severity?: string;
+	score?: number;
+	date?: string;
+	url?: string;
+	affects: (version: string) => boolean;
+};
+
+async function feedItems(source: DbSource, scheme: VersionScheme, name: string): Promise<FeedItem[]> {
+	if (source.feed === 'nodejs-core') {
+		const entries = await loadNodeCore();
+		const unnumbered = entries.filter((entry) => !entry.cve?.length).length;
+		if (unnumbered) console.log(`${name}: CVE 번호가 없어 뺀 항목 ${unnumbered}건`);
+		return entries.flatMap((entry) =>
+			(entry.cve ?? []).map((id) => ({
+				id,
+				title: entry.description?.trim() || id,
+				description: entry.overview,
+				severity: entry.severity,
+				url: entry.ref,
+				affects: (version: string) => isNodeAffected(version, entry)
+			}))
+		);
+	}
+	return (await loadRubyAdvisories()).map((advisory) => ({
+		id: advisory.id,
+		aliases: advisory.aliases,
+		title: advisory.title,
+		description: advisory.description,
+		score: advisory.cvss,
+		date: advisory.date,
+		url: advisory.url,
+		affects: (version: string) => isRubyAffected(version, advisory, scheme)
+	}));
+}
+
+/**
+ * 제조사 쪽 목록으로 만든 취약점. 범위는 목록에서, CVSS와 약점 유형은 CVE 기록에서 얻는다.
+ * 같은 번호가 여러 항목에 나오면 범위를 합친다.
+ */
+async function loadFromFeed(
+	name: string,
+	source: DbSource,
+	scheme: VersionScheme,
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+): Promise<Vulnerability[]> {
+	const releases = (await db.listReleases(name)).releases
+		.map((release) => scheme.normalize(release.version))
+		.filter((version) => version !== undefined)
+		.sort(scheme.compare)
+		.map((version) => ({ version, line: scheme.line(version) }));
+	const byId = new Map<string, { item: FeedItem; intervals: Interval[] }>();
+	for (const item of await feedItems(source, scheme, name)) {
+		const intervals = toLineIntervals(
+			releases.map((release) => ({ ...release, affected: item.affects(release.version) }))
+		);
+		const known = byId.get(item.id);
+		if (known) known.intervals.push(...intervals);
+		else byId.set(item.id, { item, intervals });
+	}
+	const built = await Promise.all(
+		[...byId.values()].map(async ({ item, intervals }): Promise<Vulnerability | undefined> => {
+			if (!intervals.length) return undefined;
+			const isCve = item.id.startsWith('CVE-');
+			const record = isCve ? await fetchRecord(item.id) : undefined;
+			const metric = record ? pickMetric(recordMetrics(record)) : undefined;
+			const score = metric?.baseScore ?? item.score;
+			const label = metric?.baseSeverity?.toUpperCase();
+			return {
+				id: item.id,
+				sourceId: item.id,
+				aliases: item.aliases ?? [],
+				title: item.title,
+				summary: item.description ? excerpt(item.description) : undefined,
+				severity:
+					FEED_SEVERITIES[item.severity?.toLowerCase() ?? ''] ??
+					(label && label in CVSS_SEVERITIES
+						? CVSS_SEVERITIES[label]
+						: score !== undefined
+							? severityOfScore(score)
+							: 'unknown'),
+				cvss: metric
+					? { score: metric.baseScore, version: metric.version, vector: metric.vectorString }
+					: undefined,
+				epss: epss.get(item.id),
+				published: record?.cveMetadata.datePublished?.slice(0, 10) ?? item.date ?? '',
+				modified: record?.cveMetadata.dateUpdated?.slice(0, 10),
+				weaknesses: record ? weaknessesOf(record.containers.cna) : undefined,
+				references: pickReferences(
+					record?.containers.cna.references ?? [],
+					item.url ? [item.url] : []
+				),
+				intervals,
+				links: [
+					...(item.url ? [{ kind: 'vendor' as const, url: item.url }] : []),
+					...(isCve
+						? [
+								{ kind: 'cve' as const, url: `https://www.cve.org/CVERecord?id=${item.id}` },
+								{ kind: 'nvd' as const, url: `https://nvd.nist.gov/vuln/detail/${item.id}` }
+							]
+						: [])
+				]
+			};
+		})
+	);
+	return built
+		.filter((vulnerability) => vulnerability !== undefined)
+		.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
+}
+
 type ReleaseData = { versions: Record<string, { name: string; date: string }> };
+
+/** endoflife.date의 계열 목록. eol은 종료일이거나, 날짜 없이 끝났는지만 적은 참·거짓이다. */
+type Cycle = { cycle: string | number; eol: string | boolean };
 
 export const db: Ecosystem = {
 	scheme: schemeOf,
@@ -244,6 +315,7 @@ export const db: Ecosystem = {
 	async loadVulnerabilities(name, epss) {
 		const source = sourceOf(name);
 		const scheme = schemeOf(name);
+		if (source.feed) return loadFromFeed(name, source, scheme, epss);
 		const queries = [
 			...source.cpes.map((cpe) => ({ virtualMatchString: `cpe:2.3:a:${cpe}` })),
 			...source.cnas.map(({ source: sourceIdentifier, keyword }) => ({
@@ -267,6 +339,13 @@ export const db: Ecosystem = {
 			.filter((vulnerability) => vulnerability !== undefined)
 			.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
 	},
+	async endOfLife(name) {
+		const cycles = await requestJson<Cycle[]>(
+			`https://endoflife.date/api/${sourceOf(name).releases}.json`
+		);
+		return Object.fromEntries(cycles.map(({ cycle, eol }) => [String(cycle), eol]));
+	},
 	registryUrl: (name) => sourceOf(name).advisories,
-	queryAffectedIds: (name, version) => queryVendorAdvisories(name, version, schemeOf(name))
+	queryAffectedIds: (name, version) => queryVendorAdvisories(name, version, schemeOf(name)),
+	knownIds: knownVendorIds
 };
