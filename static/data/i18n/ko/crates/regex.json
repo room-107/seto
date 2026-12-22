@@ -1,0 +1,1 @@
+{"GHSA-m5pq-gvj9-9vr8":{"title":"Rust regex 크레이트의 정규식 서비스 거부 취약점","summary":"[공식 보안 권고][advisory]를 그대로 옮긴 글입니다. 공식 권고에는 PGP 키로 서명한 버전도 함께 있습니다."}}

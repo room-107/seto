@@ -1,0 +1,1 @@
+{"GHSA-x9vc-6hfv-hg8c":{"title":"プロトコルメッセージサイズのオーバーフローによる Npgsql の SQL インジェクション","summary":"src/Npgsql/Internal/NpgsqlConnector.FrontendMessages.cs の WriteBind() メソッドは、メッセージ長とパラメーター長の合計を int 変数に格納します。パラメーター長の合計が大きくなりすぎると、どちらの変数もオーバーフローします。"}}

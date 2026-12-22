@@ -1,0 +1,1 @@
+{"GHSA-fq6p-x6j3-cmmq":{"title":"three의 서비스 거부","summary":"three 패키지 0.125.0 이전 버전이 영향받습니다. rgb 또는 hsl 색상을 처리하면 발생할 수 있습니다."}}

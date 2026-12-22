@@ -1,0 +1,1 @@
+{"GHSA-f57v-q966-7fh6":{"title":"Monolog NativeMailerHandler의 헤더 인젝션","summary":"Monolog 라이브러리의 NativeMailerHandler에서 헤더 인젝션 취약점이 확인되었습니다. 로그 메시지를 이메일로 보내면 공격자가 이메일 헤더를 조작할 수 있습니다."}}

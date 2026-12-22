@@ -1,0 +1,1 @@
+{"GHSA-3qxh-p7jc-5xh6":{"title":"Solid の JSX フラグメントにおける HTML エスケープの欠如によるクロスサイトスクリプティング(XSS)","summary":"不正なインライン JSX フラグメント内の挿入や JSX 式にエスケープがなく、JSX フラグメントの中に直接置かれたユーザー入力が HTML として描画されます。たとえば ?text=<svg/onload=alert(1)> で XSS が発動します。"}}

@@ -1,0 +1,1 @@
+{"GHSA-c2gp-86p4-5935":{"title":"puppeteer의 해제 후 사용","summary":"1.13.0 이전 puppeteer 버전은 Chromium의 해제 후 사용 취약점(CVE-2019-5786)에 취약합니다. Chromium FileReader API가 해제 후 사용에 취약하며 원격 코드 실행으로 이어질 수 있습니다."}}

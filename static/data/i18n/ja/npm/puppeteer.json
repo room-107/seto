@@ -1,0 +1,1 @@
+{"GHSA-c2gp-86p4-5935":{"title":"puppeteer の解放後使用","summary":"1.13.0 より前の puppeteer は、Chromium の解放後使用の脆弱性(CVE-2019-5786)の影響を受けます。Chromium の FileReader API には解放後使用の脆弱性があり、リモートコード実行につながる可能性があります。"}}

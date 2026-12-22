@@ -1,0 +1,1 @@
+{"GHSA-h8pj-cxx2-jfg2":{"title":"httpx의 부적절한 입력 검증","summary":"Encode OSS httpx <=1.0.0.beta0은 httpx.URL, httpx.Client와 httpx.URL.copy_with를 쓰는 일부 함수의 부적절한 입력 검증 영향을 받습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-9pv7-vfvm-6vr7":{"title":"graphql の制御されないリソース消費の脆弱性","summary":"パッケージ graphql の 16.3.0 以上 16.8.1 より前のバージョンは、大きなクエリを解析する際に OverlappingFieldsCanBeMergedRule.ts ファイルのチェックが不十分なため、サービス拒否(DoS)の脆弱性があります。この脆弱性により、攻撃者はシステムの性能を低下させることができます。"}}

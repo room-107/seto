@@ -1,0 +1,1 @@
+{"GHSA-xmrp-424f-vfpx":{"title":"SQLx의 잘림 또는 오버플로 캐스트로 발생하는 바이너리 프로토콜 오해석","summary":"올해 DEF CON의 다음 발표를 SQLx Discord에서 알려 주었습니다. SQL Injection isn't Dead: Smuggling Queries at the Protocol Level (후세를 위한 아카이브 링크.)"}}

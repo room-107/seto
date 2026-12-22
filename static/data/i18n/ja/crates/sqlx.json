@@ -1,0 +1,1 @@
+{"GHSA-xmrp-424f-vfpx":{"title":"切り詰めやオーバーフローを伴うキャストによる SQLx のバイナリプロトコル誤解釈","summary":"今年の DEF CON での次の発表が、SQLx の Discord で報告されました。SQL Injection isn't Dead: Smuggling Queries at the Protocol Level (後世のためのアーカイブへのリンク)。"}}

@@ -1,0 +1,57 @@
+export const meta = {
+  name: 'translate-advisories',
+  description: '취약점 제목과 요약 묶음을 번역한다(지시문은 scripts/translate/prompt.{언어}.md)',
+  phases: [{ title: 'Translate', detail: '묶음 하나를 에이전트 하나가 번역해 결과 파일로 쓴다' }],
+}
+
+// root: 저장소 경로, language: 번역 언어, names: 묶음 이름 목록, model: 번역 모델, lanes: 동시에 도는 에이전트 수
+const { root, language, names, model, lanes } = args
+const base = `${root}/.cache/translate/${language}`
+
+const RESULT = {
+  type: 'object',
+  properties: {
+    chunk: { type: 'string' },
+    written: { type: 'integer', description: '결과 파일에 쓴 항목 수' },
+    expected: { type: 'integer', description: '입력 파일의 항목 수' },
+    notes: { type: 'string', description: '번역하기 애매했던 점. 없으면 빈 문자열' },
+  },
+  required: ['chunk', 'written', 'expected', 'notes'],
+}
+
+const prompt = (name) => `보안 권고문(취약점 제목과 요약)을 번역하는 작업이다.
+
+1. 번역 지시문 ${root}/scripts/translate/prompt.${language}.md 를 Read로 읽고 그대로 따른다.
+2. 입력 ${base}/in/${name}.json 을 Read로 읽는다. [{ "id", "title", "summary" }] 배열이다.
+3. 번역 결과를 ${base}/out/${name}.json 에 Write로 쓴다. 입력과 같은 순서, 같은 id의 [{ "id", "title", "summary" }] 배열이고 title과 summary가 번역문이다. 유효한 JSON이어야 한다(문자열 안의 큰따옴표와 역슬래시는 이스케이프).
+4. 쓴 파일을 다시 읽어 지시문의 "끝내기 전에 확인"을 점검하고, 어긴 항목이 있으면 고쳐서 다시 쓴다.
+5. 구조화 결과로 보고한다.
+
+이 세 파일 말고는 읽거나 쓰지 않는다. 스크립트나 외부 번역 도구를 쓰지 말고 직접 번역한다.`
+
+const laneItems = Array.from({ length: lanes }, (_, lane) => names.filter((_, i) => i % lanes === lane))
+
+phase('Translate')
+// 동시에 도는 에이전트를 lanes개로 묶는다. 줄마다 묶음을 차례로 처리한다.
+const results = await parallel(
+  laneItems.map((lane) => async () => {
+    const done = []
+    for (const name of lane) {
+      const result = await agent(prompt(name), {
+        label: `${language} ${name}`,
+        phase: 'Translate',
+        model,
+        effort: 'medium',
+        schema: RESULT,
+      })
+      done.push(result ?? { chunk: name, written: 0, expected: -1, notes: 'agent returned nothing' })
+      if (result && result.written !== result.expected) log(`묶음 ${name}: ${result.written}/${result.expected}`)
+    }
+    return done
+  })
+)
+
+const flat = results.filter(Boolean).flat()
+const bad = flat.filter((r) => r.written !== r.expected || r.expected < 0)
+log(`끝: 묶음 ${flat.length}/${names.length}, 확인 필요 ${bad.length}`)
+return { finished: flat.length, total: names.length, needsCheck: bad, notes: flat.filter((r) => r.notes).map((r) => `${r.chunk}: ${r.notes}`) }

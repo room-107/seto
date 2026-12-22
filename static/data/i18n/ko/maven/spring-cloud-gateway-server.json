@@ -1,0 +1,1 @@
+{"GHSA-fwxx-wv44-7qfg":{"title":"Spring Cloud Gateway Server Webflux의 표현 언어 인젝션","summary":"다음 버전의 Spring Cloud Gateway Server Webflux는 환경 변수와 시스템 속성이 공격자에게 노출될 수 있습니다. 다음이 모두 참이면 애플리케이션이 취약한 것으로 봐야 합니다."},"GHSA-6j2q-c73v-97c5":{"title":"Spring Cloud Gateway Server의 신뢰할 수 없는 프록시 헤더 전달","summary":"Spring Cloud Gateway Server는 신뢰할 수 없는 프록시의 X-Forwarded-For와 Forwarded 헤더를 전달합니다."}}

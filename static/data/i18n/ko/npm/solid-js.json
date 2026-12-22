@@ -1,0 +1,1 @@
+{"GHSA-3qxh-p7jc-5xh6":{"title":"Solid의 JSX 프래그먼트 HTML 이스케이프 누락으로 발생하는 크로스 사이트 스크립팅(XSS)","summary":"허용되지 않는 인라인 JSX 프래그먼트 안의 삽입 값과 JSX 표현식에 이스케이프가 없어, JSX 프래그먼트 안에 직접 넣은 사용자 입력이 HTML로 렌더링될 수 있었습니다. 예를 들어 ?text=<svg/onload=alert(1)>로 여기서 XSS가 일어날 수 있습니다."}}

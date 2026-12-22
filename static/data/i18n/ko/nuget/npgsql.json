@@ -1,0 +1,1 @@
+{"GHSA-x9vc-6hfv-hg8c":{"title":"프로토콜 메시지 크기 오버플로로 인한 Npgsql SQL 인젝션","summary":"src/Npgsql/Internal/NpgsqlConnector.FrontendMessages.cs의 WriteBind() 메서드는 메시지 길이와 매개변수 길이의 합을 int 변수에 저장합니다. 매개변수 길이의 합이 너무 커지면 두 변수가 모두 오버플로됩니다."}}

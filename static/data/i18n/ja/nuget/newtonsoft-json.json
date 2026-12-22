@@ -1,0 +1,1 @@
+{"GHSA-5crp-9r3c-p9vr":{"title":"Newtonsoft.Json における例外的な状態の不適切な処理","summary":"バージョン 13.0.1 より前の Newtonsoft.Json には、ネストレベルの高い式を適切に処理できないため、StackOverFlow 例外や CPU と RAM の高い使用率を引き起こす、安全でないデフォルトの脆弱性があります。この脆弱性を悪用すると、サービス拒否(DoS)が発生します。"}}
