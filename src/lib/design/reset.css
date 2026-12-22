@@ -1,0 +1,105 @@
+/* 브라우저 기본 스타일을 걷어낸다. 생김새는 base.css와 컴포넌트가 정한다. */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+* {
+	margin: 0;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	font-size: inherit;
+	font-weight: inherit;
+}
+
+ul,
+ol,
+menu {
+	list-style: none;
+	padding: 0;
+}
+
+/* svg는 넣지 않는다. 표 칸의 화살표처럼 글줄에 맞춰 놓이는 아이콘이 있다. */
+img,
+picture,
+video,
+canvas {
+	display: block;
+	max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+	letter-spacing: inherit;
+}
+
+button {
+	cursor: pointer;
+	border: 0;
+	background: none;
+	padding: 0;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+fieldset {
+	border: 0;
+	padding: 0;
+	min-width: 0;
+}
+
+textarea {
+	resize: vertical;
+}
+
+a {
+	color: inherit;
+}
+
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+
+th {
+	font-weight: inherit;
+	text-align: inherit;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

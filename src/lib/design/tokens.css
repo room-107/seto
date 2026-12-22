@@ -1,0 +1,137 @@
+/*
+ * 디자인 토큰. 값의 기준은 승인된 시안이다.
+ * 좁은 화면 기준은 760px이다. CSS 변수는 미디어 쿼리 조건에 쓸 수 없어서 숫자를 그대로 적는다.
+ */
+:root {
+	color-scheme: light;
+
+	/* 색: 기본 */
+	--color-white: #fff;
+	--color-gray-25: #fafafa;
+	--color-gray-100: #f5f5f5;
+	--color-gray-200: #e9eaeb;
+	--color-gray-300: #d5d7da;
+	--color-gray-400: #a4a7ae;
+	--color-gray-500: #717680;
+	--color-gray-600: #535862;
+	--color-gray-700: #414651;
+	--color-gray-900: #181d27;
+	--color-ink: #0f1115;
+	--color-brand: #17b26a;
+
+	/* 색: 쓰임 */
+	--color-bg: var(--color-gray-25);
+	--color-surface: var(--color-white);
+	--color-surface-hover: var(--color-gray-25);
+	--color-surface-sunken: var(--color-gray-100);
+	--color-text: var(--color-gray-900);
+	--color-text-secondary: var(--color-gray-700);
+	--color-text-muted: var(--color-gray-600);
+	--color-text-subtle: var(--color-gray-500);
+	--color-text-faint: var(--color-gray-400);
+	--color-border: var(--color-gray-200);
+	--color-border-strong: var(--color-gray-300);
+	--color-accent: var(--color-ink);
+	--color-on-accent: var(--color-white);
+	--color-on-accent-muted: #b9bcc4;
+	--color-highlight: #fffaeb;
+	--color-backdrop: #0a0d1299;
+
+	/* 색: 심각도 */
+	--color-severity-critical: #c01048;
+	--color-severity-high: #ef6820;
+	--color-severity-moderate: #eaaa08;
+	--color-severity-low: #2e90fa;
+	--color-severity-unknown: #a4a7ae;
+	--color-critical-surface: #fff1f3;
+	--color-critical-text: #a11043;
+	--color-critical-border: #fecdd6;
+
+	/* 글자 */
+	/* 글꼴 파일은 화면 언어마다 다르다(fonts.ts). 언어가 정해지지 않은 곳은 한국어용을 쓴다. */
+	--font-sans:
+		'Pretendard Variable', Pretendard, Inter, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-size-xs: 12px;
+	--font-size-sm: 12.5px;
+	--font-size-md: 13px;
+	--font-size-control: 13.5px;
+	--font-size-base: 14px;
+	--font-size-lg: 15px;
+	--font-size-xl: 16px;
+	--font-size-2xl: 20px;
+	--font-size-3xl: 22px;
+	--font-size-4xl: 24px;
+	--line-height-base: 1.45;
+
+	/* 간격 */
+	--space-0-5: 2px;
+	--space-1: 4px;
+	--space-1-5: 6px;
+	--space-2: 8px;
+	--space-2-5: 10px;
+	--space-3: 12px;
+	--space-3-5: 14px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-12: 48px;
+	--space-16: 64px;
+
+	/* 모서리 */
+	--radius-2xs: 2px;
+	--radius-xs: 7px;
+	--radius-sm: 8px;
+	--radius-md: 9px;
+	--radius-lg: 12px;
+	--radius-xl: 16px;
+	--radius-2xl: 20px;
+	--radius-pill: 99px;
+
+	/* 그림자 */
+	--shadow-xs: 0 1px 2px #0a0d120d;
+	--shadow-panel: 0 0 0 1px #0a0d1208, var(--shadow-xs);
+	--shadow-control: inset 0 0 0 1px var(--color-border-strong), var(--shadow-xs);
+	--shadow-sticky: 1px 0 0 var(--color-border), 10px 0 14px -8px #0a0d1229;
+	--shadow-dialog: 0 24px 48px -12px #0a0d1240;
+	--shadow-popover: 0 0 0 1px var(--color-border), 0 12px 24px -8px #0a0d1229;
+
+	/* 움직임 */
+	--motion-enter: 0.2s ease-out;
+
+	/* 화면 너비에 따라 바뀌는 값 */
+	--page-max: 1320px;
+	--page-gutter: 24px;
+	--gutter: 24px;
+	--panel-padding-block: 24px;
+	--size-chip: 34px;
+	--size-control: 38px;
+	--font-size-input: var(--font-size-base);
+	--font-size-h1: var(--font-size-4xl);
+}
+
+:root:lang(en) {
+	--font-sans: 'Pretendard Std Variable', Inter, system-ui, sans-serif;
+}
+
+:root:lang(ja) {
+	--font-sans:
+		'Pretendard JP Variable', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo',
+		sans-serif;
+}
+
+@media (max-width: 760px) {
+	:root {
+		--page-gutter: 10px;
+		--gutter: 16px;
+		--panel-padding-block: 18px;
+		--size-chip: 40px;
+		--size-control: 44px;
+		/* iOS가 입력란을 확대하지 않는 가장 작은 크기 */
+		--font-size-input: 16px;
+		--font-size-h1: var(--font-size-3xl);
+	}
+}
