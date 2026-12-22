@@ -1,0 +1,1 @@
+{"GHSA-7f53-fmmv-mfjv":{"title":"react-native의 정규식 서비스 거부","summary":"validateBaseUrl 함수의 정규식 서비스 거부(ReDoS) 취약점으로 애플리케이션이 과도한 자원을 쓰거나 응답하지 않거나 크래시할 수 있습니다. react-native 0.59.0에서 생긴 문제이며 0.64.1에서 수정되었습니다."}}
