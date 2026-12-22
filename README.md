@@ -1,4 +1,7 @@
-<h1 align="center">SETO</h1>
+<h1 align="center">
+<img src="./src/lib/assets/favicon.svg" alt="" width="32" height="32" align="absmiddle" />
+SETO
+</h1>
 
 <p align="center">
 쓰는 기술 스택의 버전마다 어떤 취약점에 걸리는지 표로 봅니다.
