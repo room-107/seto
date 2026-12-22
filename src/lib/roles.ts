@@ -1,9 +1,9 @@
 import type { EcosystemId } from '#lib/data/types.ts';
 
-/** 메인 목록을 거르는 두 기준. 역할은 설정에서 정하고, 언어는 저장소 종류에서 나온다. */
+/** 메인 목록을 거르는 두 기준. 역할은 설정에서 정하고, 언어는 저장소 종류에서 나온다(없으면 설정에서 준다). */
 
 /** 화면에 적는 이름은 메시지 파일에 있다. */
-export const ROLE_IDS = ['frontend', 'backend', 'common', 'server'] as const;
+export const ROLE_IDS = ['frontend', 'backend', 'common', 'server', 'runtime', 'mobile'] as const;
 
 export type RoleId = (typeof ROLE_IDS)[number];
 
@@ -33,7 +33,7 @@ const LANGUAGE_BY_ECOSYSTEM: Partial<Record<EcosystemId, LanguageId>> = {
 	nuget: 'csharp'
 };
 
-/** 데이터베이스·서버는 언어가 없다. */
+/** 저장소 종류로 아는 언어. 데이터베이스·서버는 언어가 없다. */
 export function languageOf(ecosystem: EcosystemId): LanguageId | undefined {
 	return LANGUAGE_BY_ECOSYSTEM[ecosystem];
 }

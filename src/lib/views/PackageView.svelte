@@ -8,8 +8,8 @@
 	} from '#lib/data/types.ts';
 	import {
 		Button,
-		Checkbox,
 		EmptyState,
+		MultiSelect,
 		PackageLogo,
 		Panel,
 		SearchField,
@@ -19,6 +19,7 @@
 		Select,
 		ShareButton,
 		Toolbar,
+		type MultiSelectOption,
 		type SegmentOption
 	} from '#lib/design/index.ts';
 	import { useMessages } from '#lib/i18n/index.ts';
@@ -29,7 +30,14 @@
 		type QueryPatch,
 		type VulnerabilityStatus
 	} from '#lib/view/query.ts';
-	import { filterByStatus, filterRows, listLines, sortRows, toRows } from '#lib/view/versions.ts';
+	import {
+		filterByStatus,
+		filterRows,
+		hasEol,
+		listLines,
+		sortRows,
+		toRows
+	} from '#lib/view/versions.ts';
 	import { hasLockstepRelated, relatedAt } from '#lib/view/related.ts';
 	import RelatedTable from './RelatedTable.svelte';
 	import VersionTable from './VersionTable.svelte';
@@ -48,6 +56,9 @@
 
 	const m = useMessages();
 
+	/** 표시 상자의 항목. 값은 주소 쿼리의 이름과 같다. */
+	type ShowOption = 'pre' | 'eol';
+
 	/** 버전 표의 관련 패키지 칸. 같은 취약점이 여러 관련 패키지에 걸려도 한 번만 센다. */
 	function relatedCountOf(entry: VersionEntry): number {
 		return data && entry.related ? relatedAt(data, entry).length : 0;
@@ -56,15 +67,23 @@
 	const rows = $derived(data ? toRows(data) : []);
 	const filtered = $derived(data ? filterRows(rows, data, query) : []);
 	const visible = $derived(sortRows(filterByStatus(filtered, query.status), query.sort));
+	// 지원 종료 버전 가운데 취약점이 없는 것은 있음에도 없음에도 들지 않아, 둘을 더해도 전체보다 적을 수 있다.
 	const statusOptions = $derived.by<SegmentOption<VulnerabilityStatus | ''>[]>(() => {
-		const affected = filterByStatus(filtered, 'affected').length;
-		const count = (value: number) => (data ? value : undefined);
+		const count = (status?: VulnerabilityStatus) =>
+			data ? filterByStatus(filtered, status).length : undefined;
 		return [
-			{ value: '', label: m.common.all, count: count(filtered.length) },
-			{ value: 'affected', label: m.package.status.affected, count: count(affected) },
-			{ value: 'clean', label: m.package.status.clean, count: count(filtered.length - affected) }
+			{ value: '', label: m.common.all, count: count() },
+			{ value: 'affected', label: m.package.status.affected, count: count('affected') },
+			{ value: 'clean', label: m.package.status.clean, count: count('clean') }
 		];
 	});
+	const withEol = $derived(data ? hasEol(data) : false);
+	// 지원 종료는 그런 버전이 있는 패키지에서만 고를 수 있게 한다.
+	const showOptions = $derived<MultiSelectOption<ShowOption>[]>([
+		{ value: 'pre', label: m.package.prerelease },
+		...(withEol ? [{ value: 'eol' as const, label: m.package.eol.label }] : [])
+	]);
+	const shown = $derived(showOptions.map((option) => option.value).filter((key) => query[key]));
 	const majorOptions = $derived([
 		{ value: '', label: m.package.allMajors },
 		...(data ? listLines(data) : []).map((line) => ({ value: line, label: `${line}.x` }))
@@ -127,9 +146,16 @@
 				value={query.major}
 				onchange={(major) => onpatch({ major })}
 			/>
-			<Checkbox checked={query.pre} onchange={(pre) => onpatch({ pre })}>
-				{m.package.prerelease}
-			</Checkbox>
+			<MultiSelect
+				label={m.package.show}
+				options={showOptions}
+				values={shown}
+				align="end"
+				onchange={(values) =>
+					onpatch(
+						Object.fromEntries(showOptions.map(({ value }) => [value, values.includes(value)]))
+					)}
+			/>
 		</Toolbar>
 		{#if failed}
 			<EmptyState message={m.package.loadFailed}>
@@ -153,7 +179,7 @@
 			<EmptyState message={m.package.empty}>
 				<Button
 					variant="text"
-					onclick={() => onpatch({ q: '', major: '', status: '', pre: false })}
+					onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: true })}
 				>
 					{m.common.reset}
 				</Button>

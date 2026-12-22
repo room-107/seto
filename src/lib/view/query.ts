@@ -24,6 +24,8 @@ export type PackageQuery = {
 	major: string;
 	status?: VulnerabilityStatus;
 	pre: boolean;
+	/** 지원이 끝난 계열의 버전도 보인다. 기본이 켜짐이라 끌 때만 주소에 남는다(eol=0). */
+	eol: boolean;
 	sort?: Sort;
 	/** 모달에 연 버전. */
 	at: string;
@@ -60,6 +62,7 @@ export function readPackageQuery(params: QueryParams): PackageQuery {
 		major: params.get('major') ?? '',
 		status: oneOf(params.get('status'), VULNERABILITY_STATUSES),
 		pre: params.get('pre') === '1',
+		eol: params.get('eol') !== '0',
 		sort: readSort(params.get('sort')),
 		at: params.get('at') ?? '',
 		in: params.get('in') ?? '',
@@ -70,7 +73,11 @@ export function readPackageQuery(params: QueryParams): PackageQuery {
 
 export type QueryPatch = Record<string, string | boolean | Sort | undefined>;
 
-function encode(value: QueryPatch[string]): string {
+/** 기본이 켜짐인 값. 켜면 주소에서 빼고 끌 때만 0으로 남긴다. */
+const ON_BY_DEFAULT: readonly string[] = ['eol'];
+
+function encode(key: string, value: QueryPatch[string]): string {
+	if (ON_BY_DEFAULT.includes(key)) return value === false ? '0' : '';
 	if (value === undefined || value === false) return '';
 	if (value === true) return '1';
 	if (typeof value === 'string') return value;
@@ -81,7 +88,7 @@ function encode(value: QueryPatch[string]): string {
 export function patchSearch(current: QueryParams, patch: QueryPatch): string {
 	const next = new URLSearchParams(current.toString());
 	for (const [key, value] of Object.entries(patch)) {
-		const encoded = encode(value);
+		const encoded = encode(key, value);
 		if (encoded) next.set(key, encoded);
 		else next.delete(key);
 	}

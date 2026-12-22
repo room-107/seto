@@ -34,7 +34,9 @@ export const en: Messages = {
 		frontend: 'Frontend',
 		backend: 'Backend',
 		common: 'General',
-		server: 'Databases & servers'
+		server: 'Databases & servers',
+		runtime: 'Languages & runtimes',
+		mobile: 'Mobile'
 	},
 	home: {
 		heading: 'Vulnerabilities by version',
@@ -76,7 +78,9 @@ export const en: Messages = {
 		search: 'Version or CVE ID',
 		major: 'Major version',
 		allMajors: 'All majors',
+		show: 'Show',
 		prerelease: 'Pre-releases',
+		eol: { label: 'End of life' },
 		loading: 'Loading versions.',
 		loadFailed: 'Could not load versions.',
 		retry: 'Try again',
@@ -122,6 +126,10 @@ export const en: Messages = {
 		safe: 'Safe version',
 		noSafeInLine: 'No safe version in this major',
 		saferLine: 'Next major',
+		eol: (date) =>
+			`This release line reached end of life on ${date}. Vulnerabilities disclosed after that may not be listed here.`,
+		eolUndated:
+			'This release line has reached end of life. Vulnerabilities disclosed after that may not be listed here.',
 		latestAffected: (version, count) => `${count} affecting the latest version ${version}`,
 		latestClean: (version) => `No known vulnerabilities in the latest version ${version}`,
 		listLabel: 'Vulnerabilities',
@@ -149,6 +157,11 @@ export const en: Messages = {
 				`Added on ${date} to the CISA catalog of vulnerabilities confirmed to be exploited (KEV).`,
 			ransomware: 'Known to be used in ransomware campaigns.',
 			tag: 'Exploited'
+		},
+		unreviewed: {
+			title: 'Not yet reviewed by the source',
+			body: 'The CVE is public, but the source has not yet confirmed and recorded it as a vulnerability of this package. The affected range is as written in the CVE record.',
+			tag: 'Unreviewed'
 		},
 		facts: {
 			attack: 'Attack conditions',
@@ -196,7 +209,54 @@ export const en: Messages = {
 		all: 'All versions',
 		more: (count) => `and ${count} more`
 	},
+	notice: {
+		open: 'About',
+		title: 'About',
+		about: {
+			heading: 'What this site does',
+			body: 'It shows, in one table per package, how many known vulnerabilities affect each version of common libraries, frameworks, languages and databases. Select a version to see the vulnerabilities that affect it and a version you can move to.'
+		},
+		limits: {
+			heading: 'Things to know',
+			items: [
+				{
+					lead: 'It is not real time.',
+					body: 'The data is refreshed once a day. A vulnerability published today appears after the next refresh.'
+				},
+				{
+					lead: 'Vulnerabilities the sources have not reviewed yet are shown only in part.',
+					body: 'After a vulnerability is published, it can take days or weeks for a source to confirm the package and versions and record it. Until then, it is shown with an “Unreviewed” tag only when the CVE record names the package and the version range exactly.'
+				},
+				{
+					lead: '“No known vulnerabilities” does not mean safe.',
+					body: 'It means nothing is recorded in public data.'
+				},
+				{
+					lead: 'Only vulnerabilities recorded against the package itself are counted.',
+					body: 'Vulnerabilities in the other packages it depends on are not included.'
+				},
+				{
+					lead: 'Vendors do not assess unsupported versions for new vulnerabilities.',
+					body: 'A version can be affected even if the table does not list it.'
+				},
+				{
+					lead: 'Titles and summaries in other languages are machine translated.',
+					body: 'Newly recorded vulnerabilities stay in the original text until they are translated. Check the source links on the detail screen for the exact wording.'
+				}
+			]
+		},
+		data: {
+			heading: 'Data',
+			body: 'From OSV, GitHub Advisory Database, NVD, FIRST EPSS, CISA KEV and the CVE List. The time of the last refresh is at the bottom of the page.'
+		},
+		contact: {
+			heading: 'Contact',
+			body: 'Report wrong data or missing targets on the repository.',
+			link: 'GitHub repository'
+		}
+	},
 	footer: {
+		updated: (time: string) => `Last updated ${time}`,
 		credits: 'Data sources',
 		cveRecords: 'CVE records'
 	},

@@ -19,12 +19,11 @@
 		LANGUAGES,
 		LANGUAGE_IDS,
 		ROLE_IDS,
-		languageOf,
 		type LanguageId,
 		type RoleId
 	} from '#lib/roles.ts';
 	import type { IdIndex } from '#lib/data/types.ts';
-	import { findPackages, type PackageMatch } from '#lib/view/packages.ts';
+	import { findPackages, languageOfPackage, type PackageMatch } from '#lib/view/packages.ts';
 	import { isIdSearch } from '#lib/view/versions.ts';
 	import { patchSearch, readHomeQuery, type QueryPatch } from '#lib/view/query.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
@@ -68,7 +67,7 @@
 	const languageOptions = $derived<SelectOption<LanguageId | ''>[]>([
 		{ value: '', label: m.home.allLanguages },
 		...LANGUAGE_IDS.filter((id) =>
-			data.packages.some((summary) => languageOf(summary.ecosystem) === id)
+			data.packages.some((summary) => languageOfPackage(summary) === id)
 		).map((id) => ({ value: id, label: LANGUAGES[id] }))
 	]);
 
@@ -182,7 +181,7 @@
 								{m.home.moreIds(match.matchedIds.length - MAX_MATCHED_IDS)}
 							{/if}
 						{:else}
-							{m.roles[match.summary.role]}{@render language(languageOf(match.summary.ecosystem))}
+							{m.roles[match.summary.role]}{@render language(languageOfPackage(match.summary))}
 						{/if}
 					</span>
 				</div>

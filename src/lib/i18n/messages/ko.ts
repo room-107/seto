@@ -31,7 +31,9 @@ export const ko = {
 		frontend: '프론트엔드',
 		backend: '백엔드',
 		common: '공용',
-		server: '데이터베이스·서버'
+		server: '데이터베이스·서버',
+		runtime: '언어·런타임',
+		mobile: '모바일'
 	},
 	home: {
 		heading: '버전별 취약점',
@@ -73,7 +75,9 @@ export const ko = {
 		search: '버전 또는 CVE 번호',
 		major: '메이저 버전',
 		allMajors: '모든 메이저',
+		show: '표시',
 		prerelease: '프리릴리스',
+		eol: { label: '지원 종료' },
 		loading: '버전 목록을 불러오는 중입니다.',
 		loadFailed: '버전 목록을 불러오지 못했습니다.',
 		retry: '다시 시도',
@@ -116,6 +120,9 @@ export const ko = {
 		safe: '안전한 버전',
 		noSafeInLine: '같은 메이저에 안전한 버전 없음',
 		saferLine: '상위 메이저',
+		eol: (date: string) =>
+			`이 계열은 ${date}에 지원이 끝났습니다. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다.`,
+		eolUndated: '이 계열은 지원이 끝났습니다. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다.',
 		latestAffected: (version: string, count: number) => `최신 버전 ${version}에 ${count}건 해당`,
 		latestClean: (version: string) => `최신 버전 ${version}에는 알려진 취약점 없음`,
 		listLabel: '취약점 목록',
@@ -143,6 +150,11 @@ export const ko = {
 				`미국 CISA가 실제 공격에 쓰였다고 확인한 목록(KEV)에 ${date}에 올랐습니다.`,
 			ransomware: '랜섬웨어 공격에 쓰인 것으로 알려져 있습니다.',
 			tag: '실제 공격'
+		},
+		unreviewed: {
+			title: '출처 검토 전',
+			body: 'CVE는 공개됐지만 출처가 아직 이 패키지의 취약점으로 확인해 등록하지 않았습니다. 영향 범위는 CVE 기록에 적힌 그대로입니다.',
+			tag: '검토 전'
 		},
 		facts: {
 			attack: '공격 조건',
@@ -190,7 +202,54 @@ export const ko = {
 		all: '모든 버전',
 		more: (count: number) => `외 ${count}개`
 	},
+	notice: {
+		open: '안내',
+		title: '안내',
+		about: {
+			heading: '이 사이트가 하는 일',
+			body: '자주 쓰는 라이브러리, 프레임워크, 언어, 데이터베이스의 버전마다 알려진 취약점이 몇 건 걸리는지 표로 보여줍니다. 버전을 누르면 그 버전에 걸리는 취약점과, 옮겨 갈 수 있는 버전을 볼 수 있습니다.'
+		},
+		limits: {
+			heading: '알아둘 점',
+			items: [
+				{
+					lead: '실시간이 아닙니다.',
+					body: '데이터는 하루에 한 번 갱신합니다. 오늘 공개된 취약점은 다음 갱신 뒤에 보입니다.'
+				},
+				{
+					lead: '출처가 검토하기 전인 취약점은 일부만 보입니다.',
+					body: '취약점이 공개돼도 출처가 패키지와 버전을 확인해 등록하기까지 며칠에서 몇 주가 걸릴 수 있습니다. 그동안은 CVE 기록이 패키지와 버전 범위를 정확히 적은 것만 "검토 전" 표시를 붙여 보여줍니다.'
+				},
+				{
+					lead: '"알려진 취약점 없음"은 안전하다는 뜻이 아닙니다.',
+					body: '공개 데이터에 등록된 항목이 없다는 뜻입니다.'
+				},
+				{
+					lead: '그 패키지에 등록된 취약점만 셉니다.',
+					body: '그 패키지가 가져다 쓰는 다른 패키지의 취약점은 포함하지 않습니다.'
+				},
+				{
+					lead: '지원이 끝난 버전은 제조사가 새 취약점을 평가하지 않습니다.',
+					body: '표에 없어도 영향받을 수 있습니다.'
+				},
+				{
+					lead: '제목과 요약의 번역은 기계 번역입니다.',
+					body: '새로 등록된 취약점은 번역 전까지 원문으로 보입니다. 정확한 내용은 상세 화면의 원문 링크에서 확인하세요.'
+				}
+			]
+		},
+		data: {
+			heading: '데이터',
+			body: 'OSV, GitHub Advisory Database, NVD, FIRST EPSS, CISA KEV, CVE 공식 기록에서 가져옵니다. 마지막 갱신 시각은 화면 아래에 있습니다.'
+		},
+		contact: {
+			heading: '문의',
+			body: '틀린 내용이나 빠진 대상은 저장소에 알려 주세요.',
+			link: 'GitHub 저장소'
+		}
+	},
 	footer: {
+		updated: (time: string) => `최근 갱신 ${time}`,
 		credits: '데이터 출처',
 		cveRecords: 'CVE 공식 기록'
 	},

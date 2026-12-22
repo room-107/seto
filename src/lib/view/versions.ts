@@ -56,7 +56,7 @@ export function matchesId(vulnerability: Vulnerability, q: string): boolean {
 	);
 }
 
-type Filter = Pick<PackageQuery, 'q' | 'major' | 'pre'>;
+type Filter = Pick<PackageQuery, 'q' | 'major' | 'pre' | 'eol'>;
 
 /** 취약점 유무 말고 나머지 조건을 적용한다. 칩의 건수는 이 결과에서 센다. */
 export function filterRows(rows: VersionRow[], data: PackageData, filter: Filter): VersionRow[] {
@@ -65,6 +65,7 @@ export function filterRows(rows: VersionRow[], data: PackageData, filter: Filter
 	const version = q.toLowerCase().replace(/^v/, '');
 	return rows.filter(({ entry }) => {
 		if (entry.prerelease && !filter.pre) return false;
+		if (entry.eol && !filter.eol) return false;
 		if (filter.major && entry.line !== filter.major) return false;
 		if (!q) return true;
 		if (byId) return entry.vulns.some((index) => matchesId(data.vulnerabilities[index], q));
@@ -72,12 +73,22 @@ export function filterRows(rows: VersionRow[], data: PackageData, filter: Filter
 	});
 }
 
+/**
+ * 지원이 끝난 계열은 제조사가 새 취약점을 평가하지 않는다.
+ * 걸린 취약점이 없어도 없음으로 세지 않아, 그런 버전은 어느 쪽에도 들지 않는다.
+ */
 export function filterByStatus(
 	rows: VersionRow[],
 	status: VulnerabilityStatus | undefined
 ): VersionRow[] {
 	if (!status) return rows;
-	return rows.filter((row) => row.entry.vulns.length > 0 === (status === 'affected'));
+	if (status === 'affected') return rows.filter(({ entry }) => entry.vulns.length > 0);
+	return rows.filter(({ entry }) => entry.vulns.length === 0 && !entry.eol);
+}
+
+/** 지원이 끝난 계열의 버전이 하나라도 있는지. 있을 때만 안내와 표시 옵션을 둔다. */
+export function hasEol(data: PackageData): boolean {
+	return data.versions.some((entry) => entry.eol);
 }
 
 const COMPARATORS: Record<SortKey, (a: VersionRow, b: VersionRow) => number> = {

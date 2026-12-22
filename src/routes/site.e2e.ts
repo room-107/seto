@@ -14,6 +14,13 @@ async function choose(page: Page, label: string, option: string) {
 	await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+/** 여러 항목을 켜고 끄는 선택 상자에서 항목을 누른다. 목록은 열린 채로 남는다. */
+async function toggle(page: Page, label: string, option: string) {
+	const trigger = page.getByRole('combobox', { name: label, exact: true });
+	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	await page.getByRole('option', { name: option, exact: true }).click();
+}
+
 test.describe('한국어 화면', () => {
 	test('메인에서 CVE 번호로 찾아 패키지 화면으로 간다', async ({ page }) => {
 		await page.goto('/ko');
@@ -84,8 +91,15 @@ test.describe('한국어 화면', () => {
 	test('프리릴리스는 켰을 때만 보인다', async ({ page }) => {
 		await page.goto('/ko/next?q=canary');
 		await expect(page.getByText('조건에 맞는 버전이 없습니다.')).toBeVisible();
-		await page.getByRole('checkbox', { name: '프리릴리스' }).click();
+		await toggle(page, '표시', '프리릴리스');
+		await expect(page).toHaveURL(/pre=1/);
 		await expect(versionRows(page).first()).toContainText('canary');
+		await expect(page.getByRole('option', { name: '프리릴리스' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		// 지원 종료 버전이 없는 패키지에는 그 항목을 두지 않는다.
+		await expect(page.getByRole('option')).toHaveCount(1);
 	});
 
 	test('역할과 언어 필터가 주소에 남고, 그 주소로 들어와도 같은 목록이다', async ({ page }) => {
@@ -136,9 +150,12 @@ test.describe('한국어 화면', () => {
 	});
 
 	test('본체와 같이 설치되는 패키지의 취약점은 본체 버전에 합쳐 센다', async ({ page }) => {
+		// 건수는 수집할 때마다 달라진다. 지금 데이터의 건수와 같은지 본다.
+		const data = await (await page.request.get('/data/npm/nuxt.json')).json();
+		const entry = data.versions.find((version: { version: string }) => version.version === '4.6.1');
 		await page.goto('/ko/nuxt?at=4.6.1');
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.locator('.row-action')).toHaveCount(12);
+		await expect(dialog.locator('.row-action')).toHaveCount(entry.vulns.length);
 		await expect(dialog.locator('.package').first()).toHaveText(/^@nuxt\//);
 	});
 
@@ -159,6 +176,138 @@ test.describe('한국어 화면', () => {
 			await expect(page.getByRole('dialog').locator('.row-action').first()).toBeVisible();
 		});
 	}
+});
+
+test.describe('지원 종료', () => {
+	const eolRows = (page: Page) => versionRows(page).filter({ hasText: '지원 종료' });
+
+	test('지원이 끝난 계열의 버전에는 표시가 붙는다', async ({ page }) => {
+		await page.goto('/ko/postgresql?major=14');
+		const rows = await countRows(versionRows(page));
+		await expect(eolRows(page)).toHaveCount(rows);
+		// 취약점이 걸리지 않은 버전도 취약점이 없다고 적지 않는다.
+		await expect(versionRows(page).filter({ hasText: '알려진 취약점 없음' })).toHaveCount(0);
+	});
+
+	test('지원 종료를 끄면 그 버전이 빠지고, 그 주소로 바로 들어와도 같은 화면이다', async ({
+		page
+	}) => {
+		await page.goto('/ko/postgresql');
+		const all = await countRows(versionRows(page));
+		await expect(eolRows(page).first()).toBeVisible();
+		await expect(page.getByRole('combobox', { name: '표시' })).toContainText('1');
+
+		await toggle(page, '표시', '지원 종료');
+		await expect(page).toHaveURL(/\/ko\/postgresql\?eol=0$/);
+		await expect(eolRows(page)).toHaveCount(0);
+		const supported = await countRows(versionRows(page));
+		expect(supported).toBeLessThan(all);
+
+		await page.goto('/ko/postgresql?eol=0');
+		await expect(versionRows(page)).toHaveCount(supported);
+		await expect(eolRows(page)).toHaveCount(0);
+		await page.getByRole('combobox', { name: '표시' }).click();
+		await expect(page.getByRole('option', { name: '지원 종료' })).toHaveAttribute(
+			'aria-selected',
+			'false'
+		);
+
+		// 다시 켜면 주소에서 빠지고 전부 보인다.
+		await toggle(page, '표시', '지원 종료');
+		await expect(page).toHaveURL(/\/ko\/postgresql$/);
+		await expect(versionRows(page)).toHaveCount(all);
+	});
+
+	test('지원 종료 버전의 목록에는 그 뒤의 취약점이 없을 수 있다고 적는다', async ({ page }) => {
+		await page.goto('/ko/postgresql?major=14');
+		await page.locator('tr.clickable .row-action').first().click();
+		await expect(page.getByRole('dialog')).toContainText(
+			/이 계열은 \d{4}-\d{2}-\d{2}에 지원이 끝났습니다\. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다\./
+		);
+	});
+
+	test('지원 종료 버전이 없는 패키지에는 안내가 없다', async ({ page }) => {
+		await page.goto('/ko/next');
+		await expect(versionRows(page).first()).toBeVisible();
+		await expect(page.getByText('지원이 끝난 계열은')).toHaveCount(0);
+	});
+});
+
+test.describe('안내와 갱신 시각', () => {
+	test('머리 막대의 안내 버튼이 사이트의 한계를 적은 모달을 연다', async ({ page }) => {
+		await page.goto('/ko');
+		await expect(page.getByRole('link', { name: 'next', exact: true })).toBeVisible();
+
+		await page.getByRole('button', { name: '안내', exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('heading', { name: '안내', exact: true })).toBeVisible();
+		await expect(dialog).toContainText('실시간이 아닙니다.');
+		await expect(dialog.getByRole('link', { name: 'GitHub 저장소' })).toHaveAttribute(
+			'href',
+			'https://github.com/room-107/seto'
+		);
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+	});
+
+	test('영어 화면의 안내는 영어로 나온다', async ({ page }) => {
+		await page.goto('/en');
+		await expect(page.getByRole('link', { name: 'next', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'About', exact: true }).click();
+		await expect(page.getByRole('dialog')).toContainText('It is not real time.');
+	});
+
+	test('바닥글에 마지막으로 갱신한 시각이 있다', async ({ page }) => {
+		await page.goto('/ko');
+		await expect(page.getByRole('contentinfo')).toContainText(
+			/최근 갱신 \d{4}-\d{2}-\d{2} \d{2}:\d{2} KST/
+		);
+	});
+});
+
+test.describe('출처 검토 전', () => {
+	type Found = { slug: string; version: string; id: string };
+
+	/** 보충한 취약점은 출처가 등록하면 사라진다. 지금 데이터에서 하나를 찾아 쓴다. */
+	async function findUnreviewed(page: Page): Promise<Found | undefined> {
+		const index = await (await page.request.get('/data/index.json')).json();
+		for (const summary of index.packages.filter((item: { ecosystem: string }) => item.ecosystem !== 'db')) {
+			const data = await (
+				await page.request.get(`/data/${summary.ecosystem}/${summary.slug}.json`)
+			).json();
+			const at = data.vulnerabilities.findIndex(
+				(item: { unreviewed?: true; package?: string }) => item.unreviewed && !item.package
+			);
+			const entry = data.versions.find(
+				(version: { vulns: number[]; prerelease?: true }) =>
+					!version.prerelease && version.vulns.includes(at)
+			);
+			if (at >= 0 && entry) {
+				return { slug: summary.slug, version: entry.version, id: data.vulnerabilities[at].id };
+			}
+		}
+		return undefined;
+	}
+
+	test('CVE 기록에서 보충한 취약점은 목록과 상세에 검토 전이라고 적는다', async ({ page }) => {
+		const found = await findUnreviewed(page);
+		test.skip(!found, '지금 데이터에 검토 전인 취약점이 없다');
+		if (!found) return;
+
+		await page.goto(`/ko/${found.slug}?at=${encodeURIComponent(found.version)}`);
+		const dialog = page.getByRole('dialog');
+		const row = dialog.locator('tr', { has: page.locator(`[data-id="${found.id}"]`) });
+		await expect(row).toContainText('검토 전');
+
+		await row.locator('.row-action').click();
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(found.id);
+		await expect(dialog.getByRole('note')).toContainText('출처 검토 전');
+		await expect(dialog.getByRole('link', { name: 'NVD' })).toHaveAttribute(
+			'href',
+			`https://nvd.nist.gov/vuln/detail/${found.id}`
+		);
+	});
 });
 
 test.describe('번역', () => {

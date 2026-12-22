@@ -15,6 +15,7 @@
 		type Locale
 	} from '#lib/i18n/index.ts';
 	import { localizedPath } from '#lib/i18n/paths.ts';
+	import NoticeDialog from './NoticeDialog.svelte';
 	import SiteFooter from './SiteFooter.svelte';
 
 	type Props = { locale: Locale; children: Snippet };
@@ -55,7 +56,9 @@
 	<header {@attach markDocumentLanguage}>
 		<div class="container">
 			<a class="brand" href={home(locale)}><Logo />SETO</a>
-			<Select
+			<div class="actions">
+				<NoticeDialog />
+				<Select
 				icon="globe"
 				label={m.site.language}
 				options={LOCALES.map((value) => ({
@@ -65,7 +68,8 @@
 				}))}
 				value={locale}
 				onchange={switchTo}
-			/>
+				/>
+			</div>
 		</div>
 	</header>
 
@@ -92,6 +96,11 @@
 		align-items: center;
 		justify-content: space-between;
 		min-height: 60px;
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
 	}
 
 	.brand {

@@ -4,7 +4,7 @@
 	import type { Sort, SortKey } from '#lib/view/query.ts';
 	import type { VersionEntry } from '#lib/data/types.ts';
 	import type { VersionRow } from '#lib/view/versions.ts';
-	import { statCells } from './cells.svelte';
+	import { statCells, unassessedCells } from './cells.svelte';
 
 	type Props = {
 		label: string;
@@ -36,6 +36,23 @@
 		direction={directionOf(key)}
 		onsort={() => onsort(key)}
 	/>
+{/snippet}
+
+{#snippet eolMark(entry: VersionEntry)}
+	{#if entry.eol}<span class="subline">{m.package.eol.label}</span>{/if}
+{/snippet}
+
+{#snippet safeVersion(entry: VersionEntry)}
+	{#if entry.safe}
+		<span class="strong">{entry.safe}</span>
+	{:else}
+		<span class="muted">{m.package.noSafeInLine}</span>
+		{#if entry.saferLine}
+			<span class="subline">
+				{m.package.saferLine} <span class="strong">{entry.saferLine}</span>
+			</span>
+		{/if}
+	{/if}
 {/snippet}
 
 {#snippet versionLabel(version: string)}
@@ -96,32 +113,35 @@
 				>
 					{@render versionLabel(row.entry.version)}
 				</button>
+				{@render eolMark(row.entry)}
 			</td>
 			<td>{row.entry.released}</td>
 			<td><SeverityBadge level={row.top} /></td>
 			{@render statCells(row.entry.vulns.length, row, m.common.epssBelow)}
-			<td>
-				{#if row.entry.safe}
-					<span class="strong">{row.entry.safe}</span>
-				{:else}
-					<span class="muted">{m.package.noSafeInLine}</span>
-					{#if row.entry.saferLine}
-						<span class="subline">
-							{m.package.saferLine} <span class="strong">{row.entry.saferLine}</span>
-						</span>
-					{/if}
-				{/if}
-			</td>
+			<td>{@render safeVersion(row.entry)}</td>
 			{@render relatedCell(row.entry.version, relatedCount?.(row.entry) ?? 0)}
 			<td class="chevron"><Icon name="chevronRight" /></td>
 		</tr>
 	{:else}
 		<tr>
-			<td class="key">{@render versionLabel(row.entry.version)}</td>
+			<td class="key">{@render versionLabel(row.entry.version)}{@render eolMark(row.entry)}</td>
 			<td>{row.entry.released}</td>
-			<td><SeverityBadge level="none" /></td>
-			{@render statCells(0, row, m.common.epssBelow)}
-			<td><span class="faint">-</span></td>
+			{#if row.entry.eol}
+				<!-- 지원이 끝난 뒤로는 평가되지 않았으니 취약점이 없다고도, 0건이라고도 적지 않는다. -->
+				<td><span class="muted">{m.package.eol.label}</span></td>
+				{@render unassessedCells()}
+				<td>
+					{#if row.entry.saferLine}
+						{@render safeVersion(row.entry)}
+					{:else}
+						<span class="faint">-</span>
+					{/if}
+				</td>
+			{:else}
+				<td><SeverityBadge level="none" /></td>
+				{@render statCells(0, row, m.common.epssBelow)}
+				<td><span class="faint">-</span></td>
+			{/if}
 			{@render relatedCell(row.entry.version, relatedCount?.(row.entry) ?? 0)}
 			<td class="chevron"></td>
 		</tr>

@@ -8,6 +8,7 @@ describe('readPackageQuery', () => {
 			major: '',
 			status: undefined,
 			pre: false,
+			eol: true,
 			sort: undefined,
 			at: '',
 			in: '',
@@ -28,6 +29,11 @@ describe('readPackageQuery', () => {
 			at: '14.1.0',
 			cve: 'CVE-2025-1'
 		});
+	});
+
+	it('지원 종료 버전은 eol=0일 때만 숨긴다', () => {
+		expect(readPackageQuery(new URLSearchParams('eol=0')).eol).toBe(false);
+		expect(readPackageQuery(new URLSearchParams('eol=1')).eol).toBe(true);
 	});
 
 	it('모르는 상태와 정렬 기준은 버린다', () => {
@@ -57,6 +63,12 @@ describe('patchSearch', () => {
 	it('빈 값은 주소에서 뺀다', () => {
 		const current = new URLSearchParams('major=14&pre=1');
 		expect(patchSearch(current, { major: '', pre: false })).toBe('');
+	});
+
+	it('기본이 켜짐인 값은 끌 때만 0으로 남긴다', () => {
+		const empty = new URLSearchParams();
+		expect(patchSearch(empty, { eol: false })).toBe('?eol=0');
+		expect(patchSearch(new URLSearchParams('major=14&eol=0'), { eol: true })).toBe('?major=14');
 	});
 
 	it('정렬은 내림차순에 -를 붙인다', () => {

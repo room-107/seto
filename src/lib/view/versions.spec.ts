@@ -3,6 +3,7 @@ import type { PackageData, Vulnerability } from '#lib/data/types.ts';
 import {
 	filterByStatus,
 	filterRows,
+	hasEol,
 	isIdSearch,
 	listLines,
 	sortRows,
@@ -47,7 +48,18 @@ const data: PackageData = {
 };
 const rows = toRows(data);
 const versions = (list: typeof rows) => list.map((row) => row.entry.version);
-const noFilter = { q: '', major: '', pre: false };
+const noFilter = { q: '', major: '', pre: false, eol: true };
+
+/** 0 계열이 지원 종료된 경우. 0.9.0은 걸린 취약점이 없고 종료일을 모른다. */
+const withEol: PackageData = {
+	...data,
+	versions: [
+		...data.versions,
+		{ version: '0.9.0', released: '2024-06-01', line: '0', vulns: [], eol: true },
+		{ version: '0.8.0', released: '2024-01-01', line: '0', vulns: [1], eol: '2024-12-31' }
+	]
+};
+const eolRows = toRows(withEol);
 
 describe('toRows', () => {
 	it('버전에 걸린 취약점의 최고 심각도, 건수, 최고 점수를 계산한다', () => {
@@ -93,6 +105,21 @@ describe('filterRows', () => {
 		expect(versions(filterRows(rows, data, { ...noFilter, q: 'cve-2026-1' }))).toEqual(['1.0.0']);
 		expect(versions(filterRows(rows, data, { ...noFilter, q: 'GHSA-xxxx' }))).toEqual(['1.5.0']);
 	});
+
+	it('지원 종료 버전은 기본으로 보이고, 끄면 취약점이 있든 없든 빠진다', () => {
+		expect(versions(filterRows(eolRows, withEol, noFilter))).toEqual([
+			'2.0.0',
+			'1.5.0',
+			'1.0.0',
+			'0.9.0',
+			'0.8.0'
+		]);
+		expect(versions(filterRows(eolRows, withEol, { ...noFilter, eol: false }))).toEqual([
+			'2.0.0',
+			'1.5.0',
+			'1.0.0'
+		]);
+	});
 });
 
 describe('filterByStatus', () => {
@@ -100,6 +127,18 @@ describe('filterByStatus', () => {
 		expect(versions(filterByStatus(rows, 'affected'))).toEqual(['1.5.0', '1.0.0']);
 		expect(versions(filterByStatus(rows, 'clean'))).toEqual(['2.1.0-beta.1', '2.0.0']);
 		expect(filterByStatus(rows, undefined)).toBe(rows);
+	});
+
+	it('지원 종료 버전은 취약점이 없어도 없음에 넣지 않는다', () => {
+		expect(versions(filterByStatus(eolRows, 'clean'))).toEqual(['2.1.0-beta.1', '2.0.0']);
+		expect(versions(filterByStatus(eolRows, 'affected'))).toEqual(['1.5.0', '1.0.0', '0.8.0']);
+	});
+});
+
+describe('hasEol', () => {
+	it('지원 종료 버전이 하나라도 있으면 참이다', () => {
+		expect(hasEol(data)).toBe(false);
+		expect(hasEol(withEol)).toBe(true);
 	});
 });
 

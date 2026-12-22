@@ -3,7 +3,7 @@
 	import { formatCvss, formatEpss } from '#lib/format.ts';
 	import type { VulnerabilityStats } from '#lib/view/versions.ts';
 
-	export { count, cvss, epss, statCells };
+	export { count, cvss, epss, statCells, unassessedCells };
 </script>
 
 {#snippet count(value: number)}
@@ -20,6 +20,21 @@
 	{:else}
 		{formatEpss(probability, below)}
 	{/if}
+{/snippet}
+
+{#snippet blank()}
+	<td class="num"><span class="faint">-</span></td>
+{/snippet}
+
+<!-- statCells와 같은 일곱 칸. 평가되지 않아 건수를 알 수 없는 줄이라 0 대신 빈 값으로 적는다. -->
+{#snippet unassessedCells()}
+	{@render blank()}
+	{@render blank()}
+	{@render blank()}
+	{@render blank()}
+	{@render blank()}
+	{@render blank()}
+	{@render blank()}
 {/snippet}
 
 {#snippet statCells(total: number, stats: VulnerabilityStats, epssBelow: string)}

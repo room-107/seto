@@ -52,6 +52,12 @@ describe('findPackages', () => {
 		expect(names({ q: '', lang: 'javascript' })).toEqual(['next', 'express']);
 	});
 
+	it('언어가 따로 적힌 대상은 저장소 종류와 상관없이 그 언어로 나온다', () => {
+		const runtime = { ...summary('db', 'Python', 'runtime'), language: 'python' as const };
+		const found = findPackages([...packages, runtime], { q: '', lang: 'python' });
+		expect(found.map((match) => match.summary.name)).toEqual(['django', 'Python']);
+	});
+
 	it('역할과 언어를 함께 건다', () => {
 		expect(names({ q: '', role: 'backend', lang: 'python' })).toEqual(['django']);
 	});

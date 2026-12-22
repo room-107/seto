@@ -1,6 +1,6 @@
 <script module lang="ts">
 	import preview from '#storybook/preview.ts';
-	import Checkbox from './Checkbox.svelte';
+	import MultiSelect from './MultiSelect.svelte';
 	import Panel from './Panel.svelte';
 	import SearchField from './SearchField.svelte';
 	import Select from './Select.svelte';
@@ -34,7 +34,16 @@
 					value=""
 					onchange={() => {}}
 				/>
-				<Checkbox checked={false} onchange={() => {}}>프리릴리스</Checkbox>
+				<MultiSelect
+					label="표시"
+					options={[
+						{ value: 'pre', label: '프리릴리스' },
+						{ value: 'eol', label: '지원 종료' }
+					]}
+					values={['eol']}
+					align="end"
+					onchange={() => {}}
+				/>
 			</Toolbar>
 		</Panel>
 	{/snippet}

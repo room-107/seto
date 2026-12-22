@@ -1,5 +1,5 @@
 import type { IdIndex, PackageListItem } from '#lib/data/types.ts';
-import { languageOf } from '#lib/roles.ts';
+import { languageOf, type LanguageId } from '#lib/roles.ts';
 import type { HomeQuery } from './query.ts';
 import { isIdSearch } from './versions.ts';
 
@@ -9,10 +9,17 @@ export type PackageMatch = {
 	matchedIds: string[];
 };
 
+/** 패키지의 언어. 따로 적힌 언어가 저장소 종류보다 먼저다. */
+export function languageOfPackage(
+	summary: Pick<PackageListItem, 'ecosystem' | 'language'>
+): LanguageId | undefined {
+	return summary.language ?? languageOf(summary.ecosystem);
+}
+
 function inScope(summary: PackageListItem, query: Pick<HomeQuery, 'role' | 'lang'>): boolean {
 	return (
 		(!query.role || summary.role === query.role) &&
-		(!query.lang || languageOf(summary.ecosystem) === query.lang)
+		(!query.lang || languageOfPackage(summary) === query.lang)
 	);
 }
 

@@ -83,6 +83,7 @@
 
 	/* 모서리 */
 	--radius-2xs: 2px;
+	--radius-check: 4px;
 	--radius-xs: 7px;
 	--radius-sm: 8px;
 	--radius-md: 9px;
@@ -107,6 +108,7 @@
 	--page-gutter: 24px;
 	--gutter: 24px;
 	--panel-padding-block: 24px;
+	--size-checkbox: 16px;
 	--size-chip: 34px;
 	--size-control: 38px;
 	--font-size-input: var(--font-size-base);
