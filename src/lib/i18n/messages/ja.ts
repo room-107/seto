@@ -1,0 +1,206 @@
+import type { Messages } from './ko.ts';
+
+export const ja: Messages = {
+	site: {
+		title: 'SETO: バージョン別の脆弱性',
+		description:
+			'よく使う技術スタックの各バージョンに該当する脆弱性(CVE)と深刻度、安全なバージョンを表で確認できます。',
+		language: '表示言語',
+		ogImageAlt: 'SETO のロゴ: 上面が緑の箱'
+	},
+	common: {
+		close: '閉じる',
+		open: '開く',
+		all: 'すべて',
+		reset: '検索とフィルターをクリア',
+		noKnown: '既知の脆弱性なし',
+		scrollable: (label) => `${label}、横にスクロールできます`,
+		count: (count) => `${count}件`,
+		share: '共有',
+		copied: 'リンクをコピーしました。',
+		epssBelow: '0.1%未満'
+	},
+	severity: {
+		critical: 'Critical',
+		high: 'High',
+		moderate: 'Moderate',
+		low: 'Low',
+		unknown: '未分類',
+		none: 'なし'
+	},
+	roles: {
+		frontend: 'フロントエンド',
+		backend: 'バックエンド',
+		common: '共通',
+		server: 'データベース・サーバー'
+	},
+	home: {
+		heading: 'バージョン別の脆弱性',
+		lead: 'よく使う技術スタックのバージョン別脆弱性一覧です。',
+		search: 'パッケージ名または CVE 番号',
+		role: '役割',
+		allRoles: 'すべての役割',
+		language: '言語',
+		allLanguages: 'すべての言語',
+		packages: 'パッケージ',
+		tableLabel: 'パッケージ一覧',
+		columns: {
+			package: 'パッケージ',
+			latest: '最新安定版',
+			released: 'リリース日',
+			status: '最新版の状態',
+			recentDate: '最新の脆弱性の公開日',
+			recent: '最新の脆弱性',
+			total: '登録済みの脆弱性'
+		},
+		latestAffected: '脆弱性あり',
+		empty: '条件に合うパッケージや脆弱性がありません。',
+		moreIds: (count) => `ほか${count}件`
+	},
+	package: {
+		title: (name) => `${name} バージョン別の脆弱性 · SETO`,
+		description: (name) =>
+			`${name} の各バージョンに該当する脆弱性(CVE)と深刻度、CVSS、EPSS、安全なバージョン。`,
+		latest: '最新安定版',
+		latestAffected: (severity, count) => `${severity} を含む${count}件`,
+		total: '登録済みの脆弱性 合計',
+		viewOn: (registry) => `${registry}で見る`,
+		vendorAdvisories: 'ベンダーのセキュリティ情報',
+		status: { label: '既知の脆弱性', affected: 'あり', clean: 'なし' },
+		relatedNotice: (packages, vulnerabilities) =>
+			`関連パッケージ${packages}個に、別途登録された脆弱性が${vulnerabilities}件あります。`,
+		viewRelated: '関連パッケージを見る',
+		versions: 'バージョン',
+		search: 'バージョンまたは CVE 番号',
+		major: 'メジャーバージョン',
+		allMajors: 'すべてのメジャー',
+		prerelease: 'プレリリース',
+		loading: 'バージョン一覧を読み込んでいます。',
+		loadFailed: 'バージョン一覧を読み込めませんでした。',
+		retry: '再試行',
+		empty: '条件に合うバージョンがありません。',
+		hints: {
+			cvss: '深刻度スコア(0〜10)',
+			epss: '30日以内に攻撃に使われる確率'
+		},
+		relatedColumn: '関連パッケージ',
+		relatedList: (name, version) => `${name} ${version} の関連パッケージ`,
+		relatedOpen: (version, count) => `${version} の関連パッケージの脆弱性${count}件を見る`,
+		tableLabel: (name) => `${name} のバージョン別脆弱性`,
+		columns: {
+			version: 'バージョン',
+			released: 'リリース日',
+			severity: '最高深刻度',
+			total: '合計',
+			cvss: '最高 CVSS',
+			epss: '最高 EPSS',
+			safe: '安全なバージョン'
+		},
+		openVersion: (version, count) => `${version} の脆弱性${count}件を見る`,
+		noSafeInLine: '同じメジャーにはなし',
+		saferLine: '上位メジャー',
+		related: {
+			title: '関連パッケージ',
+			lead: '同じプロジェクトが別に配布しているパッケージです。直接またはフレームワーク経由でインストールしている場合は、あわせて確認してください。',
+			package: 'パッケージ',
+			status: '最新版の状態',
+			total: '登録済み 合計',
+			latestAffected: (count) => `${count}件が該当`,
+			open: (name, count) => `${name} の脆弱性${count}件を見る`
+		}
+	},
+	dialog: {
+		translation: { note: '機械翻訳', showOriginal: '原文を表示', showTranslated: '翻訳を表示' },
+		listOf: (name) => `${name} の一覧`,
+		known: (count) => `既知の脆弱性${count}件`,
+		registered: (count) => `これまでに登録された脆弱性${count}件`,
+		safe: '安全なバージョン',
+		noSafeInLine: '同じメジャーに安全なバージョンなし',
+		saferLine: '上位メジャー',
+		latestAffected: (version, count) => `最新版 ${version} に${count}件が該当`,
+		latestClean: (version) => `最新版 ${version} に既知の脆弱性なし`,
+		listLabel: '脆弱性一覧',
+		severity: '深刻度',
+		published: '公開日',
+		noScore: 'スコアなし',
+		topPercent: (percent) => `上位${percent}%`,
+		affectedVersions: (name) => `${name} で影響を受けるバージョン`,
+		currentHere: (version) => `${version} はこの範囲に該当します`,
+		patch: '修正',
+		noPatch: '修正なし',
+		sources: '原文',
+		links: {
+			osv: 'OSV',
+			ghsa: 'GitHub Advisory',
+			nvd: 'NVD',
+			nvdRanges: 'NVD (バージョン範囲の出典)',
+			cve: 'CVE',
+			vendor: 'ベンダー情報'
+		},
+		modified: (date) => `更新 ${date}`,
+		kev: {
+			title: '実際の攻撃に使われた脆弱性',
+			body: (date) =>
+				`米国 CISA が実際の攻撃での悪用を確認した一覧(KEV)に ${date} に追加されました。`,
+			ransomware: 'ランサムウェア攻撃に使われたことが知られています。',
+			tag: '悪用あり'
+		},
+		facts: {
+			attack: '攻撃条件',
+			impact: '影響',
+			weakness: '脆弱性の種類',
+			aliases: '別の番号'
+		},
+		cvss: {
+			vector: {
+				network: 'ネットワーク経由で遠隔から',
+				adjacent: '同じネットワークから',
+				local: '端末へのアクセスが必要',
+				physical: '物理的なアクセスが必要'
+			},
+			complexity: { low: '攻撃が容易', high: '攻撃条件が厳しい' },
+			requirements: { none: '特別な環境は不要', present: '特定の環境でのみ攻撃可能' },
+			privileges: { none: '権限は不要', low: '一般ユーザー権限が必要', high: '管理者権限が必要' },
+			interaction: {
+				none: 'ユーザー操作は不要',
+				required: 'ユーザー操作が必要',
+				passive: 'ユーザー操作が必要',
+				active: 'ユーザーの能動的な操作が必要'
+			},
+			impact: { confidentiality: '機密性', integrity: '完全性', availability: '可用性' },
+			level: { high: '高', low: '低', none: 'なし' },
+			basis: (version) => `CVSS ${version} ベクトルに基づく`
+		},
+		references: {
+			title: '参考資料',
+			kinds: {
+				fix: '修正',
+				release: 'リリースノート',
+				advisory: 'セキュリティ情報',
+				report: '報告',
+				article: '記事',
+				other: '参考'
+			}
+		}
+	},
+	range: {
+		from: (version) => `${version} 以上`,
+		before: (version) => `${version} 未満`,
+		upTo: (version) => `${version} 以下`,
+		join: (from, to) => `${from} ${to}`,
+		all: 'すべてのバージョン',
+		more: (count) => `ほか${count}個`
+	},
+	footer: {
+		credits: 'データの出典',
+		cveRecords: 'CVE 公式レコード'
+	},
+	error: {
+		notFound: { title: 'ページが見つかりません', message: 'アドレスが変わったか、存在しないページです。' },
+		failed: { title: '問題が発生しました', message: 'しばらくしてからもう一度お試しください。' },
+		home: '技術スタック一覧へ'
+	},
+	root: {
+		choose: '言語を選んでください'
+	}
+};

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { nextSort, patchSearch, readHomeQuery, readPackageQuery } from './query.ts';
+
+describe('readPackageQuery', () => {
+	it('주소에 없는 값은 기본값이다', () => {
+		expect(readPackageQuery(new URLSearchParams())).toEqual({
+			q: '',
+			major: '',
+			status: undefined,
+			pre: false,
+			sort: undefined,
+			at: '',
+			in: '',
+			rel: false,
+			cve: ''
+		});
+	});
+
+	it('필터, 정렬, 모달 상태를 읽는다', () => {
+		const query = readPackageQuery(
+			new URLSearchParams('major=14&status=affected&pre=1&sort=-cvss&at=14.1.0&cve=CVE-2025-1')
+		);
+		expect(query).toMatchObject({
+			major: '14',
+			status: 'affected',
+			pre: true,
+			sort: { key: 'cvss', direction: 'descending' },
+			at: '14.1.0',
+			cve: 'CVE-2025-1'
+		});
+	});
+
+	it('모르는 상태와 정렬 기준은 버린다', () => {
+		const query = readPackageQuery(new URLSearchParams('status=urgent&sort=-name'));
+		expect(query.status).toBeUndefined();
+		expect(query.sort).toBeUndefined();
+	});
+});
+
+describe('readHomeQuery', () => {
+	it('역할, 언어, 검색어를 읽고 모르는 값은 버린다', () => {
+		expect(readHomeQuery(new URLSearchParams('role=backend&lang=java&q=spring'))).toEqual({
+			q: 'spring',
+			role: 'backend',
+			lang: 'java'
+		});
+		expect(readHomeQuery(new URLSearchParams('lang=cobol')).lang).toBeUndefined();
+	});
+});
+
+describe('patchSearch', () => {
+	it('바뀐 값만 덮어쓰고 나머지는 둔다', () => {
+		const current = new URLSearchParams('major=14&q=cve');
+		expect(patchSearch(current, { status: 'affected' })).toBe('?major=14&q=cve&status=affected');
+	});
+
+	it('빈 값은 주소에서 뺀다', () => {
+		const current = new URLSearchParams('major=14&pre=1');
+		expect(patchSearch(current, { major: '', pre: false })).toBe('');
+	});
+
+	it('정렬은 내림차순에 -를 붙인다', () => {
+		const empty = new URLSearchParams();
+		expect(patchSearch(empty, { sort: { key: 'epss', direction: 'descending' } })).toBe(
+			'?sort=-epss'
+		);
+		expect(patchSearch(empty, { sort: { key: 'epss', direction: 'ascending' } })).toBe('?sort=epss');
+	});
+});
+
+describe('nextSort', () => {
+	it('내림차순, 오름차순, 정렬 없음 순으로 돈다', () => {
+		const first = nextSort(undefined, 'total');
+		expect(first).toEqual({ key: 'total', direction: 'descending' });
+		const second = nextSort(first, 'total');
+		expect(second).toEqual({ key: 'total', direction: 'ascending' });
+		expect(nextSort(second, 'total')).toBeUndefined();
+	});
+
+	it('다른 열을 누르면 그 열의 내림차순부터다', () => {
+		expect(nextSort({ key: 'total', direction: 'ascending' }, 'cvss')).toEqual({
+			key: 'cvss',
+			direction: 'descending'
+		});
+	});
+});

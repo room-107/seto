@@ -1,0 +1,23 @@
+# 예전 주소(/ko/npm/next)는 저장소 종류가 들어 있었다. 공유된 옛 링크를 새 주소(/ko/next)로 보낸다.
+# 언어를 자리표시자(:lang)로 두면 /data/npm/react.json 같은 데이터 파일까지 걸린다. 언어마다 따로 적는다.
+/ko/npm/* /ko/:splat 301
+/ko/maven/* /ko/:splat 301
+/ko/pypi/* /ko/:splat 301
+/ko/db/* /ko/:splat 301
+/ko/packagist/* /ko/:splat 301
+/ko/rubygems/* /ko/:splat 301
+/ko/go/* /ko/:splat 301
+/en/npm/* /en/:splat 301
+/en/maven/* /en/:splat 301
+/en/pypi/* /en/:splat 301
+/en/db/* /en/:splat 301
+/en/packagist/* /en/:splat 301
+/en/rubygems/* /en/:splat 301
+/en/go/* /en/:splat 301
+/ja/npm/* /ja/:splat 301
+/ja/maven/* /ja/:splat 301
+/ja/pypi/* /ja/:splat 301
+/ja/db/* /ja/:splat 301
+/ja/packagist/* /ja/:splat 301
+/ja/rubygems/* /ja/:splat 301
+/ja/go/* /ja/:splat 301

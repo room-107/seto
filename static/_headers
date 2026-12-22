@@ -1,0 +1,5 @@
+# Cloudflare Pages 응답 헤더.
+# 이름에 내용 해시가 든 파일은 내용이 바뀌면 이름도 바뀌므로, 다시 묻지 않고 1년 동안 저장하게 한다.
+# HTML과 /data/*.json은 매일 바뀔 수 있어 기본값(매번 확인)을 그대로 둔다.
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable

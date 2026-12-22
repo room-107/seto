@@ -1,0 +1,96 @@
+import type { SortDirection } from '#lib/design/index.ts';
+import { LANGUAGE_IDS, ROLE_IDS, type LanguageId, type RoleId } from '#lib/roles.ts';
+
+/** 화면 상태는 주소의 쿼리에 둔다. 이 파일이 쿼리와 상태 사이를 오가는 유일한 곳이다. */
+
+/** 주소의 쿼리. SvelteKit이 주는 읽기 전용 값도 받는다. */
+export type QueryParams = Pick<URLSearchParams, 'get' | 'toString'>;
+
+export const SORT_KEYS = ['version', 'released', 'severity', 'total', 'cvss', 'epss'] as const;
+
+export type SortKey = (typeof SORT_KEYS)[number];
+
+export type Sort = { key: SortKey; direction: SortDirection };
+
+export type HomeQuery = { q: string; role?: RoleId; lang?: LanguageId };
+
+/** 알려진 취약점이 있는 버전만, 또는 없는 버전만. */
+export const VULNERABILITY_STATUSES = ['affected', 'clean'] as const;
+
+export type VulnerabilityStatus = (typeof VULNERABILITY_STATUSES)[number];
+
+export type PackageQuery = {
+	q: string;
+	major: string;
+	status?: VulnerabilityStatus;
+	pre: boolean;
+	sort?: Sort;
+	/** 모달에 연 버전. */
+	at: string;
+	/** 모달에 연 관련 패키지. */
+	in: string;
+	/** at과 함께 쓴다. 그 버전에 걸린, 함께 배포되는 관련 패키지의 취약점 목록을 연다. */
+	rel: boolean;
+	/** 모달에 연 취약점 번호. */
+	cve: string;
+};
+
+function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
+	return allowed.find((candidate) => candidate === value);
+}
+
+function readSort(value: string | null): Sort | undefined {
+	if (!value) return undefined;
+	const descending = value.startsWith('-');
+	const key = oneOf(descending ? value.slice(1) : value, SORT_KEYS);
+	return key ? { key, direction: descending ? 'descending' : 'ascending' } : undefined;
+}
+
+export function readHomeQuery(params: QueryParams): HomeQuery {
+	return {
+		q: params.get('q') ?? '',
+		role: oneOf(params.get('role'), ROLE_IDS),
+		lang: oneOf(params.get('lang'), LANGUAGE_IDS)
+	};
+}
+
+export function readPackageQuery(params: QueryParams): PackageQuery {
+	return {
+		q: params.get('q') ?? '',
+		major: params.get('major') ?? '',
+		status: oneOf(params.get('status'), VULNERABILITY_STATUSES),
+		pre: params.get('pre') === '1',
+		sort: readSort(params.get('sort')),
+		at: params.get('at') ?? '',
+		in: params.get('in') ?? '',
+		rel: params.get('rel') === '1',
+		cve: params.get('cve') ?? ''
+	};
+}
+
+export type QueryPatch = Record<string, string | boolean | Sort | undefined>;
+
+function encode(value: QueryPatch[string]): string {
+	if (value === undefined || value === false) return '';
+	if (value === true) return '1';
+	if (typeof value === 'string') return value;
+	return `${value.direction === 'descending' ? '-' : ''}${value.key}`;
+}
+
+/** 현재 쿼리에 바뀐 값만 덮어쓴 검색 문자열. 빈 값은 주소에서 뺀다. */
+export function patchSearch(current: QueryParams, patch: QueryPatch): string {
+	const next = new URLSearchParams(current.toString());
+	for (const [key, value] of Object.entries(patch)) {
+		const encoded = encode(value);
+		if (encoded) next.set(key, encoded);
+		else next.delete(key);
+	}
+	const search = next.toString();
+	return search ? `?${search}` : '';
+}
+
+/** 머리글을 누를 때마다 내림차순, 오름차순, 정렬 없음 순으로 바뀐다. */
+export function nextSort(current: Sort | undefined, key: SortKey): Sort | undefined {
+	if (current?.key !== key) return { key, direction: 'descending' };
+	return current.direction === 'descending' ? { key, direction: 'ascending' } : undefined;
+}

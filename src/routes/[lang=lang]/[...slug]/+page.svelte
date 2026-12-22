@@ -1,0 +1,85 @@
+<script lang="ts">
+	import { browser } from '$app/env';
+	import { goto } from '$app/navigation';
+	import { asset } from '$app/paths';
+	import { page } from '$app/state';
+	import type { PackageData } from '#lib/data/types.ts';
+	import { useLocale, useMessages } from '#lib/i18n/index.ts';
+	import { TRANSLATED_LOCALES } from '#lib/i18n/locales.ts';
+	import { SITE_ORIGIN } from '#lib/site.ts';
+	import { localize, type TranslatedTexts } from '#lib/view/localize.ts';
+	import { patchSearch, readPackageQuery, type QueryPatch } from '#lib/view/query.ts';
+	import PackageView from '#lib/views/PackageView.svelte';
+	import Seo from '#lib/views/Seo.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const m = useMessages();
+	const lang = useLocale();
+
+	const NO_PARAMS = new URLSearchParams();
+
+	async function fetchPackage(path: string): Promise<PackageData> {
+		const response = await fetch(asset(path as Parameters<typeof asset>[0]));
+		if (!response.ok) throw new Error(`${response.status} ${path}`);
+		return response.json();
+	}
+
+	/** 취약점 제목과 요약의 번역. 번역이 없는 언어나 패키지는 원문을 보여주므로 실패해도 넘어간다. */
+	async function fetchTranslations(path: string): Promise<TranslatedTexts> {
+		if (!TRANSLATED_LOCALES.some((locale) => locale === lang)) return {};
+		const file = path.replace('/data/', `/data/i18n/${lang}/`);
+		try {
+			const response = await fetch(asset(file as Parameters<typeof asset>[0]));
+			return response.ok ? await response.json() : {};
+		} catch {
+			return {};
+		}
+	}
+
+	async function loadPackage(path: string): Promise<PackageData> {
+		const [pkg, texts] = await Promise.all([fetchPackage(path), fetchTranslations(path)]);
+		return localize(pkg, texts);
+	}
+
+	// 빌드 중에는 쿼리를 읽을 수 없고 버전 목록도 받지 않는다. 미리 만든 화면에는 머리만 들어간다.
+	const query = $derived(readPackageQuery(browser ? page.url.searchParams : NO_PARAMS));
+	const loading = $derived(browser ? loadPackage(data.dataPath) : undefined);
+
+	function patch(change: QueryPatch) {
+		void goto(`${page.url.pathname}${patchSearch(page.url.searchParams, change)}`, {
+			replace: true,
+			reset: false
+		});
+	}
+</script>
+
+<Seo
+	title={m.package.title(data.summary.name)}
+	description={m.package.description(data.summary.name)}
+	structured={{
+		'@type': 'BreadcrumbList',
+		itemListElement: [
+			{ '@type': 'ListItem', position: 1, name: 'SETO', item: `${SITE_ORIGIN}/${lang}` },
+			{
+				'@type': 'ListItem',
+				position: 2,
+				name: data.summary.name,
+				item: `${SITE_ORIGIN}/${lang}/${data.summary.slug}`
+			}
+		]
+	}}
+/>
+
+{#if loading}
+	{#await loading}
+		<PackageView summary={data.summary} icon={data.icon} {query} onpatch={patch} />
+	{:then pkg}
+		<PackageView summary={data.summary} icon={data.icon} data={pkg} {query} onpatch={patch} />
+	{:catch}
+		<PackageView summary={data.summary} icon={data.icon} failed {query} onpatch={patch} />
+	{/await}
+{:else}
+	<PackageView summary={data.summary} icon={data.icon} {query} onpatch={patch} />
+{/if}
