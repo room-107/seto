@@ -1,0 +1,32 @@
+node_modules
+
+# Output
+/.svelte-kit
+/build
+/storybook-static
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Playwright, Vitest
+test-results
+__screenshots__
+
+*storybook.log
+
+# Cloudflare
+.wrangler
+
+# 번역 작업 파일(묶음 입력과 결과). 확정된 번역만 따로 커밋한다.
+/.cache

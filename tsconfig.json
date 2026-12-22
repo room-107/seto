@@ -1,0 +1,8 @@
+{
+	"extends": "$app/tsconfig",
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
+	"compilerOptions": {
+		"strict": true
+	},
+	"include": ["src", "scripts", ".storybook", "seto.config.ts", "vite.config.ts", "playwright.config.ts"]
+}

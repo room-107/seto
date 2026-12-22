@@ -1,0 +1,39 @@
+<h1 align="center">SETO</h1>
+
+<p align="center">
+쓰는 기술 스택의 버전마다 어떤 취약점에 걸리는지 표로 봅니다.
+</p>
+
+<p align="center">
+<a href="https://seto-no2.pages.dev">seto-no2.pages.dev</a>
+</p>
+
+---
+
+## 소개
+
+SETO는 자주 쓰는 라이브러리, 프레임워크, 데이터베이스의 버전마다 알려진 취약점이 몇 건 걸리는지,
+어느 버전으로 올리면 안전한지를 패키지 하나에 표 하나로 보여줍니다.
+
+- 대상 211개: npm, Maven, PyPI, Packagist, RubyGems, Go, crates.io, NuGet, PostgreSQL
+- 취약점마다 심각도, CVSS, EPSS, 실제 공격 여부(CISA KEV)
+- 한국어, 영어, 일본어
+- 정적 사이트이고 데이터는 하루에 한 번 갱신합니다
+
+## 개발
+
+Node 22.18 이상과 pnpm 10이 필요합니다.
+
+```sh
+pnpm install
+pnpm dev        # 개발 서버
+pnpm test       # 단위 테스트와 스토리 테스트
+pnpm collect    # static/data의 데이터를 다시 수집
+```
+
+## 데이터 출처
+
+OSV, GitHub Advisory Database (CC BY 4.0), NVD, FIRST EPSS, CISA KEV, CVE 공식 기록.
+
+이 사이트는 NVD API를 사용하지만 NVD의 보증이나 인증을 받지 않았습니다.
+(This product uses the NVD API but is not endorsed or certified by the NVD.)
