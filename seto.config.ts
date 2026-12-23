@@ -28,7 +28,8 @@ export type Target = {
 /**
  * 데이터베이스·서버를 수집하는 방법.
  * - releases: endoflife.date release-data의 제품 이름
- * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터 첫 자리다
+ * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터 첫 자리다.
+ *   JDK는 버전 표기부터 달라서(8u432-b06, 17.0.13+11) jdk로 따로 읽는다
  * - cpes: NVD에서 CVE 번호를 찾을 때 쓰는 CPE(제조사:제품)
  * - cnas: 그 제품의 CVE를 내는 기관. keyword가 있으면 그 말이 든 것만 찾는다
  * - products: CVE 기록의 affected에서 이 제품으로 볼 이름
@@ -36,14 +37,15 @@ export type Target = {
  */
 export type DbSource = {
 	releases: string;
-	series: 'major' | 'minor' | 'postgresql' | 'nodejs';
+	series: 'major' | 'minor' | 'postgresql' | 'nodejs' | 'jdk';
 	/** 영향 범위의 경계를 시험판(3.14.0a1)으로 적는 제품. 시험판 표시를 떼고 읽는다. */
 	prereleaseBounds?: boolean;
 	/**
 	 * 영향 범위를 CVE 기록 대신 얻는 곳. Node.js는 CVE 기록에 계열만 적혀 있고, Ruby는 같이 든
 	 * 기본 라이브러리의 취약점이 그 라이브러리 이름으로만 올라 있어서 각자의 취약점 목록을 쓴다.
+	 * Java는 CVE 기록에 계열마다 버전 하나만 적혀 있어서 OpenJDK의 공지를 쓴다.
 	 */
-	feed?: 'nodejs-core' | 'ruby-advisory-db';
+	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk';
 	/** CVE 기록의 affected에 이 이름이 있고 products는 없으면 다른 제품의 취약점이라 뺀다. */
 	otherProducts?: string[];
 	/**
@@ -391,6 +393,25 @@ export const targets: Target[] = [
 			products: [],
 			advisoryHost: 'www.ruby-lang.org',
 			advisories: 'https://www.ruby-lang.org/en/security/'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'Java',
+		label: 'Java (OpenJDK)',
+		slug: 'java',
+		role: 'runtime',
+		language: 'java',
+		icon: 'openjdk',
+		db: {
+			releases: 'eclipse-temurin',
+			series: 'jdk',
+			feed: 'openjdk',
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'openjdk.org',
+			advisories: 'https://openjdk.org/groups/vulnerability/advisories/'
 		}
 	},
 

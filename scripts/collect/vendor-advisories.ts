@@ -1,9 +1,11 @@
 import { inInterval } from '#lib/judge/affected.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import { compareWithoutBuild } from '#lib/versions/jdk.ts';
 import { pep440Scheme } from '#lib/versions/pep440.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { request } from './http.ts';
 import { isNodeAffected, loadNodeCore } from './node-core.ts';
+import { loadOracleJava } from './oracle-java.ts';
 import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
 import { loadRustsecAdvisories } from './rustsec.ts';
 
@@ -282,6 +284,18 @@ const nodeCore: Reader = async (version) => [
 	)
 ];
 
+/**
+ * 표는 OpenJDK 공지로 만들고, 여기서는 Oracle이 낸 CVE 기록을 본다. 기록은 계열마다
+ * 마지막으로 해당하는 버전을 적는다.
+ */
+const java: Reader = async (version, scheme) =>
+	(await loadOracleJava())
+		.filter(({ bounds }) => {
+			const bound = bounds[scheme.line(version)];
+			return bound !== undefined && compareWithoutBuild(version, bound) <= 0;
+		})
+		.map(({ id }) => id);
+
 const READERS: Record<string, Reader> = {
 	PostgreSQL: postgresql,
 	nginx,
@@ -290,7 +304,8 @@ const READERS: Record<string, Reader> = {
 	'Node.js': nodeCore,
 	Ruby: ruby,
 	Python: python,
-	Rust: rust
+	Rust: rust,
+	Java: java
 };
 
 /**
@@ -302,6 +317,8 @@ export async function knownVendorIds(name: string): Promise<Set<string> | undefi
 		return new Set((await pythonAdvisories).map(({ id }) => id));
 	}
 	if (name === 'Rust') return rustIds;
+	// JDK에 같이 든 라이브러리(libpng, Little CMS)의 취약점은 Oracle이 번호를 내지 않아 Oracle 기록에 없다.
+	if (name === 'Java') return new Set((await loadOracleJava()).map(({ id }) => id));
 	return undefined;
 }
 
