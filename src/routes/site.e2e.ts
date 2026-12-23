@@ -224,7 +224,7 @@ test.describe('한국어 화면', () => {
 	});
 
 	test('메이저 안의 계열을 따로 지원하는 제품은 메이저가 아니라 계열이라고 적는다', async ({ page }) => {
-		await page.goto('/ko/php?major=8.1');
+		await page.goto('/ko/php?major=8.1&eol=1');
 		await expect(versionRows(page).first()).toContainText('상위 계열');
 		await expect(versionRows(page).first()).not.toContainText('메이저');
 		await page.goto('/ko/next?major=14');
@@ -278,44 +278,48 @@ test.describe('지원 종료', () => {
 	const eolRows = (page: Page) => versionRows(page).filter({ hasText: '지원 종료' });
 
 	test('지원이 끝난 계열의 버전에는 표시가 붙는다', async ({ page }) => {
-		await page.goto('/ko/postgresql?major=14');
+		await page.goto('/ko/postgresql?major=14&eol=1');
 		const rows = await countRows(versionRows(page));
 		await expect(eolRows(page)).toHaveCount(rows);
 		// 취약점이 걸리지 않은 버전도 취약점이 없다고 적지 않는다.
 		await expect(versionRows(page).filter({ hasText: '알려진 취약점 없음' })).toHaveCount(0);
 	});
 
-	test('지원 종료를 끄면 그 버전이 빠지고, 그 주소로 바로 들어와도 같은 화면이다', async ({
+	test('지원 종료 버전은 켰을 때만 보이고, 그 주소로 바로 들어와도 같은 화면이다', async ({
 		page
 	}) => {
 		await page.goto('/ko/postgresql');
-		const all = await countRows(versionRows(page));
+		const supported = await countRows(versionRows(page));
+		await expect(eolRows(page)).toHaveCount(0);
+
+		await toggle(page, '표시', '지원 종료');
+		await expect(page).toHaveURL(/\/ko\/postgresql\?eol=1$/);
 		await expect(eolRows(page).first()).toBeVisible();
+		const all = await countRows(versionRows(page));
+		expect(all).toBeGreaterThan(supported);
+
+		await page.goto('/ko/postgresql?eol=1');
+		await expect(versionRows(page)).toHaveCount(all);
 		await expect(page.getByRole('combobox', { name: '표시' })).toContainText('1');
 
-		await toggle(page, '표시', '지원 종료');
-		await expect(page).toHaveURL(/\/ko\/postgresql\?eol=0$/);
-		await expect(eolRows(page)).toHaveCount(0);
-		const supported = await countRows(versionRows(page));
-		expect(supported).toBeLessThan(all);
-
-		await page.goto('/ko/postgresql?eol=0');
-		await expect(versionRows(page)).toHaveCount(supported);
-		await expect(eolRows(page)).toHaveCount(0);
-		await page.getByRole('combobox', { name: '표시' }).click();
-		await expect(page.getByRole('option', { name: '지원 종료' })).toHaveAttribute(
-			'aria-selected',
-			'false'
-		);
-
-		// 다시 켜면 주소에서 빠지고 전부 보인다.
+		// 다시 끄면 주소에서 빠지고 지원 중인 버전만 남는다.
 		await toggle(page, '표시', '지원 종료');
 		await expect(page).toHaveURL(/\/ko\/postgresql$/);
-		await expect(versionRows(page)).toHaveCount(all);
+		await expect(versionRows(page)).toHaveCount(supported);
+	});
+
+	test('숨긴 지원 종료 버전만 조건에 맞으면 몇 개인지 알리고 바로 보여준다', async ({ page }) => {
+		await page.goto('/ko/postgresql?major=14');
+		const show = page.getByRole('button', { name: /^지원 종료 버전 \d+개 보기$/ });
+		const count = Number((await show.textContent())?.match(/\d+/)?.[0]);
+		await show.click();
+		await expect(page).toHaveURL(/major=14&eol=1$/);
+		await expect(versionRows(page)).toHaveCount(count);
+		await expect(eolRows(page)).toHaveCount(count);
 	});
 
 	test('지원 종료 버전의 목록에는 그 뒤의 취약점이 없을 수 있다고 적는다', async ({ page }) => {
-		await page.goto('/ko/postgresql?major=14');
+		await page.goto('/ko/postgresql?major=14&eol=1');
 		await page.locator('tr.clickable .row-action').first().click();
 		await expect(page.getByRole('dialog')).toContainText(
 			/이 계열은 \d{4}-\d{2}-\d{2}에 지원이 끝났습니다\. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다\./

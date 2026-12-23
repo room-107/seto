@@ -8,7 +8,7 @@ describe('readPackageQuery', () => {
 			major: '',
 			status: undefined,
 			pre: false,
-			eol: true,
+			eol: false,
 			sort: undefined,
 			at: '',
 			in: '',
@@ -41,7 +41,7 @@ describe('readPackageQuery', () => {
 		});
 	});
 
-	it('지원 종료 버전은 eol=0일 때만 숨긴다', () => {
+	it('지원 종료 버전은 eol=1일 때만 보인다', () => {
 		expect(readPackageQuery(new URLSearchParams('eol=0')).eol).toBe(false);
 		expect(readPackageQuery(new URLSearchParams('eol=1')).eol).toBe(true);
 	});
@@ -75,10 +75,9 @@ describe('patchSearch', () => {
 		expect(patchSearch(current, { major: '', pre: false })).toBe('');
 	});
 
-	it('기본이 켜짐인 값은 끌 때만 0으로 남긴다', () => {
-		const empty = new URLSearchParams();
-		expect(patchSearch(empty, { eol: false })).toBe('?eol=0');
-		expect(patchSearch(new URLSearchParams('major=14&eol=0'), { eol: true })).toBe('?major=14');
+	it('지원 종료는 켤 때만 주소에 남긴다', () => {
+		expect(patchSearch(new URLSearchParams('major=14'), { eol: true })).toBe('?major=14&eol=1');
+		expect(patchSearch(new URLSearchParams('major=14&eol=1'), { eol: false })).toBe('?major=14');
 	});
 
 	it('정렬은 내림차순에 -를 붙인다', () => {

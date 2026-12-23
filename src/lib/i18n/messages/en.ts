@@ -100,7 +100,11 @@ export const en: Messages = {
 		allMajors: 'All majors',
 		show: 'Show',
 		prerelease: 'Pre-releases',
-		eol: { label: 'End of life' },
+		eol: {
+			label: 'End of life',
+			show: (count: number) =>
+				count === 1 ? 'Show 1 end-of-life version' : `Show ${count} end-of-life versions`
+		},
 		loading: 'Loading versions.',
 		loadFailed: 'Could not load versions.',
 		retry: 'Try again',

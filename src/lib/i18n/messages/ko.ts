@@ -97,7 +97,10 @@ export const ko = {
 		allMajors: '모든 메이저',
 		show: '표시',
 		prerelease: '프리릴리스',
-		eol: { label: '지원 종료' },
+		eol: {
+			label: '지원 종료',
+			show: (count: number) => `지원 종료 버전 ${count}개 보기`
+		},
 		loading: '버전 목록을 불러오는 중입니다.',
 		loadFailed: '버전 목록을 불러오지 못했습니다.',
 		retry: '다시 시도',

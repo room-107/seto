@@ -110,6 +110,12 @@
 	const rows = $derived(data ? toRows(data) : []);
 	const filtered = $derived(data ? filterRows(rows, data, query) : []);
 	const visible = $derived(sortRows(filterByStatus(filtered, query.status), query.sort));
+	/** 다른 조건에는 맞지만 지원이 끝나 숨긴 버전의 수. 표가 비었을 때 알린다. */
+	const hiddenEol = $derived(
+		data && !query.eol && !visible.length
+			? filterByStatus(filterRows(rows, data, { ...query, eol: true }), query.status).length
+			: 0
+	);
 	// 지원 종료 버전 가운데 취약점이 없는 것은 있음에도 없음에도 들지 않아, 둘을 더해도 전체보다 적을 수 있다.
 	const statusOptions = $derived.by<SegmentOption<VulnerabilityStatus | ''>[]>(() => {
 		const count = (status?: VulnerabilityStatus) =>
@@ -249,12 +255,18 @@
 				/>
 			{:else}
 				<EmptyState message={m.package.empty} image={emptySearch}>
-					<Button
-						variant="text"
-						onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: true })}
-					>
-						{m.common.reset}
-					</Button>
+					{#if hiddenEol}
+						<Button variant="text" onclick={() => onpatch({ eol: true })}>
+							{m.package.eol.show(hiddenEol)}
+						</Button>
+					{:else}
+						<Button
+							variant="text"
+							onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: false })}
+						>
+							{m.common.reset}
+						</Button>
+					{/if}
 				</EmptyState>
 			{/if}
 		</Panel>

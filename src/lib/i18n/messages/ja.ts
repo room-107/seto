@@ -98,7 +98,10 @@ export const ja: Messages = {
 		allMajors: 'すべてのメジャー',
 		show: '表示',
 		prerelease: 'プレリリース',
-		eol: { label: 'サポート終了' },
+		eol: {
+			label: 'サポート終了',
+			show: (count: number) => `サポート終了バージョンを${count}件表示`
+		},
 		loading: 'バージョン一覧を読み込んでいます。',
 		loadFailed: 'バージョン一覧を読み込めませんでした。',
 		retry: '再試行',
