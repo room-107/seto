@@ -1,3 +1,4 @@
+import type { DbSource } from '../../seto.config.ts';
 import { requestJson } from './http.ts';
 
 /** NVD API 2.0. 키 없이는 30초에 5번까지라서 한 번에 하나씩 간격을 두고 부른다. */
@@ -72,6 +73,25 @@ export async function searchNvd<T>(
 		total = page.totalResults;
 		if (!page.vulnerabilities.length) break;
 		found.push(...page.vulnerabilities.map((item) => (pick ? pick(item.cve) : item.cve)));
+	}
+	return found;
+}
+
+/** 제품의 CVE. CPE와 번호를 낸 기관 양쪽으로 찾는다. */
+export async function searchProduct({
+	cpes,
+	cnas
+}: Pick<DbSource, 'cpes' | 'cnas'>): Promise<Map<string, NvdCve>> {
+	const queries = [
+		...cpes.map((cpe) => ({ virtualMatchString: `cpe:2.3:a:${cpe}` })),
+		...cnas.map(({ source: sourceIdentifier, keyword }) => ({
+			sourceIdentifier,
+			...(keyword ? { keywordSearch: keyword } : {})
+		}))
+	];
+	const found = new Map<string, NvdCve>();
+	for (const query of queries) {
+		for (const cve of await searchNvd(query)) found.set(cve.id, cve);
 	}
 	return found;
 }

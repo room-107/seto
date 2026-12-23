@@ -23,9 +23,10 @@ SETO는 자주 사용하는 라이브러리, 프레임워크, 언어, 데이터�
 
 공개 데이터에 등록된 취약점만 다룹니다. 취약점이 없다고 나와도 안전하다는 뜻은 아닙니다.
 
-- 대상 907개: npm, Maven, PyPI, Packagist, RubyGems, Go, crates.io, NuGet의 라이브러리와
+- 대상 910개: npm, Maven, PyPI, Packagist, RubyGems, Go, crates.io, NuGet의 라이브러리와
   언어·런타임(PHP, Node.js, Python, Ruby, Go, Rust, Java, .NET), 데이터베이스(PostgreSQL, MySQL,
-  MariaDB, Oracle Database, Redis), 인프라·운영 도구(nginx, Kubernetes, Grafana 등)
+  MariaDB, Oracle Database, Redis, MongoDB, Elasticsearch), 인프라·운영 도구(nginx, Kafka,
+  RabbitMQ, Kubernetes, Grafana 등)
 - 취약점마다 심각도, CVSS, EPSS, 실제 공격 여부(CISA KEV)
 - 한국어, 영어, 일본어
 - 정적 사이트이고 데이터는 하루에 한 번 갱신합니다

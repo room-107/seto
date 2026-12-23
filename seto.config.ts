@@ -70,7 +70,8 @@ export type VendorSource =
  * 데이터베이스·서버를 수집하는 방법.
  * - releases: endoflife.date release-data의 제품 이름
  * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터,
- *   .NET은 5부터 첫 자리다. JDK는 버전 표기부터 달라서(8u432-b06, 17.0.13+11) jdk로 따로 읽는다
+ *   .NET은 5부터 첫 자리다. Elasticsearch는 8부터 두 자리다.
+ *   JDK는 버전 표기부터 달라서(8u432-b06, 17.0.13+11) jdk로 따로 읽는다
  * - cpes: NVD에서 CVE 번호를 찾을 때 쓰는 CPE(제조사:제품)
  * - cnas: 그 제품의 CVE를 내는 기관. keyword가 있으면 그 말이 든 것만 찾는다
  * - products: CVE 기록의 affected에서 이 제품으로 볼 이름
@@ -78,7 +79,7 @@ export type VendorSource =
  */
 export type DbSource = {
 	releases: string;
-	series: 'major' | 'minor' | 'postgresql' | 'nodejs' | 'jdk' | 'dotnet';
+	series: 'major' | 'minor' | 'postgresql' | 'nodejs' | 'jdk' | 'dotnet' | 'elasticsearch';
 	/**
 	 * CVE 기록의 제품 이름 뒤에 계열과 설치 위치가 붙는 제품(`.NET 8.0 installed on Linux`).
 	 * products에는 앞부분만 적는다.
@@ -104,6 +105,11 @@ export type DbSource = {
 	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk' | 'mariadb' | 'oracle-database' | 'tomcat';
 	/** CVE 기록의 affected에 이 이름이 있고 products는 없으면 다른 제품의 취약점이라 뺀다. */
 	otherProducts?: string[];
+	/**
+	 * CVE 기록의 제품 이름이나 packageName이 모두 여기에 있으면 서버가 아니라 클라이언트의 취약점이라 뺀다.
+	 * Kafka의 새 기록은 클라이언트의 취약점도 `Apache Kafka`로 적고 packageName으로만 구별한다.
+	 */
+	clients?: string[];
 	/** 배포자 이름으로 구별하는 동명 패키지. */
 	otherVendors?: string[];
 	/**
@@ -119,6 +125,15 @@ export type DbSource = {
 	releaseFixes?: 'redis' | 'php';
 	/** 시작이 없는 NVD 범위에 RustSec이 적은 시작 버전을 넣는다. */
 	introducedFrom?: 'rustsec';
+	/**
+	 * CVE 기록과 따로 읽어 맞춰 보는 제조사 자료. 기록에 버전이 없으면 채우고, 더 넓으면 넓히고,
+	 * 기록이 이 제품을 가리키지 않으면 보충한다.
+	 * - elastic: 보안 공지 글 - kafka: 취약점 목록 - rabbitmq: 저장소 공지
+	 * - mongodb: 알림 목록과 이슈의 수정 버전
+	 */
+	statements?: 'elastic' | 'kafka' | 'mongodb' | 'rabbitmq';
+	/** 지원 목록에 없는 계열은 끝난 계열이다. 목록보다 오래된 계열만이 아니라 사이에 빠진 계열도 그렇다. */
+	unlistedEnded?: boolean;
 	/** 대조 출처가 지원 종료 계열도 적어서 모든 버전을 확인한다. */
 	verifyAllVersions?: boolean;
 	cpes: string[];
@@ -481,15 +496,16 @@ export const targets: Target[] = [
 		name: 'MongoDB',
 		slug: 'mongodb',
 		role: 'database',
-		excluded:
-			'제조사 공지 목록에 영향 버전이 없어 표와 대조할 수 없다',
 		icon: 'mongodb',
 		db: {
 			releases: 'mongodb',
 			series: 'minor',
+			statements: 'mongodb',
+			verifyAllVersions: true,
 			cpes: ['mongodb:mongodb'],
 			cnas: [{ source: 'cna@mongodb.com' }],
-			products: ['MongoDB Server', 'MongoDB'],
+			products: ['MongoDB Server', 'MongoDB', 'Server'],
+			otherProducts: ['mongodb for vs code', 'rhscon-core'],
 			advisoryHost: 'jira.mongodb.org',
 			advisories: 'https://www.mongodb.com/resources/products/alerts'
 		}
@@ -499,17 +515,69 @@ export const targets: Target[] = [
 		name: 'Elasticsearch',
 		slug: 'elasticsearch',
 		role: 'database',
-		excluded:
-			'제조사 공지가 글로만 적혀 있어 자동으로 대조하지 못했다',
 		icon: 'elasticsearch',
 		db: {
 			releases: 'elasticsearch',
-			series: 'major',
+			series: 'elasticsearch',
+			statements: 'elastic',
+			unlistedEnded: true,
+			verifyAllVersions: true,
 			cpes: ['elastic:elasticsearch', 'elasticsearch:elasticsearch'],
-			cnas: [{ source: 'security@elastic.co', keyword: 'Elasticsearch' }],
+			// 제품 이름을 적지 않은 옛 기록이 있어 Elastic이 낸 번호를 전부 본다.
+			cnas: [{ source: 'security@elastic.co' }],
 			products: ['Elasticsearch'],
+			otherProducts: ['elasticsearch-hadoop'],
 			advisoryHost: 'discuss.elastic.co',
 			advisories: 'https://discuss.elastic.co/c/announcements/security-announcements/31'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'Apache Kafka',
+		slug: 'kafka',
+		role: 'infra',
+		icon: 'apachekafka',
+		db: {
+			releases: 'apache-kafka',
+			series: 'minor',
+			statements: 'kafka',
+			advisoryScope: 'kafka-server',
+			verifyAllVersions: true,
+			cpes: ['apache:kafka'],
+			cnas: [{ source: 'security@apache.org', keyword: 'Kafka' }],
+			products: ['Apache Kafka', 'Kafka', 'Apache Kafka Connect API'],
+			otherProducts: ['eclipse jetty'],
+			clients: [
+				'Apache Kafka Client',
+				'Apache Kafka Clients',
+				'org.apache.kafka:kafka-clients',
+				'org.apache.kafka:kafka-streams'
+			],
+			advisoryHost: 'kafka.apache.org',
+			advisories: 'https://kafka.apache.org/community/cve-list/'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'RabbitMQ',
+		slug: 'rabbitmq',
+		role: 'infra',
+		icon: 'rabbitmq',
+		db: {
+			releases: 'rabbitmq',
+			series: 'minor',
+			statements: 'rabbitmq',
+			advisoryScope: 'rabbitmq-server',
+			verifyAllVersions: true,
+			cpes: ['vmware:rabbitmq', 'pivotal_software:rabbitmq', 'broadcom:rabbitmq_server'],
+			cnas: [
+				{ source: 'security-advisories@github.com', keyword: 'RabbitMQ' },
+				// CVE 번호를 적지 않은 공지에 번호를 낸 기관이다.
+				{ source: 'disclosure@vulncheck.com', keyword: 'RabbitMQ' }
+			],
+			products: ['rabbitmq-server', 'RabbitMQ', 'RabbitMQ Server'],
+			advisoryHost: 'github.com/rabbitmq/rabbitmq-server/security/advisories',
+			advisories: 'https://github.com/rabbitmq/rabbitmq-server/security/advisories'
 		}
 	},
 	{
@@ -1798,19 +1866,6 @@ export const targets: Target[] = [
 		icon: 'keycloak',
 		family: [
 			'org.keycloak:keycloak-core'
-		]
-	}),
-	of('maven', 'infra', 'org.apache.kafka:kafka_2.13', {
-		slug: 'kafka',
-		icon: 'apachekafka',
-		label: 'Apache Kafka',
-		vendor: [
-			{
-				kind: 'cve',
-				source: 'security@apache.org',
-				keyword: 'Kafka',
-				products: ['Apache Kafka', 'Kafka', 'Apache Kafka Connect API']
-			}
 		]
 	}),
 	of('maven', 'database', 'org.apache.solr:solr-core', { slug: 'solr-core', icon: 'apachesolr', label: 'Apache Solr' }),

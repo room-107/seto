@@ -135,7 +135,8 @@ for (const target of targets) {
 			const vulnerability = data.vulnerabilities[indexOfId.get(id) ?? -1];
 			const scheme = ecosystem.scheme(target.name);
 			return (
-				isAboveKnownUpperBound(entry.version, vulnerability, scheme) ||
+				// 제조사 자료로 넓히는 제품의 상한은 제조사가 적은 것이라 예외로 둘 까닭이 없다.
+				(!target.db?.statements && isAboveKnownUpperBound(entry.version, vulnerability, scheme)) ||
 				isConfirmedFixed(entry.version, vulnerability, target.github?.confirmedFixes ?? [], scheme)
 			);
 		});
@@ -173,8 +174,13 @@ for (const target of targets) {
 			.filter((index) => !fromSource.has(index) && !supplemented.includes(index))
 			.map((index) => data.vulnerabilities[index].id);
 		// 공지 목록이 CVE 공개보다 늦게 채워지는 제품에서, 목록에 아직 없는 번호는 대조할 수 없다. 예외로 센다.
+		// 제조사 자료로 넓히기만 하는 제품에서 표에만 있는 번호는 CVE 기록이 더 넓은 것이다. 이것도 예외로 센다.
 		const known = await ecosystem.knownIds?.(target.name);
-		const unlisted = known ? extraAll.filter((id) => !known.has(id)) : [];
+		const unlisted = target.db?.statements
+			? extraAll
+			: known
+				? extraAll.filter((id) => !known.has(id))
+				: [];
 		const extra = incompatible ? [] : extraAll.filter((id) => !unlisted.includes(id));
 		expected.push(...(incompatible ? extraAll : unlisted));
 		checked++;
@@ -184,7 +190,7 @@ for (const target of targets) {
 		} else if (expected.length) {
 			exceptions++;
 			console.log(
-				`예외 ${key} ${entry.version}: 알려진 상한, 설정에 적은 수정 버전, Go 경로 차이, 공개 전 CVE 기록, 대상이 아닌 번호 또는 공지 목록에 아직 없음 [${expected}]`
+				`예외 ${key} ${entry.version}: 알려진 상한, 설정에 적은 수정 버전, Go 경로 차이, 공개 전 CVE 기록, 대상이 아닌 번호, 공지 목록에 아직 없음 또는 공지보다 넓은 CVE 기록 [${expected}]`
 			);
 		} else {
 			console.log(`일치 ${key} ${entry.version}: ${entry.vulns.length}건`);

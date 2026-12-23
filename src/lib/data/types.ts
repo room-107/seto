@@ -131,7 +131,13 @@ export type PackageData = {
 	related: RelatedPackage[];
 };
 
-export type AdvisoryScope = 'mysql-server' | 'redis-server' | 'mariadb-server' | 'oracle-database';
+export type AdvisoryScope =
+	| 'mysql-server'
+	| 'redis-server'
+	| 'mariadb-server'
+	| 'oracle-database'
+	| 'kafka-server'
+	| 'rabbitmq-server';
 
 export type PackageSummary = {
 	ecosystem: EcosystemId;

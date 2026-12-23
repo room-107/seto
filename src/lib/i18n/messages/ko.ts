@@ -78,7 +78,9 @@ export const ko = {
 			'mysql-server': 'MySQL Server 자체만 집계합니다. 함께 배포되는 외부 라이브러리와 별도 제품은 포함하지 않습니다.',
 			'redis-server': 'Redis 서버만 집계합니다. RedisBloom, RedisTimeSeries 등 선택 모듈은 포함하지 않습니다.',
 			'mariadb-server': 'MariaDB Community Server의 공식 목록을 기준으로, 수정 버전이 확인된 계열의 이전 버전을 집계합니다.',
-			'oracle-database': '출시일을 확인한 Oracle Database RU만 표시합니다. 최근 3개 연도의 Database Server 보안 공지를 집계합니다.'
+			'oracle-database': '출시일을 확인한 Oracle Database RU만 표시합니다. 최근 3개 연도의 Database Server 보안 공지를 집계합니다.',
+			'kafka-server': 'Kafka 서버와 Kafka Connect를 집계합니다. 클라이언트나 Kafka Streams에만 해당하는 취약점은 포함하지 않습니다.',
+			'rabbitmq-server': 'RabbitMQ 서버를 집계합니다. 유료 고객에게만 배포한 수정 버전은 패치로 표시하지 않습니다.'
 		},
 		status: { label: '알려진 취약점', affected: '있음', clean: '없음' },
 		viewRelated: '관련 패키지 보기',

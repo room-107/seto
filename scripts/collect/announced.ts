@@ -1,11 +1,12 @@
 import type { PackageData } from '#lib/data/types.ts';
 import { fetchRecord } from './cve-list.ts';
+import { recentStatements } from './ecosystems/db.ts';
 import { request } from './http.ts';
 import { searchNvd } from './nvd.ts';
 
 /**
  * 제조사가 최근에 알린 CVE 번호. 수집 출처가 뒤처졌는지 보는 데만 쓴다(freshness.ts).
- * 표를 만들 때 읽는 출처와 달라야 한다. 같은 출처를 읽으면 거기에 빠진 것을 똑같이 놓친다.
+ * 표를 만들 때 읽는 출처와 다른 곳을 본다. 같은 출처를 읽으면 거기에 빠진 것을 똑같이 놓친다.
  */
 
 const CVE = /CVE-\d{4}-\d+/g;
@@ -45,10 +46,20 @@ async function tomcat(since: Date): Promise<string[]> {
 	);
 }
 
+/**
+ * 공지를 표에 바로 반영하는 제품. 같은 자료를 읽지만, 새 글의 버전을 읽지 못해 표에 넣지 못한 번호가
+ * 조용히 빠지지 않게 여기서 알린다.
+ */
+const stated = (name: string) => (since: Date) => recentStatements(name, since);
+
 /** 대상 파일(`종류/주소 이름`)마다 최근 공지를 읽는 방법. */
 export const ANNOUNCED: Record<string, (since: Date) => Promise<string[]>> = {
 	'db/nodejs': nodejs,
-	'db/tomcat': tomcat
+	'db/tomcat': tomcat,
+	'db/mongodb': stated('MongoDB'),
+	'db/elasticsearch': stated('Elasticsearch'),
+	'db/kafka': stated('Apache Kafka'),
+	'db/rabbitmq': stated('RabbitMQ')
 };
 
 /** 알린 번호 가운데 표에 없는 것. */

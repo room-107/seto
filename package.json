@@ -22,6 +22,7 @@
 		"recommend": "node scripts/recommend.ts",
 		"verify": "node scripts/verify.ts",
 		"freshness": "node scripts/freshness.ts",
+		"audit:vendor": "node scripts/audit-vendor.ts",
 		"indexnow": "node scripts/indexnow.ts",
 		"translate:prepare": "node scripts/translate/prepare.ts",
 		"translate:merge": "node scripts/translate/merge.ts",

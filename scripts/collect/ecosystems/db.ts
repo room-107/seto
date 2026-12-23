@@ -26,6 +26,7 @@ import {
 	pickMetric,
 	recordMetrics,
 	weaknessesOf,
+	type CveAffected,
 	type CveContainer,
 	type CveRecord,
 	type CvssMetric
@@ -35,7 +36,7 @@ import { loadRepositoryAdvisories } from '../github-advisories.ts';
 import { requestJson } from '../http.ts';
 import { loadMariaDbAdvisories, MARIADB_CVES, mariaDbAffected } from '../mariadb-advisories.ts';
 import { isNodeAffected, loadNodeCore, nodeRecordRanges } from '../node-core.ts';
-import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
+import { searchNvd, searchProduct, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { loadOpenjdkAdvisories, openjdkAdvisoryUrl } from '../openjdk.ts';
 import { listOracleReleases, loadOracleDatabaseAdvisories, oracleDatabaseRanges } from '../oracle-database.ts';
 import { asPhp, loadPhpChangelog } from '../php-advisories.ts';
@@ -46,6 +47,15 @@ import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { loadRustsecAdvisories } from '../rustsec.ts';
 import { excerpt, firstSentence } from '../text.ts';
 import { isTomcatAffected, loadTomcatAdvisories, TOMCAT_ARTIFACT } from '../tomcat-advisories.ts';
+import type { VendorStatement, VendorStatements } from '../vendor-statement.ts';
+import {
+	applyStatement,
+	isStatedAffected,
+	loadStatements,
+	statedRanges,
+	withoutSharedAliases,
+	withPreviousStatements
+} from '../vendor-statements.ts';
 import { fromGithubAdvisory } from '../vendor-supplement.ts';
 import {
 	isOutsideAdvisoryScope,
@@ -64,7 +74,8 @@ const SERIES: Record<Exclude<DbSource['series'], 'jdk'>, (parts: number[]) => st
 	minor: ([major, minor = 0]) => `${major}.${minor}`,
 	postgresql: ([major, minor = 0]) => (major >= 10 ? String(major) : `${major}.${minor}`),
 	nodejs: ([major, minor = 0]) => (major >= 1 ? String(major) : `0.${minor}`),
-	dotnet: ([major, minor = 0]) => (major >= 5 ? String(major) : `${major}.${minor}`)
+	dotnet: ([major, minor = 0]) => (major >= 5 ? String(major) : `${major}.${minor}`),
+	elasticsearch: ([major, minor = 0]) => (major >= 8 ? `${major}.${minor}` : String(major))
 };
 
 function sourceOf(name: string): DbSource {
@@ -77,6 +88,11 @@ function schemeOf(name: string): VersionScheme {
 	const source = sourceOf(name);
 	if (source.series === 'jdk') return jdkScheme;
 	return dottedScheme(SERIES[source.series], { stripPrerelease: source.prereleaseBounds });
+}
+
+/** 영향 범위를 읽을 때의 계열. Elasticsearch는 지원을 마이너로 끊지만 `8.8.1 이하`는 8.0부터를 뜻한다. */
+function rangeSchemeOf(source: DbSource, scheme: VersionScheme): VersionScheme {
+	return source.series === 'elasticsearch' ? dottedScheme(SERIES.major) : scheme;
 }
 
 function nvdMetrics(cve: NvdCve | undefined): CvssMetric[] {
@@ -187,7 +203,30 @@ type Ranges = {
 	fromVendor: boolean;
 	/** 범위를 채운 보안 공지. */
 	reference?: string;
+	/** 기록은 이 제품을 가리키지 않는데 제조사 자료에만 해당한다고 적혀 있다. */
+	supplemented?: boolean;
 };
+
+const isOtherVendor = ({ vendor }: CveAffected, source: DbSource) =>
+	source.otherVendors?.includes((vendor ?? '').trim().toLowerCase()) ?? false;
+
+/** 기록의 한 항목이 이 제품을 가리키는지. */
+const isNamed = (entry: CveAffected, source: DbSource) =>
+	source.products.some(
+		(product) => product.toLowerCase() === (entry.product ?? '').trim().toLowerCase()
+	) && !isOtherVendor(entry, source);
+
+/** 서버와 같은 제품 이름으로 적은 클라이언트의 항목. */
+const isClientEntry = ({ product, packageName }: CveAffected, source: DbSource) =>
+	source.clients?.some((client) => client === packageName || client === product?.trim()) ?? false;
+
+const readVersions = (entries: CveAffected[], source: DbSource, scheme: VersionScheme) =>
+	entries.flatMap(
+		(entry) =>
+			toCveIntervals(entry.versions ?? [], rangeSchemeOf(source, scheme), {
+				boundOpenToSeries: source.rangePolicy === 'series'
+			}).intervals
+	);
 
 /** 제품 이름이 설정과 같은 제품의 범위. */
 function namedRanges(
@@ -199,24 +238,19 @@ function namedRanges(
 	advised: Advised | undefined,
 	introduced: string | undefined
 ): Ranges | { reason: 'other-product' | 'no-versions' } {
-	const affected = record.containers.cna.affected ?? [];
-	const names = source.products.map((product) => product.toLowerCase());
-	const otherVendor = (vendor: string | undefined) =>
-		source.otherVendors?.includes((vendor ?? '').trim().toLowerCase());
-	const entries = affected.filter((entry) =>
-		names.includes((entry.product ?? '').trim().toLowerCase()) && !otherVendor(entry.vendor)
+	const affected = (record.containers.cna.affected ?? []).filter(
+		(entry) => !isClientEntry(entry, source)
 	);
+	if (!affected.length && record.containers.cna.affected?.length) return { reason: 'other-product' };
+	const entries = affected.filter((entry) => isNamed(entry, source));
 	const isOtherProduct = affected.some((entry) =>
-		otherVendor(entry.vendor) ||
+		isOtherVendor(entry, source) ||
 		source.otherProducts?.includes((entry.product ?? '').trim().toLowerCase())
 	);
-	if (!entries.length && isOtherProduct) return { reason: 'other-product' };
-	const intervals = entries.flatMap(
-		(entry) =>
-			toCveIntervals(entry.versions ?? [], scheme, {
-				boundOpenToSeries: source.rangePolicy === 'series'
-			}).intervals
-	);
+	// 제조사 자료가 이 제품에 해당한다고 적었으면 기록이 다른 제품만 적었어도 그 말을 따른다.
+	const stated = source.statements !== undefined && !!advised?.intervals.length;
+	if (!entries.length && isOtherProduct && !stated) return { reason: 'other-product' };
+	const intervals = readVersions(entries, source, scheme);
 	const analysed = nvdRanges(nvd, source, scheme);
 	if (source.rangePolicy === 'redis' && analysed.intervals.length) {
 		return { intervals: redisRanges(intervals, analysed.intervals), exact: [], fromVendor: false };
@@ -233,7 +267,14 @@ function namedRanges(
 		return { intervals: [...intervals, ...older], exact: [], fromVendor: true };
 	}
 	// 기록에 제조사 값이 없으면 제조사가 저장소에 올린 보안 공지의 범위를 쓴다.
-	if (advised?.intervals.length) return { intervals: advised.intervals, exact: [], fromVendor: true };
+	if (advised?.intervals.length) {
+		return {
+			intervals: advised.intervals,
+			exact: [],
+			fromVendor: true,
+			...(stated && !entries.length ? { supplemented: true } : {})
+		};
+	}
 	const started = startingAt(analysed.intervals, introduced, scheme);
 	if (!started.length && !analysed.exact.length) {
 		return { reason: entries.length || nvd?.configurations?.length ? 'no-versions' : 'other-product' };
@@ -261,7 +302,7 @@ function build(
 		? versionedRanges(record, nvd, source, scheme, lifecycle, advisories.get(id))
 		: namedRanges(record, nvd, source, scheme, lifecycle, advised, introduced);
 	if ('reason' in ranges) return { reason: ranges.reason };
-	const { intervals, exact, fromVendor, reference: filledFrom } = ranges;
+	const { intervals, exact, fromVendor, reference: filledFrom, supplemented } = ranges;
 	const metric = pickMetric([...recordMetrics(record), ...nvdMetrics(nvd)]);
 	const { title, description } = describe(id, cna);
 	const prefix = source.advisoryHost.includes('/') ? source.advisoryHost : `${source.advisoryHost}/`;
@@ -300,7 +341,8 @@ function build(
 				...(advisory ? [{ kind: 'vendor' as const, url: advisory }] : []),
 				{ kind: 'cve', url: `https://www.cve.org/CVERecord?id=${id}` },
 				{ kind: fromVendor ? 'nvd' : 'nvdRanges', url: `https://nvd.nist.gov/vuln/detail/${id}` }
-			]
+			],
+			...(supplemented ? { unreviewed: true as const } : {})
 		}
 	};
 }
@@ -552,9 +594,7 @@ async function loadFromFeed(
 			};
 		})
 	);
-	return built
-		.filter((vulnerability) => vulnerability !== undefined)
-		.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
+	return built.filter((vulnerability) => vulnerability !== undefined).sort(newestFirst);
 }
 
 /** CVE 기록으로 찾을 수 없는 보안 수정. known에 있는 번호는 넣지 않는다. */
@@ -599,17 +639,168 @@ type Cycle = { cycle: string | number; eol: string | boolean };
 const EARLIER_RELEASES: Record<string, Release[]> = { 'eclipse-temurin': ADOPTOPENJDK_RELEASES };
 
 async function endOfLife(name: string): Promise<Lifecycle> {
+	const source = sourceOf(name);
 	const cycles = await requestJson<Cycle[]>(
-		`https://endoflife.date/api/${sourceOf(name).releases}.json`
+		`https://endoflife.date/api/${source.releases}.json`
 	);
+	const listed = new Set(cycles.map(({ cycle }) => String(cycle)));
+	const unlisted = source.unlistedEnded
+		? (await db.listReleases(name)).releases
+				.map(({ version }) => schemeOf(name).normalize(version))
+				.filter((version) => version !== undefined)
+				.sort(schemeOf(name).compare)
+				.map(schemeOf(name).line)
+		: [];
+	// 목록보다 새 계열은 아직 목록에 올라오지 않은 것이라 끝난 것으로 보지 않는다.
+	const newest = unlisted.findLastIndex((line) => listed.has(line));
+	const missing = unlisted.slice(0, newest + 1).filter((line) => !listed.has(line));
 	// 이전 이름으로만 나오고 이어지지 않은 계열(JDK 9, 10, 12~15)은 지원이 끝났다.
-	const ended = (EARLIER_RELEASES[sourceOf(name).releases] ?? []).map(
+	const ended = (EARLIER_RELEASES[source.releases] ?? []).map(
 		({ version }) => [schemeOf(name).line(version), true] as const
 	);
 	return Object.fromEntries([
 		...ended,
+		...missing.map((line) => [line, true] as const),
 		...cycles.map(({ cycle, eol }) => [String(cycle), eol] as const)
 	]);
+}
+
+const newestFirst = (a: Vulnerability, b: Vulnerability) =>
+	b.published.localeCompare(a.published) || a.id.localeCompare(b.id);
+
+async function statementsOf(
+	name: string,
+	findIds: () => Promise<string[]>
+): Promise<VendorStatements> {
+	const { statements } = sourceOf(name);
+	if (!statements) return new Map();
+	const today = new Date().toISOString().slice(0, 10);
+	return loadStatements(statements, {
+		findIds,
+		scheme: schemeOf(name),
+		supported: supportedOn(await endOfLife(name), today)
+	});
+}
+
+/** 기록에 버전이 없을 때 쓸 제조사의 범위. */
+const asAdvised = (statements: VendorStatements, scheme: VersionScheme): Map<string, Advised> =>
+	new Map(
+		[...statements.values()]
+			.map((statement) => ({
+				id: statement.id,
+				url: statement.url,
+				intervals: statedRanges(statement, [], scheme)
+			}))
+			.filter(({ intervals }) => intervals.length)
+			.map(({ id, ...advised }) => [id, advised])
+	);
+
+async function publishedVersions(name: string): Promise<string[]> {
+	const scheme = schemeOf(name);
+	return (await db.listReleases(name)).releases
+		.map(({ version }) => scheme.normalize(version))
+		.filter((version) => version !== undefined);
+}
+
+/** CVE 기록으로 만든 취약점을 제조사 자료로 넓히고, CVE 번호가 없는 공지를 보충한다. */
+async function withStatements(
+	name: string,
+	known: Vulnerability[],
+	statements: VendorStatements,
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+): Promise<Vulnerability[]> {
+	const scheme = schemeOf(name);
+	const published = await publishedVersions(name);
+	const applied = known.map((vulnerability) =>
+		applyStatement(vulnerability, statements.get(vulnerability.id), published, scheme)
+	);
+	const unnumbered = [...statements.values()]
+		.filter(({ standalone }) => standalone)
+		.map((statement) =>
+			applyStatement(
+				{ ...(statement.standalone as Vulnerability), epss: epss.get(statement.id) },
+				undefined,
+				published,
+				scheme
+			)
+		);
+	const all = [...applied, ...unnumbered].sort(newestFirst);
+	const count = (test: (vulnerability: Vulnerability) => unknown) => all.filter(test).length;
+	console.log(
+		`${name}: 제조사 자료로 넓힘 ${count(({ widened }) => widened)}건, 보충 ${count(({ unreviewed }) => unreviewed)}건`
+	);
+	return all;
+}
+
+const statementsByName = new Map<string, Promise<VendorStatements>>();
+
+/** 제조사 자료를 다시 읽는다. 표를 대조하는 데 쓴다. */
+export function rereadStatements(name: string): Promise<VendorStatements> {
+	let loading = statementsByName.get(name);
+	if (!loading) {
+		loading = statementsOf(name, async () => [...(await searchProduct(sourceOf(name))).keys()]);
+		statementsByName.set(name, loading);
+	}
+	return loading;
+}
+
+/** CVE 기록이 이 제품에 대해 적은 범위. */
+export async function recordRanges(name: string, id: string): Promise<Interval[]> {
+	const source = sourceOf(name);
+	const affected = (await fetchRecord(id))?.containers.cna.affected ?? [];
+	return readVersions(
+		affected.filter((entry) => isNamed(entry, source) && !isClientEntry(entry, source)),
+		source,
+		schemeOf(name)
+	);
+}
+
+/** 기록이 서버 말고 클라이언트만 가리키는지. 이런 번호는 표의 대상이 아니다. */
+export function isClientOnly(name: string, record: CveRecord | undefined): boolean {
+	const affected = record?.containers.cna.affected ?? [];
+	return affected.length > 0 && affected.every((entry) => isClientEntry(entry, sourceOf(name)));
+}
+
+const productStatementsByName = new Map<string, Promise<VendorStatement[]>>();
+
+/** 이 제품의 취약점만 남긴 제조사 자료. 클라이언트만의 취약점은 표의 대상이 아니라 뺀다. */
+function productStatements(name: string): Promise<VendorStatement[]> {
+	let loading = productStatementsByName.get(name);
+	if (!loading) {
+		loading = rereadStatements(name).then(async (statements) => {
+			const kept = await Promise.all(
+				[...statements.values()].map(async (statement) => {
+					const numbered = statement.id.startsWith('CVE-');
+					return numbered && isClientOnly(name, await fetchRecord(statement.id)) ? [] : [statement];
+				})
+			);
+			return kept.flat();
+		});
+		productStatementsByName.set(name, loading);
+	}
+	return loading;
+}
+
+/** 제조사가 since부터 알린 CVE. */
+export const recentStatements = async (name: string, since: Date): Promise<string[]> =>
+	(await productStatements(name))
+		.filter(
+			({ id, published }) => id.startsWith('CVE-') && published && new Date(published) >= since
+		)
+		.map(({ id }) => id);
+
+/** 제조사 자료가 그 버전에 해당한다고 적은 번호. 이슈가 적은 수정 버전은 CVE 기록의 시작 버전과 함께 본다. */
+async function queryStatements(name: string, version: string): Promise<string[]> {
+	const scheme = schemeOf(name);
+	const normalized = scheme.normalize(version);
+	if (!normalized) return [];
+	const judged = await Promise.all(
+		(await productStatements(name)).map(async (statement) => {
+			const known = statement.lineFixes ? await recordRanges(name, statement.id) : [];
+			return isStatedAffected(normalized, statement, known, scheme) ? [statement.id] : [];
+		})
+	);
+	return judged.flat();
 }
 
 export const db: Ecosystem = {
@@ -632,30 +823,29 @@ export const db: Ecosystem = {
 			]
 		};
 	},
-	async loadVulnerabilities(name, epss) {
+	async loadVulnerabilities(name, epss, previous = []) {
 		const source = sourceOf(name);
 		const scheme = schemeOf(name);
 		if (source.feed) return loadFromFeed(name, source, scheme, epss);
-		const queries = [
-			...source.cpes.map((cpe) => ({ virtualMatchString: `cpe:2.3:a:${cpe}` })),
-			...source.cnas.map(({ source: sourceIdentifier, keyword }) => ({
-				sourceIdentifier,
-				...(keyword ? { keywordSearch: keyword } : {})
-			}))
-		];
-		const found = new Map<string, NvdCve>();
-		for (const query of queries) {
-			for (const cve of await searchNvd(query)) found.set(cve.id, cve);
-		}
+		const found = await searchProduct(source);
 		const lifecycle = await endOfLife(name);
-		const advised = await repositoryRanges(source, scheme);
+		const { statements, carried } = withPreviousStatements(
+			await statementsOf(name, async () => [...found.keys()]),
+			previous
+		);
+		if (carried.length) {
+			console.log(`${name}: 제조사 자료를 읽지 못해 지난번에 더한 범위를 그대로 쓴다 ${carried}`);
+		}
+		const advised = source.statements
+			? asAdvised(statements, scheme)
+			: await repositoryRanges(source, scheme);
 		const introduced = await introducedVersions(source, scheme);
 		const advisories = source.announcements
 			? await loadDotnetAnnouncements(source.announcements, scheme)
 			: new Map<string, Advisory>();
 		// 공지에만 있는 번호는 NVD 검색에 안 걸린 것이라, CVSS를 얻으려고 번호로 다시 찾는다.
 		for (const id of advised.keys()) {
-			if (found.has(id)) continue;
+			if (found.has(id) || !id.startsWith('CVE-')) continue;
 			for (const cve of await searchNvd({ cveId: id })) found.set(cve.id, cve);
 		}
 		const built = await Promise.all(
@@ -679,14 +869,19 @@ export const db: Ecosystem = {
 		const known = built
 			.map((item) => item.vulnerability)
 			.filter((vulnerability) => vulnerability !== undefined);
+		if (source.statements) {
+			return withStatements(name, known, withoutSharedAliases(statements), epss);
+		}
 		const added = await loadReleaseFixes(source, scheme, known, epss);
 		if (added.length) console.log(`${name}: CVE 기록에 없는 취약점 ${added.length}건을 제조사 자료에서 보충`);
-		return [...known, ...added]
-			.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
+		return [...known, ...added].sort(newestFirst);
 	},
 	endOfLife,
 	registryUrl: (name) => sourceOf(name).advisories,
-	queryAffectedIds: (name, version) => queryVendorAdvisories(name, version, schemeOf(name)),
+	queryAffectedIds: (name, version) =>
+		sourceOf(name).statements
+			? queryStatements(name, version)
+			: queryVendorAdvisories(name, version, schemeOf(name)),
 	knownIds: knownVendorIds,
 	outOfScope(name, id, version) {
 		const scheme = schemeOf(name);

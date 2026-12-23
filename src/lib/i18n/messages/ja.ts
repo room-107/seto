@@ -76,7 +76,9 @@ export const ja: Messages = {
 			'mysql-server': 'MySQL Server 本体のみを集計します。同梱のサードパーティライブラリや別製品は含みません。',
 			'redis-server': 'Redis サーバーのみを集計します。RedisBloom や RedisTimeSeries などのオプションモジュールは含みません。',
 			'mariadb-server': 'MariaDB Community Server の公式一覧に基づき、修正版が明記された系列のそれ以前のバージョンを集計します。',
-			'oracle-database': 'リリース日を確認できた Oracle Database RU のみを表示します。直近3暦年の Database Server のセキュリティ情報を集計します。'
+			'oracle-database': 'リリース日を確認できた Oracle Database RU のみを表示します。直近3暦年の Database Server のセキュリティ情報を集計します。',
+			'kafka-server': 'Kafka サーバーと Kafka Connect を集計します。クライアントまたは Kafka Streams のみに影響する脆弱性は含みません。',
+			'rabbitmq-server': 'RabbitMQ サーバーを集計します。有償顧客のみに提供された修正版はパッチとして表示しません。'
 		},
 		status: { label: '既知の脆弱性', affected: 'あり', clean: 'なし' },
 		viewRelated: '関連パッケージを見る',

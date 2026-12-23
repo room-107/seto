@@ -22,7 +22,12 @@ export type Ecosystem = {
 	/** 대부분은 종류마다 하나지만, 데이터베이스는 제품마다 계열 규칙이 다르다. */
 	scheme(name: string): VersionScheme;
 	listReleases(name: string): Promise<ReleaseList>;
-	loadVulnerabilities(name: string, epss: EpssScores): Promise<Vulnerability[]>;
+	/** previous는 지난 수집 결과의 취약점이다. 지난번에 읽은 제조사 자료가 이번에 읽히지 않을 때 쓴다. */
+	loadVulnerabilities(
+		name: string,
+		epss: EpssScores,
+		previous?: Vulnerability[]
+	): Promise<Vulnerability[]>;
 	registryUrl(name: string): string;
 	/** 계열마다의 지원 종료. 언어와 서버처럼 제조사가 지원 기간을 정한 종류만 준다. */
 	endOfLife?(name: string): Promise<Lifecycle>;

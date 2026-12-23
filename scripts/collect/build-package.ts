@@ -35,7 +35,11 @@ async function loadVulnerabilities(
 	previous: PackageData | undefined,
 	releases: Promise<ReleaseList>
 ): Promise<Vulnerability[]> {
-	const known = await ecosystem.loadVulnerabilities(name, sources.epss);
+	const known = await ecosystem.loadVulnerabilities(
+		name,
+		sources.epss,
+		previous?.vulnerabilities
+	);
 	// 데이터베이스와 언어는 처음부터 CVE 공식 기록이나 제조사 목록으로 만든다.
 	if (target.ecosystem === 'db') return known;
 	const scheme = ecosystem.scheme(name);
