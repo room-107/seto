@@ -396,7 +396,6 @@ export const ja: Messages = {
 				ambiguous: () => 'ロックファイルに複数のバージョンがあり、どれか不明',
 				derived: () => 'イメージのタグがこの製品のバージョンではない',
 				unlisted: () => 'SETO のバージョン一覧にない',
-				separate: () => 'SETO にバージョン別の表がない関連パッケージ',
 				unavailable: () => '脆弱性データを取得できなかった'
 			}
 		},

@@ -1,4 +1,3 @@
-import type { StackCatalog } from './catalog.ts';
 import type { StackItem } from './items.ts';
 import { LIMITS } from './limits.ts';
 import type { Library } from './libraries.ts';
@@ -59,9 +58,7 @@ export function encodeShare({ rows, unknown, unregistered }: StackReport): strin
 	const open = unknown
 		.filter((row) => !isWithheld(row))
 		.map(({ product, source, name, written, reason, detail }) => {
-			// 표가 없는 관련 패키지는 제품 이름만으로는 무엇인지 알 수 없어 패키지 이름을 적는다.
-			const subject =
-				product && reason !== 'separate' ? product.slug : `${source ?? 'npm'}:${name}`;
+			const subject = product ? product.slug : `${source ?? 'npm'}:${name}`;
 			const why =
 				detail !== undefined && DETAIL.test(detail) ? `${reason}.${encode(detail)}` : reason;
 			return `${encode(subject)}@${reason === 'direct' ? '-' : readable(written)}~${why}`;
@@ -123,7 +120,7 @@ function readRow(text: string, id: string): StackItem | undefined {
 
 const RETRIED: ReadonlySet<OpenReason> = new Set<OpenReason>(['series', 'floating', 'unlisted']);
 
-function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem | undefined {
+function readUnknown(text: string, id: string): StackItem | undefined {
 	const [body, why = ''] = text.split('~');
 	const [reasonText, ...rest] = why.split('.');
 	// 등록되지 않은 것은 정확한 버전이 적혀 있지 않으면 버전을 모르는 것으로 읽는다.
@@ -147,18 +144,14 @@ function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem
 	};
 	const base = { id, origin: 'file' as const, written, pin: pinOf(), files: [] };
 	if (!isSource(source)) return { ...base, name: subject, slug: subject };
-	const name = subject.slice(colon + 1);
-	const names = catalog.members[source];
-	const slug =
-		reason === 'separate' && names && Object.hasOwn(names, name) ? names[name] : undefined;
-	return { ...base, source, name, ...(slug ? { slug, member: true as const } : {}) };
+	return { ...base, source, name: subject.slice(colon + 1) };
 }
 
 /** 이 주소에 공유한 스택이 들어 있는지. */
 export const isShare = (hash: string): boolean => /^#v=/.test(hash);
 
 /** 링크의 내용은 누구나 고칠 수 있다. 모양과 개수를 확인하고, 읽을 수 없으면 undefined다. */
-export function decodeShare(hash: string, catalog: StackCatalog): SharedStack | undefined {
+export function decodeShare(hash: string): SharedStack | undefined {
 	if (!isShare(hash) || hash.length > LIMITS.linkLength) return undefined;
 	const values = new Map(
 		hash
@@ -182,7 +175,7 @@ export function decodeShare(hash: string, catalog: StackCatalog): SharedStack | 
 	const items = whole
 		.slice(0, LIMITS.items)
 		.map(({ list, text }, index) =>
-			list === 's' ? readRow(text, `s${index}`) : readUnknown(text, `s${index}`, catalog)
+			list === 's' ? readRow(text, `s${index}`) : readUnknown(text, `s${index}`)
 		)
 		.filter((item) => item !== undefined);
 	return items.length ? { items, incomplete: items.length !== count } : undefined;

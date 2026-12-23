@@ -17,7 +17,7 @@ export type StackCatalog = {
 	names: Names;
 	/** 이름의 앞부분이 같으면 그 제품인 것. */
 	prefixes: Names;
-	/** 그 제품의 페이지에 실려 있지만 버전 표는 따로 없는 패키지. */
+	/** 그 제품과 같은 번호로 배포되고, 그 제품의 버전 표에 건수가 있는 패키지. */
 	members: Names;
 	/** 제품이 들어 있지만 태그가 그 제품의 버전이 아닌 이미지. */
 	derived: Record<string, string>;
@@ -41,7 +41,10 @@ export function nameKey(source: StackSource, name: string): string {
 
 export type Identity = {
 	slug: string;
-	/** same은 버전까지 그 제품과 같고, member와 derived는 버전 표에서 찾을 수 없다. */
+	/**
+	 * same은 버전까지 그 제품과 같다. member는 제품이 같은 버전으로 있어야 그 표에서 판정할 수 있고,
+	 * derived는 버전을 알 수 없다.
+	 */
 	relation: 'same' | 'member' | 'derived';
 };
 

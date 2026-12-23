@@ -10,10 +10,11 @@ import {
 	packagePrefixes,
 	toolNames
 } from '../../../stack.config.ts';
+import { readLockstep } from './site-index.ts';
 import { buildCatalog } from './stack-catalog.ts';
 
 const { packages } = JSON.parse(readFileSync('static/data/index.json', 'utf8')) as SiteIndex;
-const catalog = buildCatalog(targets, packages, {});
+const catalog = buildCatalog(targets, packages, {}, await readLockstep(packages));
 
 describe('stack.config', () => {
 	const slugs = new Set(targets.map(slugOf));
@@ -66,6 +67,9 @@ describe('identify', () => {
 
 	it.each([
 		['npm', 'nextt'],
+		// 번호를 따로 매기는 관련 패키지. 본체의 버전으로는 판정할 수 없다.
+		['npm', '@sveltejs/adapter-static'],
+		['npm', 'lodash.template'],
 		['npm', 'constructor'],
 		['npm', '__proto__'],
 		// 이름만 같은 다른 저장소의 것.

@@ -417,7 +417,6 @@ export const en: Messages = {
 				ambiguous: () => 'The lock file has several versions, so the one in use is unknown',
 				derived: () => 'The image tag is not the version of this product',
 				unlisted: () => 'Not in SETO’s version list',
-				separate: () => 'A related package SETO has no version table for',
 				unavailable: () => 'Vulnerability data could not be loaded'
 			}
 		},

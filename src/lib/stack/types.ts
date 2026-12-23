@@ -29,8 +29,6 @@ export const OPEN_REASONS = [
 	'derived',
 	/** 버전은 알지만 SETO의 목록에 없다. */
 	'unlisted',
-	/** 본체와 따로 쓰는 패키지라 버전별 표가 없다. */
-	'separate',
 	/** 취약점 데이터를 받지 못했다. */
 	'unavailable'
 ] as const;

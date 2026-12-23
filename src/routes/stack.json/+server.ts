@@ -1,5 +1,5 @@
 import { iconRefs } from '#lib/server/icons.ts';
-import { readSiteIndex } from '#lib/server/site-index.ts';
+import { readLockstep, readSiteIndex } from '#lib/server/site-index.ts';
 import { buildCatalog } from '#lib/server/stack-catalog.ts';
 import { targets } from '../../../seto.config.ts';
 
@@ -16,5 +16,7 @@ export async function GET(): Promise<Response> {
 		icon,
 		latest
 	}));
-	return Response.json(buildCatalog(targets, products, iconRefs(icons)));
+	return Response.json(
+		buildCatalog(targets, products, iconRefs(icons), await readLockstep(packages))
+	);
 }

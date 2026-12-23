@@ -416,6 +416,32 @@ test.describe('등록되지 않은 라이브러리', () => {
 		expect(osv.sent.join()).not.toContain('zz-other');
 	});
 
+	test('본체의 표로 판정할 수 없는 관련 패키지도 똑같이 확인한다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/react'), isAffected);
+		const osv = await serveOsv(page, { published: ['@sveltejs/adapter-static@4.0.1'] });
+		await open(page);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([
+				fileOf(
+					'package.json',
+					manifest({ react: version, '@sveltejs/adapter-static': '4.0.1', 'lodash-es': '^4.0.0' })
+				)
+			]);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await expect(unknown(page)).toHaveCount(0);
+		await expect(page.getByText('라이브러리 1개의 이름과 버전을')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent).toEqual([]);
+
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), '@sveltejs/adapter-static')).toContainText(
+			'알려진 취약점 없음'
+		);
+		await folded(page).click();
+		await expect(page.getByRole('dialog').locator('tbody tr')).toHaveText(/lodash-es.*범위만/);
+	});
+
 	test('답을 받지 못하면 취약점이 없다고 하지 않고, 다시 시도할 수 있다', async ({ page }) => {
 		const osv = await serveOsv(page, answers);
 		osv.down = true;

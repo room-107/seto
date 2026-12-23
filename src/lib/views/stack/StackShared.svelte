@@ -32,7 +32,7 @@
 
 	async function open(link: string) {
 		const catalog = await client.catalog();
-		const shared = decodeShare(link, catalog);
+		const shared = decodeShare(link);
 		if (!shared) return undefined;
 		const data = await client.products(slugsOf(shared.items));
 		return {

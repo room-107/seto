@@ -399,7 +399,6 @@ export const ko = {
 				ambiguous: () => '잠금 파일에 버전이 여러 개라 어느 것인지 알 수 없음',
 				derived: () => '이미지 태그가 이 제품의 버전이 아님',
 				unlisted: () => 'SETO의 버전 목록에 없음',
-				separate: () => 'SETO에 버전별 표가 없는 관련 패키지',
 				unavailable: () => '취약점 데이터를 받지 못함'
 			}
 		},

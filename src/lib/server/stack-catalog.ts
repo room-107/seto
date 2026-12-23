@@ -13,11 +13,15 @@ import {
 
 const isSource = (ecosystem: string): ecosystem is StackSource => ecosystem !== 'db';
 
-/** 설정에서 이름표를 만든다. 공개하지 않는 대상(products에 없는 것)은 뺀다. */
+/**
+ * 설정에서 이름표를 만든다. 공개하지 않는 대상(products에 없는 것)은 뺀다.
+ * lockstep은 대상마다 같은 번호로 함께 배포되어 버전 표에 건수가 있는 관련 패키지다.
+ */
 export function buildCatalog(
 	targets: readonly Target[],
 	products: StackProduct[],
-	icons: Record<string, BrandIconRef>
+	icons: Record<string, BrandIconRef>,
+	lockstep: ReadonlyMap<string, string[]>
 ): StackCatalog {
 	const published = new Set(products.map(({ slug }) => slug));
 	const names: Names = {};
@@ -30,8 +34,9 @@ export function buildCatalog(
 	for (const target of targets) {
 		const { ecosystem } = target;
 		if (!isSource(ecosystem)) continue;
-		for (const name of [...(target.family ?? []), ...(target.related ?? [])]) {
-			add(members, ecosystem, name, slugOf(target));
+		const slug = slugOf(target);
+		for (const name of [...(target.family ?? []), ...(lockstep.get(slug) ?? [])]) {
+			add(members, ecosystem, name, slug);
 		}
 	}
 	// 다른 대상의 관련 패키지이면서 자기 표가 있는 패키지는 자기 표로 잇는다.

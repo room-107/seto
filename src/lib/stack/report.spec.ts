@@ -128,17 +128,29 @@ describe('toItems', () => {
 		]);
 	});
 
-	it('표가 따로 없는 관련 패키지는 본체가 같은 버전으로 있을 때만 그 줄에 맡긴다', () => {
+	it('본체의 표에 건수가 있는 관련 패키지는 본체가 같은 버전으로 있을 때만 그 줄에 맡긴다', () => {
 		const together = reportOf(
 			declared('npm', 'kit', '2.0.0'),
 			declared('npm', 'kit-server', '2.0.0')
 		);
 		expect(names(together)).toEqual(['kit 2.0.0']);
-		expect(together.unknown).toEqual([]);
+		expect([...together.unknown, ...together.unregistered]).toEqual([]);
 
-		const alone = reportOf(declared('npm', 'kit', '1.0.0'), declared('npm', 'kit-server', '2.0.0'));
-		expect(alone.unknown).toMatchObject([
-			{ name: 'kit-server', reason: 'separate', written: '2.0.0' }
+		// 본체가 없으면 등록되지 않은 라이브러리와 같다.
+		const alone = toItems(
+			[
+				declared('npm', 'kit', '1.0.0'),
+				declared('npm', 'kit-server', '2.0.0'),
+				declared('npm', 'kit-server', '^2.0.0', { kind: 'open', reason: 'range' })
+			],
+			catalog
+		).items;
+		expect(buildReport(alone, data, catalog).unregistered).toMatchObject([
+			{ name: 'kit-server', reason: 'waiting', written: '2.0.0' },
+			{ name: 'kit-server', reason: 'range', written: '^2.0.0' }
+		]);
+		expect(librariesToCheck(alone, new Map())).toEqual([
+			{ source: 'npm', name: 'kit-server', version: '2.0.0' }
 		]);
 	});
 
@@ -330,7 +342,7 @@ describe('등록되지 않은 라이브러리', () => {
 
 	it('링크로 받은 쪽도 정확한 버전을 알아 같은 것을 물을 수 있다', () => {
 		const link = encodeShare(buildReport(items, data, catalog, checks));
-		const shared = decodeShare(`#${link}`, catalog);
+		const shared = decodeShare(`#${link}`);
 		expect(shared?.incomplete).toBe(false);
 		const asked = (list: StackItem[]) =>
 			librariesToCheck(list, new Map()).map(libraryKey).toSorted();
@@ -356,7 +368,7 @@ describe('공유 링크', () => {
 		const report = reportOf(...everything);
 		const link = encodeShare(report);
 		expect(link).not.toContain('secret');
-		const shared = decodeShare(`#${link}`, catalog);
+		const shared = decodeShare(`#${link}`);
 		expect(shared?.incomplete).toBe(false);
 		const again = buildReport(shared?.items ?? [], data, catalog);
 		expect(names(again)).toEqual(names(report));
@@ -385,11 +397,11 @@ describe('공유 링크', () => {
 			)
 		);
 		expect(link).not.toMatch(/inside|hidden|example/);
-		expect(decodeShare(`#${link}`, catalog)?.items).toHaveLength(1);
+		expect(decodeShare(`#${link}`)?.items).toHaveLength(1);
 	});
 
 	it('1판 링크를 계속 읽는다', () => {
-		const shared = decodeShare('#v=1&s=kit@1.0.0,store@16.1&u=store@16~series.16&n=3', catalog);
+		const shared = decodeShare('#v=1&s=kit@1.0.0,store@16.1&u=store@16~series.16&n=3');
 		expect(shared?.incomplete).toBe(false);
 		const report = buildReport(shared?.items ?? [], data, catalog);
 		expect(names(report)).toEqual(['store 16.1', 'kit 1.0.0']);
@@ -397,15 +409,15 @@ describe('공유 링크', () => {
 	});
 
 	it('메신저가 자른 링크에서 끊긴 버전을 다른 버전으로 읽지 않는다', () => {
-		expect(decodeShare('#v=1&s=kit@1.0.0,store@16.1', catalog)).toMatchObject({
+		expect(decodeShare('#v=1&s=kit@1.0.0,store@16.1')).toMatchObject({
 			items: [{ slug: 'kit' }],
 			incomplete: true
 		});
-		expect(decodeShare('#v=1&s=kit@1.0', catalog)).toBeUndefined();
+		expect(decodeShare('#v=1&s=kit@1.0')).toBeUndefined();
 	});
 
 	it('없는 제품과 없는 버전은 확인 못 함이 된다', () => {
-		const shared = decodeShare('#v=1&s=gone@1.0.0,kit@99.0.0&n=2', catalog);
+		const shared = decodeShare('#v=1&s=gone@1.0.0,kit@99.0.0&n=2');
 		const { rows, unknown, unregistered } = buildReport(shared?.items ?? [], data, catalog);
 		expect(rows).toEqual([]);
 		expect(unknown.map(({ reason }) => reason)).toEqual(['unlisted']);
@@ -426,12 +438,12 @@ describe('공유 링크', () => {
 		'#v=1&u=npm:a@1~nothing&n=1',
 		'#__proto__=1'
 	])('읽을 수 없는 링크 %#', (hash) => {
-		expect(decodeShare(hash, catalog)).toBeUndefined();
+		expect(decodeShare(hash)).toBeUndefined();
 	});
 
 	it('항목이 한도보다 많은 링크는 한도까지만 읽는다', () => {
 		const many = Array.from({ length: 700 }, (_, index) => `a${index}@1`).join(',');
-		const shared = decodeShare(`#v=1&s=${many}&n=700`, catalog);
+		const shared = decodeShare(`#v=1&s=${many}&n=700`);
 		expect([shared?.items.length, shared?.incomplete]).toEqual([500, true]);
 	});
 });

@@ -194,7 +194,7 @@ function judge(
 ): ListedRow | UnknownRow | undefined {
 	const unknown = (open: Open & Pick<UnknownRow, 'candidates' | 'eol'>): UnknownRow => ({
 		ids: [item.id],
-		name: product && !item.member ? product.name : item.name,
+		name: product ? product.name : item.name,
 		...(product ? { product } : {}),
 		...(item.source ? { source: item.source } : {}),
 		written: item.written,
@@ -202,7 +202,6 @@ function judge(
 		...open
 	});
 	if (!product) return isNameless(item) ? unknown(item.pin) : undefined;
-	if (item.member) return unknown({ reason: 'separate' });
 	const found = data.get(product.slug);
 	if (!found || found === 'failed') return unknown({ reason: 'unavailable' });
 
