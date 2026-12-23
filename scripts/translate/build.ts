@@ -11,10 +11,10 @@ import {
 	DATA_DIR,
 	TARGET_LANGUAGES,
 	allVulnerabilities,
+	findTranslation,
 	packageFile,
 	readJson,
 	readTranslations,
-	sourceHash,
 	type TargetLanguage
 } from './shared.ts';
 
@@ -34,9 +34,9 @@ export async function buildTranslatedFiles(): Promise<BuildResult[]> {
 			const data = await readJson<PackageData>(packageFile(summary));
 			const texts: Record<string, { title: string; summary: string }> = {};
 			for (const vulnerability of allVulnerabilities(data)) {
-				const found = translations[vulnerability.sourceId];
 				const source = { title: vulnerability.title, summary: vulnerability.summary ?? '' };
-				if (!found || found.source !== sourceHash(source)) continue;
+				const found = findTranslation(translations, vulnerability.sourceId, source);
+				if (!found) continue;
 				texts[vulnerability.sourceId] = { title: found.title, summary: found.summary };
 			}
 			const wanted = new Set(allVulnerabilities(data).map((vulnerability) => vulnerability.sourceId));

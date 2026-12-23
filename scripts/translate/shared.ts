@@ -44,18 +44,36 @@ export const allVulnerabilities = (data: PackageData): Vulnerability[] => [
 	...data.related.flatMap((related) => related.vulnerabilities)
 ];
 
-/** 공개 대상의 취약점 원문을 출처 번호(sourceId)마다 하나씩, 목록 순서대로 모은다. */
+/** 같은 번호라도 출처마다 설명이 다를 수 있다. 원문이 다른 번역은 번호 뒤에 지문을 붙여 따로 둔다. */
+const variantKey = (sourceId: string, hash: string) => `${sourceId}#${hash}`;
+
+/** 이 원문을 옮긴 번역을 찾는다. 번역한 뒤에 원문이 바뀌었으면 없다. */
+export function findTranslation(
+	translations: Translations,
+	sourceId: string,
+	text: Pick<SourceText, 'title' | 'summary'>
+): Translation | undefined {
+	const hash = sourceHash(text);
+	return [translations[sourceId], translations[variantKey(sourceId, hash)]].find(
+		(translation) => translation?.source === hash
+	);
+}
+
+/**
+ * 공개 대상의 취약점 원문을 목록 순서대로 모은다. id는 번역 파일의 키다.
+ * 같은 번호에서 처음 나온 원문은 출처 번호(sourceId)를, 설명이 다른 원문은 지문을 붙인 키를 쓴다.
+ */
 export async function loadSourceTexts(): Promise<SourceText[]> {
 	const index = await readJson<SiteIndex>(path.join(DATA_DIR, 'index.json'));
 	const texts = new Map<string, SourceText>();
 	for (const summary of index.packages) {
 		for (const vulnerability of allVulnerabilities(await readJson<PackageData>(packageFile(summary)))) {
-			if (texts.has(vulnerability.sourceId)) continue;
-			texts.set(vulnerability.sourceId, {
-				id: vulnerability.sourceId,
-				title: vulnerability.title,
-				summary: vulnerability.summary ?? ''
-			});
+			const text = { title: vulnerability.title, summary: vulnerability.summary ?? '' };
+			const first = texts.get(vulnerability.sourceId);
+			const hash = sourceHash(text);
+			if (first && sourceHash(first) === hash) continue;
+			const id = first ? variantKey(vulnerability.sourceId, hash) : vulnerability.sourceId;
+			texts.set(id, { id, ...text });
 		}
 	}
 	return [...texts.values()];
