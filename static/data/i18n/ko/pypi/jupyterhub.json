@@ -1,0 +1,1 @@
+{"GHSA-rv62-4pmj-xw6h":{"title":"jupyterhub와 notebook의 오픈 리다이렉트 취약점","summary":"5.7.8 이전 Jupyter Notebook에서는 모든 브라우저에, 0.9.6 이전 JupyterHub에서는 일부 브라우저(Chrome, Firefox)에 오픈 리다이렉트 취약점이 있어, 조작된 로그인 페이지 링크로 로그인에 성공한 뒤 악성 사이트로 리다이렉트할 수 있습니다. base_url 접두사로 실행되는 서버는 영향받지 않습니다."}}

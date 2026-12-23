@@ -1,0 +1,1 @@
+{"GHSA-4gc7-5j7h-4qph":{"title":"Spring Framework の DataBinder における大文字小文字を区別する一致の例外","summary":"CVE-2022-22968 の修正で、DataBinder の disallowedFields パターンは大文字小文字を区別しなくなりました。ただし、String.toLowerCase() にはロケールに依存する例外があり、フィールドが想定どおりに保護されない可能性があります。"}}

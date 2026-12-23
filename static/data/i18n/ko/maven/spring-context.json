@@ -1,0 +1,1 @@
+{"GHSA-4gc7-5j7h-4qph":{"title":"Spring Framework DataBinder의 대소문자 구분 일치 예외","summary":"CVE-2022-22968 수정은 DataBinder의 disallowedFields 패턴이 대소문자를 구분하지 않도록 바꿨습니다. 하지만 String.toLowerCase()에는 Locale에 따라 달라지는 예외가 있어서 필드가 의도대로 보호되지 않을 수 있습니다."}}

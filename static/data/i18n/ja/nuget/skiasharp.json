@@ -1,0 +1,1 @@
+{"GHSA-j7hp-h8jx-5ppr":{"title":"libwebp: BuildHuffmanTable における境界外書き込み","summary":"libwebp のヒープバッファーオーバーフローにより、リモートの攻撃者が、細工された HTML ページを通じて境界外メモリ書き込みを実行できます。"}}

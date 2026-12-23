@@ -1,0 +1,1 @@
+{"GHSA-869c-j7wc-8jqv":{"title":"Gin での origin 文字列末尾のワイルドカードの不適切な処理","summary":"1.6.0 より前の Gin-Gonic CORS ミドルウェアの parseWildcardRules は、origin 文字列末尾のワイルドカードを不適切に処理します。たとえば、https://example.com/ のみを許可する意図でも https://example.community/ が許可され、http://localhost/ のみを許可する意図でも http://localhost.example.com/ が許可されます。"}}

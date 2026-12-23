@@ -1,0 +1,1 @@
+{"GHSA-869c-j7wc-8jqv":{"title":"Gin의 출처 문자열 끝 와일드카드 처리 오류","summary":"1.6.0 이전 Gin-Gonic CORS 미들웨어의 parseWildcardRules가 출처 문자열 끝의 와일드카드를 잘못 처리합니다. 예를 들어 https://example.com/만 허용하려는 의도인데 https://example.community/가 허용되고, http://localhost/만 허용하려는 의도인데 http://localhost.example.com/이 허용됩니다."}}

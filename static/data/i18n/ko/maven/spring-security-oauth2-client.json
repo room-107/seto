@@ -1,0 +1,1 @@
+{"GHSA-w9jg-gvgr-354m":{"title":"Spring Security의 자원 고갈","summary":"Spring Security 5.5.x는 5.5.1 이전, 5.4.x는 5.4.7 이전, 5.3.x는 5.3.10 이전, 5.2.x는 5.2.11 이전 버전은 OAuth 2.0 Client Web과 WebFlux 애플리케이션에서 Authorization Request를 시작하는 방식으로 서비스 거부(DoS) 공격을 받을 수 있습니다. 악의적인 사용자나 공격자가 Authorization Code Grant의 Authorization Request를 시작하는 요청을 여러 번 보내, 단일 세션이나 여러 세션으로 시스템 자원을 고갈시킬 수 있습니다."}}
