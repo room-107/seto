@@ -48,6 +48,18 @@ describe('fromGithubAdvisory', () => {
 		expect(fromGithubAdvisory(withdrawn, 'next', npmScheme)).toBeUndefined();
 	});
 
+	it('공지가 제품 이름으로 부르면 설정에 적은 이름만 받는다', () => {
+		const docker = advisory([
+			['Docker Engine', ' < 29.10.1', '29.10.1'],
+			['github.com/moby/moby/v2/daemon', '<= 2.0.0-beta.31']
+		]);
+		const name = 'github.com/docker/docker';
+		expect(fromGithubAdvisory(docker, name, npmScheme)).toBeUndefined();
+		expect(fromGithubAdvisory(docker, name, npmScheme, ['Docker Engine'])?.intervals).toEqual([
+			{ fixed: '29.10.1' }
+		]);
+	});
+
 	it('한 칸에 쉼표로 적은 이름과 끝의 /를 읽는다', () => {
 		expect(rangesOf(['next, create-next-app', '< 16.0.0'])).toEqual([{ fixed: '16.0.0' }]);
 		expect(rangesOf(['next/', '< 16.0.0'])).toEqual([{ fixed: '16.0.0' }]);

@@ -12,7 +12,8 @@ import type { LanguageId, RoleId } from '#lib/roles.ts';
  * - family: 기본 구성에 포함되고 본체와 같은 번호로 배포되는 패키지. 같은 버전 줄에 합쳐 센다.
  *   같은 번호로 나오는 것만으로는 family가 아니다. 화면 이름은 label에 적는다
  * - vendor: 출처(OSV, GitHub Advisory Database)보다 먼저 공개되는 제조사 공지. 출처에 없는 번호만 보충한다
- * - github: 버전 목록을 받을 GitHub 저장소. Go 모듈 프록시에 옛 버전만 있는 제품에 쓴다
+ * - github: 버전 목록을 받을 GitHub 저장소. 패키지 저장소에 새 버전이 올라오지 않는 제품에 쓴다(Go, npm).
+ *   출처도 그 버전들의 취약점은 늦게 알거나 모르므로 vendor를 꼭 같이 적는다
  */
 export type Target = {
 	ecosystem: EcosystemId;
@@ -26,7 +27,7 @@ export type Target = {
 	related?: string[];
 	family?: string[];
 	vendor?: VendorSource[];
-	github?: string;
+	github?: GithubProduct;
 	db?: DbSource;
 	/**
 	 * 사이트에 내보내지 않는 이유. 검증을 통과하지 못했거나 버전 목록이 멈춘 대상이다.
@@ -36,14 +37,23 @@ export type Target = {
 };
 
 /**
+ * GitHub 릴리스로 배포하는 제품.
+ * - modules: 출처가 같은 제품의 취약점을 올리는 다른 이름. 저장소를 옮긴 제품에 쓴다(Gitea).
+ *   제품과 다른 번호를 쓰는 이름은 넣지 않는다(github.com/moby/moby/v2는 2.0.0-beta.31이다)
+ * - tagPrefix: 태그에서 버전 앞에 붙는 말(`docker-v29.0.0`의 `docker-`)
+ */
+export type GithubProduct = { repository: string; modules?: string[]; tagPrefix?: string };
+
+/**
  * 제조사 공지를 읽는 곳.
- * - github: 저장소의 보안 공지. 패키지 이름이 정확히 맞는 것만 쓴다
+ * - github: 저장소의 보안 공지. 패키지 이름이 정확히 맞는 것만 쓴다. 공지가 제품 이름으로 부르면
+ *   products에 그 이름을 적는다
  * - spring: spring.io의 보안 공지. Maven 모듈 이름이 정확히 맞는 것만 쓴다
  * - cve: 그 제품의 CVE를 내는 기관의 기록. 패키지 주소 없이 제품 이름만 적는 곳에 쓴다.
  *   그 기관이 낸 기록에서 제품 이름이 products와 똑같은 항목만 본체의 취약점으로 본다
  */
 export type VendorSource =
-	| { kind: 'github'; repository: string }
+	| { kind: 'github'; repository: string; products?: string[] }
 	| { kind: 'spring' }
 	| { kind: 'cve'; source: string; keyword?: string; products: string[] };
 
@@ -122,6 +132,15 @@ const github = (...repositories: string[]): VendorSource[] =>
 	repositories.map((repository) => ({ kind: 'github', repository }));
 
 const SPRING: VendorSource[] = [{ kind: 'spring' }];
+
+/** 제조사가 직접 낸 CVE 기록. */
+const cve = (source: string, ...products: string[]): VendorSource => ({
+	kind: 'cve',
+	source,
+	products
+});
+
+const HASHICORP = 'security@hashicorp.com';
 
 /**
  * 제품은 계속 나오는데 패키지 저장소의 버전 목록이 몇 해 전에 멈춘 대상을 숨기는 이유.
@@ -872,8 +891,23 @@ export const targets: Target[] = [
 	of('go', 'backend', 'github.com/gorilla/websocket', { slug: 'gorilla-websocket' }),
 	of('go', 'backend', 'github.com/go-chi/chi', { slug: 'chi' }),
 	of('go', 'backend', 'github.com/beego/beego', { slug: 'beego' }),
-	of('go', 'infra', 'github.com/docker/docker', { slug: 'docker', icon: 'docker', label: 'Docker' }),
-	of('go', 'infra', 'github.com/hashicorp/vault', { slug: 'vault', icon: 'vault', label: 'Vault' }),
+	of('go', 'infra', 'github.com/docker/docker', {
+		slug: 'docker',
+		icon: 'docker',
+		label: 'Docker',
+		github: { repository: 'moby/moby', modules: ['github.com/moby/moby'], tagPrefix: 'docker-' },
+		vendor: [
+			{ kind: 'github', repository: 'moby/moby', products: ['Docker Engine', 'docker-ce'] },
+			cve('security@docker.com', 'Docker Engine')
+		]
+	}),
+	of('go', 'infra', 'github.com/hashicorp/vault', {
+		slug: 'vault',
+		icon: 'vault',
+		label: 'Vault',
+		github: { repository: 'hashicorp/vault' },
+		vendor: [cve(HASHICORP, 'Vault')]
+	}),
 
 	of('crates', 'backend', 'actix-web', { icon: 'actix' }),
 	of('crates', 'backend', 'axum'),
@@ -1547,7 +1581,12 @@ export const targets: Target[] = [
 	of('go', 'infra', 'github.com/cilium/cilium', { slug: 'cilium', icon: 'cilium', label: 'Cilium' }),
 	of('go', 'infra', 'github.com/coredns/coredns', { slug: 'coredns', label: 'CoreDNS' }),
 	of('go', 'infra', 'github.com/cert-manager/cert-manager', { slug: 'cert-manager', label: 'cert-manager' }),
-	of('go', 'infra', 'github.com/external-secrets/external-secrets', { slug: 'external-secrets', label: 'External Secrets Operator' }),
+	of('go', 'infra', 'github.com/external-secrets/external-secrets', {
+		slug: 'external-secrets',
+		label: 'External Secrets Operator',
+		github: { repository: 'external-secrets/external-secrets' },
+		vendor: [{ kind: 'github', repository: 'external-secrets/external-secrets', products: ['external-secrets', 'providers/v1/onepasswordsdk'] }]
+	}),
 	of('go', 'infra', 'github.com/kyverno/kyverno', { slug: 'kyverno', label: 'Kyverno' }),
 	of('go', 'infra', 'github.com/open-policy-agent/opa', { slug: 'opa', label: 'Open Policy Agent' }),
 	of('go', 'infra', 'github.com/kedacore/keda', { slug: 'keda', label: 'KEDA' }),
@@ -1562,14 +1601,20 @@ export const targets: Target[] = [
 	of('go', 'infra', 'github.com/moby/buildkit', { slug: 'buildkit', icon: 'docker', label: 'BuildKit' }),
 	of('go', 'infra', 'github.com/docker/cli', { slug: 'docker-cli', icon: 'docker', label: 'Docker CLI' }),
 	of('go', 'infra', 'github.com/docker/compose', { slug: 'docker-compose', icon: 'docker', label: 'Docker Compose' }),
-	of('go', 'infra', 'github.com/goharbor/harbor', { slug: 'harbor', icon: 'harbor', label: 'Harbor' }),
+	of('go', 'infra', 'github.com/goharbor/harbor', {
+		slug: 'harbor',
+		icon: 'harbor',
+		label: 'Harbor',
+		github: { repository: 'goharbor/harbor' },
+		vendor: [{ kind: 'github', repository: 'goharbor/harbor', products: ['Harbor'] }]
+	}),
 	of('go', 'infra', 'github.com/aquasecurity/trivy', { slug: 'trivy', icon: 'trivy', label: 'Trivy' }),
 	of('go', 'infra', 'github.com/sigstore/cosign', { slug: 'cosign', label: 'Cosign' }),
 	of('go', 'infra', 'github.com/grafana/grafana', {
 		slug: 'grafana',
 		icon: 'grafana',
 		label: 'Grafana',
-		github: 'grafana/grafana',
+		github: { repository: 'grafana/grafana' },
 		// Enterprise에만 있는 기능의 취약점은 공개된 Grafana에 해당하지 않아 넣지 않는다.
 		vendor: [
 			{
@@ -1593,16 +1638,51 @@ export const targets: Target[] = [
 	of('go', 'infra', 'github.com/prometheus/alertmanager', { slug: 'alertmanager', icon: 'prometheus', label: 'Alertmanager' }),
 	of('go', 'infra', 'github.com/thanos-io/thanos', { slug: 'thanos', icon: 'thanos', label: 'Thanos' }),
 	of('go', 'database', 'github.com/VictoriaMetrics/VictoriaMetrics', { slug: 'victoriametrics', icon: 'victoriametrics', label: 'VictoriaMetrics' }),
-	of('go', 'infra', 'github.com/jaegertracing/jaeger', { slug: 'jaeger', icon: 'jaeger', label: 'Jaeger' }),
+	of('go', 'infra', 'github.com/jaegertracing/jaeger', {
+		slug: 'jaeger',
+		icon: 'jaeger',
+		label: 'Jaeger',
+		github: { repository: 'jaegertracing/jaeger' },
+		vendor: [{ kind: 'github', repository: 'jaegertracing/jaeger', products: ['jaeger', 'jaeger-ui'] }]
+	}),
 	of('go', 'infra', 'go.opentelemetry.io/collector', { slug: 'opentelemetry-collector', icon: 'opentelemetry', label: 'OpenTelemetry Collector' }),
-	of('go', 'infra', 'github.com/elastic/beats', { slug: 'elastic-beats', icon: 'beats', label: 'Elastic Beats' }),
+	of('go', 'infra', 'github.com/elastic/beats', {
+		slug: 'elastic-beats',
+		icon: 'beats',
+		label: 'Elastic Beats',
+		github: { repository: 'elastic/beats' },
+		vendor: [
+			cve(
+				'security@elastic.co',
+				'Beats',
+				'Auditbeat',
+				'Filebeat',
+				'Heartbeat',
+				'Metricbeat',
+				'Packetbeat',
+				'Winlogbeat'
+			)
+		]
+	}),
 	of('go', 'database', 'github.com/influxdata/influxdb', { slug: 'influxdb', icon: 'influxdb', label: 'InfluxDB' }),
 	of('go', 'infra', 'github.com/influxdata/telegraf', { slug: 'telegraf', icon: 'influxdb', label: 'Telegraf' }),
 	of('go', 'infra', 'github.com/traefik/traefik', { slug: 'traefik', icon: 'traefikproxy', label: 'Traefik' }),
 	of('go', 'infra', 'github.com/caddyserver/caddy', { slug: 'caddy', icon: 'caddy', label: 'Caddy' }),
 	of('go', 'database', 'go.etcd.io/etcd', { slug: 'etcd', icon: 'etcd', label: 'etcd' }),
-	of('go', 'infra', 'github.com/hashicorp/consul', { slug: 'consul', icon: 'consul', label: 'Consul' }),
-	of('go', 'infra', 'github.com/hashicorp/nomad', { slug: 'nomad', icon: 'nomad', label: 'Nomad' }),
+	of('go', 'infra', 'github.com/hashicorp/consul', {
+		slug: 'consul',
+		icon: 'consul',
+		label: 'Consul',
+		github: { repository: 'hashicorp/consul' },
+		vendor: [cve(HASHICORP, 'Consul')]
+	}),
+	of('go', 'infra', 'github.com/hashicorp/nomad', {
+		slug: 'nomad',
+		icon: 'nomad',
+		label: 'Nomad',
+		github: { repository: 'hashicorp/nomad' },
+		vendor: [cve(HASHICORP, 'Nomad')]
+	}),
 	of('go', 'infra', 'github.com/hashicorp/terraform', { slug: 'terraform', icon: 'terraform', label: 'Terraform' }),
 	of('go', 'infra', 'github.com/hashicorp/packer', { slug: 'packer', icon: 'packer', label: 'Packer' }),
 	of('go', 'database', 'github.com/cockroachdb/cockroach', { slug: 'cockroachdb', icon: 'cockroachlabs', label: 'CockroachDB', excluded: stopped('v20.1.17(2021)', 'v26.2.15') }),
@@ -1610,19 +1690,43 @@ export const targets: Target[] = [
 	of('go', 'database', 'vitess.io/vitess', { slug: 'vitess', icon: 'vitess', label: 'Vitess', excluded: stopped('v2.1.1(2017)', 'v24.0.6') }),
 	of('go', 'database', 'github.com/milvus-io/milvus', { slug: 'milvus', icon: 'milvus', label: 'Milvus', excluded: stopped('v1.1.1(2021)', 'v3.0.8') }),
 	of('go', 'database', 'github.com/weaviate/weaviate', { slug: 'weaviate', label: 'Weaviate' }),
-	of('go', 'infra', 'code.gitea.io/gitea', { slug: 'gitea', icon: 'gitea', label: 'Gitea' }),
+	of('go', 'infra', 'code.gitea.io/gitea', {
+		slug: 'gitea',
+		icon: 'gitea',
+		label: 'Gitea',
+		github: { repository: 'go-gitea/gitea', modules: ['gitea.dev', 'github.com/go-gitea/gitea'] },
+		vendor: [{ kind: 'github', repository: 'go-gitea/gitea', products: ['Gitea', 'gitea/gitea', 'go-gitea/gitea'] }]
+	}),
 	of('go', 'infra', 'github.com/portainer/portainer', { slug: 'portainer', icon: 'portainer', label: 'Portainer', excluded: stopped('v0.10.1(2016)', '2.45.6') }),
 	of('go', 'infra', 'github.com/gravitational/teleport', { slug: 'teleport', label: 'Teleport', excluded: stopped('v4.3.10(2021)', 'v18.11.10') }),
 	of('go', 'infra', 'tailscale.com', { slug: 'tailscale', icon: 'tailscale', label: 'Tailscale' }),
 	of('go', 'infra', 'github.com/dexidp/dex', { slug: 'dex', label: 'Dex', excluded: stopped('v2.13.0(2018)', 'v2.46.1') }),
-	of('go', 'infra', 'github.com/ory/hydra', { slug: 'ory-hydra', icon: 'ory', label: 'Ory Hydra' }),
-	of('go', 'infra', 'github.com/ory/kratos', { slug: 'ory-kratos', icon: 'ory', label: 'Ory Kratos' }),
+	of('go', 'infra', 'github.com/ory/hydra', {
+		slug: 'ory-hydra',
+		icon: 'ory',
+		label: 'Ory Hydra',
+		github: { repository: 'ory/hydra' },
+		vendor: github('ory/hydra')
+	}),
+	of('go', 'infra', 'github.com/ory/kratos', {
+		slug: 'ory-kratos',
+		icon: 'ory',
+		label: 'Ory Kratos',
+		github: { repository: 'ory/kratos' },
+		vendor: github('ory/kratos')
+	}),
 	of('go', 'infra', 'github.com/authelia/authelia', { slug: 'authelia', icon: 'authelia', label: 'Authelia' }),
 	of('go', 'infra', 'github.com/pocketbase/pocketbase', { slug: 'pocketbase', icon: 'pocketbase', label: 'PocketBase' }),
 	of('go', 'infra', 'github.com/ollama/ollama', { slug: 'ollama', icon: 'ollama', label: 'Ollama' }),
 	of('go', 'infra', 'github.com/gohugoio/hugo', { slug: 'hugo', icon: 'hugo', label: 'Hugo' }),
 	of('go', 'infra', 'github.com/rclone/rclone', { slug: 'rclone', icon: 'rclone', label: 'Rclone' }),
-	of('go', 'infra', 'github.com/syncthing/syncthing', { slug: 'syncthing', icon: 'syncthing', label: 'Syncthing' }),
+	of('go', 'infra', 'github.com/syncthing/syncthing', {
+		slug: 'syncthing',
+		icon: 'syncthing',
+		label: 'Syncthing',
+		github: { repository: 'syncthing/syncthing' },
+		vendor: [{ kind: 'github', repository: 'syncthing/syncthing', products: ['Syncthing'] }]
+	}),
 
 	of('npm', 'infra', 'n8n', { icon: 'n8n' }),
 	of('npm', 'infra', 'node-red', { icon: 'nodered', label: 'Node-RED' }),
@@ -1633,7 +1737,11 @@ export const targets: Target[] = [
 	of('npm', 'infra', 'payload', { icon: 'payloadcms', label: 'Payload CMS' }),
 	of('npm', 'infra', 'code-server', { icon: 'coder' }),
 	of('npm', 'infra', 'flowise', { label: 'Flowise' }),
-	of('npm', 'infra', 'nocodb', { label: 'NocoDB' }),
+	of('npm', 'infra', 'nocodb', {
+		label: 'NocoDB',
+		github: { repository: 'nocodb/nocodb' },
+		vendor: github('nocodb/nocodb')
+	}),
 	of('npm', 'infra', '@backstage/backend-defaults', { icon: 'backstage', label: 'Backstage' }),
 
 	of('pypi', 'infra', 'apache-airflow', { icon: 'apacheairflow', label: 'Apache Airflow' }),

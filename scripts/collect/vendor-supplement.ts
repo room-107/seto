@@ -68,15 +68,20 @@ function versionsOf(range: string, patched: string | null | undefined): CveVersi
 	});
 }
 
-/** 저장소 공지 하나를 이 패키지의 취약점으로 바꾼다. 다른 패키지의 공지거나 범위를 다 읽지 못하면 없다. */
+/**
+ * 저장소 공지 하나를 이 패키지의 취약점으로 바꾼다. 다른 패키지의 공지거나 범위를 다 읽지 못하면 없다.
+ * otherNames는 공지가 이 패키지를 부르는 다른 이름이다(`Docker Engine`).
+ */
 export function fromGithubAdvisory(
 	advisory: GithubAdvisory,
 	name: string,
-	scheme: VersionScheme
+	scheme: VersionScheme,
+	otherNames: string[] = []
 ): Vulnerability | undefined {
 	if (advisory.withdrawn_at) return undefined;
+	const names = [name, ...otherNames].map((each) => each.toLowerCase());
 	const entries = (advisory.vulnerabilities ?? []).filter((item) =>
-		advisoryNames(item.package?.name).includes(name.toLowerCase())
+		advisoryNames(item.package?.name).some((each) => names.includes(each))
 	);
 	if (!entries.length) return undefined;
 	const versions = entries.flatMap((item) =>
@@ -166,9 +171,11 @@ type Context = {
 async function load(source: VendorSource, context: Context): Promise<(Vulnerability | undefined)[]> {
 	const { target, name, scheme, known, epss } = context;
 	if (source.kind === 'github') {
+		const otherNames =
+			name === target.name ? [...(target.github?.modules ?? []), ...(source.products ?? [])] : [];
 		return (await loadRepositoryAdvisories(source.repository))
 			.filter(({ ghsa_id, cve_id }) => !known.has(ghsa_id) && !known.has(cve_id ?? ''))
-			.map((advisory) => fromGithubAdvisory(advisory, name, scheme));
+			.map((advisory) => fromGithubAdvisory(advisory, name, scheme, otherNames));
 	}
 	if (source.kind === 'spring') {
 		const missing = (await loadSpringAdvisories()).filter(({ id }) => !known.has(id));

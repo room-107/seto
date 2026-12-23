@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mavenScheme } from './maven.ts';
+import { mavenScheme, withoutDateBuilds } from './maven.ts';
 
 const sorted = (versions: string[]) => versions.toSorted(mavenScheme.compare);
 
@@ -77,5 +77,34 @@ describe('mavenScheme', () => {
 			undefined,
 			undefined
 		]);
+	});
+});
+
+describe('withoutDateBuilds', () => {
+	const kept = (...releases: [version: string, released: string][]) =>
+		withoutDateBuilds(releases.map(([version, released]) => ({ version, released }))).map(
+			({ version }) => version
+		);
+
+	it('번호로 버전을 매기는 패키지에서 옛 날짜 버전을 뺀다', () => {
+		expect(
+			kept(
+				['20030203.000550', '2005-09-20'],
+				['20040616', '2005-09-20'],
+				['1.0', '2005-09-20'],
+				['2.22.0', '2026-04-19']
+			)
+		).toEqual(['1.0', '2.22.0']);
+	});
+
+	it('날짜로만 내거나 날짜로 바꾼 패키지는 그대로 둔다', () => {
+		expect(kept(['20260814', '2026-08-14'], ['20261213', '2026-12-13'])).toHaveLength(2);
+		expect(kept(['1.9', '2015-01-01'], ['20160101', '2016-01-01'])).toHaveLength(2);
+	});
+
+	it('날짜가 아닌 큰 숫자는 건드리지 않는다', () => {
+		expect(
+			kept(['20231399', '2020-01-01'], ['2004.1', '2020-01-01'], ['1.0', '2021-01-01'])
+		).toHaveLength(3);
 	});
 });

@@ -95,11 +95,12 @@ function toRows(list: ReleaseList, scheme: VersionScheme): Row[] {
 	return [...rows.values()].sort((a, b) => scheme.compare(b.normalized, a.normalized));
 }
 
+/** 저장소가 정한 최신 버전. 정해 주지 않으면 배포자가 거둬들이지 않은 가장 높은 정식 버전이다(go-sqlite3 v2.0.3). */
 function latestStable(rows: Row[], list: ReleaseList, scheme: VersionScheme): Row | undefined {
 	const tagged = list.latest ? scheme.normalize(list.latest) : undefined;
+	const stable = rows.filter((row) => !scheme.isPrerelease(row.normalized));
 	return (
-		rows.find((row) => row.normalized === tagged) ??
-		rows.find((row) => !scheme.isPrerelease(row.normalized))
+		rows.find((row) => row.normalized === tagged) ?? stable.find((row) => !row.withdrawn) ?? stable[0]
 	);
 }
 

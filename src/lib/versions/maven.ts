@@ -83,3 +83,25 @@ export const mavenScheme: VersionScheme = {
 	line: (version) => String(tokenize(version)[0]),
 	variant: (version) => VARIANT.exec(version)?.[1].toLowerCase()
 };
+
+/** `20040616`, `20030203.000550`처럼 날짜로 지은 버전. */
+const DATED = /^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:\.\d+)?$/;
+
+/**
+ * 번호로 버전을 매기는 패키지에 옛날에 섞여 올라간 날짜 버전을 뺀다(commons-io 20030203.000550).
+ * 날짜는 어떤 번호보다도 커서 최신으로 뽑히고, 번호로 적은 영향 범위에도 걸리지 않아 깨끗해 보인다.
+ * 그 뒤에 번호로 나온 버전이 있을 때만 뺀다. 날짜로만 내거나 날짜로 바꾼 패키지는 그대로다(org.json:json).
+ */
+export function withoutDateBuilds<T extends { version: string; released: string }>(
+	releases: T[]
+): T[] {
+	const lastNumbered = releases
+		.filter(({ version }) => !DATED.test(version))
+		.map(({ released }) => released)
+		.sort()
+		.at(-1);
+	return releases.filter(
+		({ version, released }) =>
+			!DATED.test(version) || lastNumbered === undefined || released >= lastNumbered
+	);
+}

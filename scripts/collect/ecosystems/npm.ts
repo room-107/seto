@@ -1,6 +1,7 @@
 import semver from 'semver';
 import { npmScheme } from '#lib/versions/npm.ts';
 import { osvBacked, type Ecosystem } from '../ecosystem.ts';
+import { withGithubProducts } from '../github-product.ts';
 import { requestJson } from '../http.ts';
 
 type Packument = {
@@ -15,7 +16,7 @@ function pinnedDependencies(dependencies: Record<string, string> = {}) {
 	return pinned.length ? Object.fromEntries(pinned) : undefined;
 }
 
-export const npm: Ecosystem = {
+const registry: Ecosystem = {
 	scheme: () => npmScheme,
 	async listReleases(name) {
 		const packument = await requestJson<Packument>(
@@ -40,3 +41,9 @@ export const npm: Ecosystem = {
 	registryUrl: (name) => `https://www.npmjs.com/package/${name}`,
 	...osvBacked('npm', npmScheme)
 };
+
+export const npm = withGithubProducts(registry, {
+	ecosystem: 'npm',
+	osvEcosystem: 'npm',
+	scheme: npmScheme
+});

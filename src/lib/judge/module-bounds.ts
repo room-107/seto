@@ -1,5 +1,6 @@
 import type { Interval } from '#lib/data/types.ts';
 import { npmScheme } from '#lib/versions/npm.ts';
+import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { inInterval } from './affected.ts';
 
 /**
@@ -93,16 +94,30 @@ export function strandedIn(
 	);
 }
 
-
 /** Go가 태그 없는 커밋에 붙이는 버전(`1.9.2-0.20260513165311-fb7336fc36c1`). 배포된 버전과 견줄 수 없다. */
 const PSEUDO = /-(?:0\.|[\w.]+\.0\.)?\d{14}-[0-9a-f]{12}$/;
+
+const upperBound = ({ fixed, before, lastAffected }: Interval) => fixed ?? before ?? lastAffected;
+
+const isCommitRange = (interval: Interval) =>
+	[interval.introduced, upperBound(interval)].some((version) => PSEUDO.test(version ?? ''));
 
 /**
  * 제품의 릴리스 번호로 견줄 수 있는 범위. Go의 취약점 목록은 모듈 프록시에 없는 버전을 다루지 못해
  * 처음부터 끝까지 전부 해당한다고 적거나 커밋 버전으로 적는다. 둘 다 제품 버전에 대한 말이 아니다.
  */
 export const releaseRanges = (intervals: Interval[]): Interval[] =>
-	intervals.filter(({ introduced, fixed, before, lastAffected }) => {
-		const upper = fixed ?? before ?? lastAffected;
-		return upper !== undefined && ![introduced, upper].some((version) => PSEUDO.test(version ?? ''));
-	});
+	intervals.filter((interval) => upperBound(interval) !== undefined && !isCommitRange(interval));
+
+/**
+ * 범위만으로 제품의 모든 버전을 판정할 수 있는지. 커밋 버전으로 적힌 부분이 있거나, 가장 위쪽이 고친 버전
+ * 없이 저장소의 마지막 버전에서 끝나면(docker 28.5.2) 그 뒤에 나온 버전은 알 수 없다.
+ */
+export function coversAllReleases(intervals: Interval[], scheme: VersionScheme): boolean {
+	if (intervals.some(isCommitRange)) return false;
+	const highest = releaseRanges(intervals).reduce<Interval | undefined>((top, interval) => {
+		const [upper, topUpper] = [upperBound(interval), top && upperBound(top)];
+		return upper && topUpper && scheme.compare(upper, topUpper) <= 0 ? top : interval;
+	}, undefined);
+	return highest?.fixed !== undefined;
+}

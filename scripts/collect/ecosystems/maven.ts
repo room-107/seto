@@ -1,4 +1,4 @@
-import { mavenScheme } from '#lib/versions/maven.ts';
+import { mavenScheme, withoutDateBuilds } from '#lib/versions/maven.ts';
 import { osvBacked, type Ecosystem } from '../ecosystem.ts';
 import { request } from '../http.ts';
 
@@ -15,10 +15,9 @@ export const maven: Ecosystem = {
 	async listReleases(name) {
 		const html = await (await request(folderUrl(name))).text();
 		return {
-			releases: [...html.matchAll(LISTING_ROW)].map(([, version, released]) => ({
-				version,
-				released
-			}))
+			releases: withoutDateBuilds(
+				[...html.matchAll(LISTING_ROW)].map(([, version, released]) => ({ version, released }))
+			)
 		};
 	},
 	registryUrl: (name) => `https://central.sonatype.com/artifact/${name.replace(':', '/')}`,

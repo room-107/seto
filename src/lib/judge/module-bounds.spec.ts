@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	covers,
+	coversAllReleases,
 	incompatibleOnly,
 	releaseRanges,
 	restrict,
 	strandedIn,
 	type Bounds
 } from './module-bounds.ts';
+import { releaseScheme } from '#lib/versions/release.ts';
 
 const base: Bounds = { exclude: [['2.0.0', '3.0.0']] };
 const v4: Bounds = { from: '4.0.0', before: '5.0.0', exclude: [] };
@@ -75,5 +77,27 @@ describe('releaseRanges', () => {
 				{ fixed: '7.1.0-beta1' }
 			])
 		).toEqual([{ introduced: '12.0.0', before: '12.2.9' }, { fixed: '7.1.0-beta1' }]);
+	});
+});
+
+describe('coversAllReleases', () => {
+	const settled = (...intervals: Parameters<typeof coversAllReleases>[0]) =>
+		coversAllReleases(intervals, releaseScheme);
+
+	it('가장 위쪽 범위에 고친 버전이 있으면 그 뒤에 나온 버전도 판정할 수 있다', () => {
+		expect(settled({ fixed: '1.9.10' }, { introduced: '1.11.0', fixed: '1.11.4' })).toBe(true);
+		// GO- 기록의 `전부 해당`은 GitHub 공지가 적은 계열별 범위를 바꾸지 않는다(Grafana 9.0.9).
+		expect(settled({}, { introduced: '9.0.0', fixed: '9.0.9' }, { fixed: '8.5.13' })).toBe(true);
+	});
+
+	it('저장소의 마지막 버전에서 끝나거나 커밋 버전이 섞이면 알 수 없다', () => {
+		expect(settled({ fixed: '25.0.13' }, { introduced: '26.0.0', lastAffected: '28.5.2' })).toBe(false);
+		expect(
+			settled(
+				{ fixed: '1.3.3-0.20260331202714-6800989bdc12' },
+				{ introduced: '2.0.0', fixed: '2.3.0' }
+			)
+		).toBe(false);
+		expect(settled({})).toBe(false);
 	});
 });

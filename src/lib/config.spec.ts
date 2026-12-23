@@ -62,3 +62,10 @@ describe('seto.config', () => {
 		expect(destinations.filter((destination) => !pages.has(destination))).toEqual([]);
 	});
 });
+
+describe('GitHub 릴리스로 배포하는 제품', () => {
+	it('새 버전의 취약점을 채울 제조사 자료를 같이 적는다', () => {
+		const missing = targets.filter((target) => target.github && !target.vendor?.length);
+		expect(missing.map(({ name }) => name)).toEqual([]);
+	});
+});
