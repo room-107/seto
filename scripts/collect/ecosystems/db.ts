@@ -1,5 +1,6 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import { supportedOn, type Lifecycle } from '#lib/judge/lifecycle.ts';
 import { toLineIntervals } from '#lib/judge/runs.ts';
 import { supplementBelow } from '#lib/judge/supplement.ts';
 import { dottedScheme } from '#lib/versions/dotted.ts';
@@ -103,6 +104,7 @@ function build(
 	nvd: NvdCve | undefined,
 	source: DbSource,
 	scheme: VersionScheme,
+	lifecycle: Lifecycle,
 	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
 ): Built {
 	if (!record || record.cveMetadata.state !== 'PUBLISHED') return { reason: 'rejected' };
@@ -117,8 +119,12 @@ function build(
 	let exact: string[] = [];
 	let fromVendor = true;
 	if (intervals.length) {
-		// 제조사가 적지 않은 옛 계열은 NVD의 분석 범위로 채운다.
-		intervals = [...intervals, ...supplementBelow(intervals, nvdRanges(nvd, source, scheme).intervals, scheme)];
+		// 제조사가 평가하지 않은 옛 계열(공개 당시 지원이 끝난 계열)만 NVD의 분석 범위로 채운다.
+		const assessed = supportedOn(lifecycle, record.cveMetadata.datePublished?.slice(0, 10) ?? '');
+		intervals = [
+			...intervals,
+			...supplementBelow(intervals, nvdRanges(nvd, source, scheme).intervals, scheme, assessed)
+		];
 	} else {
 		({ intervals, exact } = nvdRanges(nvd, source, scheme));
 		fromVendor = false;
@@ -299,6 +305,13 @@ type ReleaseData = { versions: Record<string, { name: string; date: string }> };
 /** endoflife.date의 계열 목록. eol은 종료일이거나, 날짜 없이 끝났는지만 적은 참·거짓이다. */
 type Cycle = { cycle: string | number; eol: string | boolean };
 
+async function endOfLife(name: string): Promise<Lifecycle> {
+	const cycles = await requestJson<Cycle[]>(
+		`https://endoflife.date/api/${sourceOf(name).releases}.json`
+	);
+	return Object.fromEntries(cycles.map(({ cycle, eol }) => [String(cycle), eol]));
+}
+
 export const db: Ecosystem = {
 	scheme: schemeOf,
 	async listReleases(name) {
@@ -327,9 +340,10 @@ export const db: Ecosystem = {
 		for (const query of queries) {
 			for (const cve of await searchNvd(query)) found.set(cve.id, cve);
 		}
+		const lifecycle = await endOfLife(name);
 		const built = await Promise.all(
 			[...found.values()].map(async (nvd) =>
-				build(nvd.id, await fetchRecord(nvd.id), nvd, source, scheme, epss)
+				build(nvd.id, await fetchRecord(nvd.id), nvd, source, scheme, lifecycle, epss)
 			)
 		);
 		const skipped = built.filter((item) => item.reason === 'no-versions').length;
@@ -339,12 +353,7 @@ export const db: Ecosystem = {
 			.filter((vulnerability) => vulnerability !== undefined)
 			.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
 	},
-	async endOfLife(name) {
-		const cycles = await requestJson<Cycle[]>(
-			`https://endoflife.date/api/${sourceOf(name).releases}.json`
-		);
-		return Object.fromEntries(cycles.map(({ cycle, eol }) => [String(cycle), eol]));
-	},
+	endOfLife,
 	registryUrl: (name) => sourceOf(name).advisories,
 	queryAffectedIds: (name, version) => queryVendorAdvisories(name, version, schemeOf(name)),
 	knownIds: knownVendorIds

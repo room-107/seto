@@ -10,3 +10,8 @@ export function endedOn(line: string, lifecycle: Lifecycle, today: string): stri
 	if (eol === true) return true;
 	return typeof eol === 'string' && eol <= today ? eol : undefined;
 }
+
+/** 그날 지원 중이던 계열. 제조사는 이 계열들만 평가해서 영향 여부를 적는다. */
+export function supportedOn(lifecycle: Lifecycle, day: string): string[] {
+	return Object.keys(lifecycle).filter((line) => endedOn(line, lifecycle, day) === undefined);
+}

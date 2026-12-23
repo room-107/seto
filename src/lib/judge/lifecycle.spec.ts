@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endedOn } from './lifecycle.ts';
+import { endedOn, supportedOn } from './lifecycle.ts';
 
 const lifecycle = { '8.4': '2028-12-31', '8.1': '2025-12-31', '5.6': true, '8.5': false };
 
@@ -20,5 +20,12 @@ describe('endedOn', () => {
 
 	it('목록에 없는 계열은 판단하지 않는다', () => {
 		expect(endedOn('9.0', lifecycle, '2026-12-22')).toBeUndefined();
+	});
+});
+
+describe('supportedOn', () => {
+	it('그날까지 지원이 끝나지 않은 계열만 준다', () => {
+		expect(supportedOn(lifecycle, '2026-12-22')).toEqual(['8.4', '8.5']);
+		expect(supportedOn(lifecycle, '2025-06-01')).toEqual(['8.4', '8.1', '8.5']);
 	});
 });

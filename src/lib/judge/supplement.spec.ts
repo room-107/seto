@@ -32,4 +32,33 @@ describe('supplementBelow', () => {
 		expect(supplementBelow([{ fixed: '8.2.35' }], [{ fixed: '8.2.35' }], scheme)).toEqual([]);
 		expect(supplementBelow([], [{ fixed: '8.2.35' }], scheme)).toEqual([]);
 	});
+
+	it('공개 당시 지원 중이던 계열은 제조사가 적지 않았으면 채우지 않는다 (PostgreSQL)', () => {
+		const major = dottedScheme(([first]) => String(first));
+		const analysed = [
+			{ introduced: '13.0', fixed: '13.23' },
+			{ introduced: '14.0', fixed: '14.24' },
+			{ introduced: '17.0', fixed: '17.11' }
+		];
+		expect(
+			supplementBelow([{ introduced: '18', fixed: '18.6' }], analysed, major, ['14', '15', '16', '17', '18'])
+		).toEqual([{ introduced: '13.0', fixed: '13.23' }]);
+	});
+
+	it('여러 계열에 걸친 분석 범위는 제조사가 평가한 계열 앞에서 끊는다', () => {
+		expect(
+			supplementBelow(
+				[{ introduced: '8.3.0', fixed: '8.3.36' }],
+				[{ introduced: '7.3.0', fixed: '8.3.36' }],
+				scheme,
+				['8.2', '8.3', '8.4']
+			)
+		).toEqual([{ introduced: '7.3.0', before: '8.2' }]);
+	});
+
+	it('지원이 끝난 계열에서 시작하면 전처럼 제조사 범위 앞까지 채운다', () => {
+		expect(
+			supplementBelow(vendor, [{ introduced: '7.3.0', fixed: '8.2.35' }], scheme, ['8.2', '8.3'])
+		).toEqual([{ introduced: '7.3.0', before: '8.2.0' }]);
+	});
 });
