@@ -3,6 +3,7 @@ import type { PackageData } from '#lib/data/types.ts';
 import { TRANSLATED_LOCALES, type Locale } from '#lib/i18n/locales.ts';
 import type { TranslatedTexts } from '#lib/view/localize.ts';
 import type { StackCatalog } from './catalog.ts';
+import { libraryKey, type Library, type LibraryCheck, type LibraryChecks } from './libraries.ts';
 import type { StackData } from './report.ts';
 
 /** 한꺼번에 받는 제품 수. 스택이 수십 개여도 브라우저의 연결을 다 차지하지 않게 한다. */
@@ -69,5 +70,16 @@ export function createStackClient(locale: Locale) {
 		return data;
 	}
 
-	return { catalog: readCatalog, product, products, texts };
+	/** 이름과 버전이 OSV로 나간다. 화면이 물어봐도 된다고 정한 것만 넘긴다. */
+	async function libraries(list: Library[]): Promise<LibraryChecks> {
+		try {
+			const { checkLibraries } = await import('./osv.ts');
+			return await checkLibraries(list);
+		} catch {
+			const failed: LibraryCheck = { status: 'failed' };
+			return new Map(list.map((library) => [libraryKey(library), failed]));
+		}
+	}
+
+	return { catalog: readCatalog, product, products, texts, libraries };
 }

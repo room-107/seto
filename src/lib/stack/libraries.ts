@@ -1,0 +1,45 @@
+import type { Vulnerability } from '#lib/data/types.ts';
+import type { SaferVersion } from '#lib/judge/safe.ts';
+import { nameKey } from './catalog.ts';
+import type { StackItem } from './items.ts';
+import type { StackSource } from './types.ts';
+
+/** 등록되지 않아 OSV에 직접 물어보는 라이브러리. 화면은 여기까지만 알고, 묻는 일은 osv.ts가 한다. */
+
+export type LibrarySource = Exclude<StackSource, 'docker' | 'runtime'>;
+
+export type Library = { source: LibrarySource; name: string; version: string };
+
+export type LibraryCheck =
+	/** 권장 버전은 OSV의 답만으로 확인했을 때만 있다. 메이저가 올라가면 safe 대신 saferLine에 적는다. */
+	| ({ status: 'affected'; vulnerabilities: Vulnerability[] } & SaferVersion)
+	| { status: 'clean' }
+	/** 공개된 버전인지 확인되지 않았다. OSV는 모르는 이름에도 빈 답을 주므로 취약점이 없다고 할 수 없다. */
+	| { status: 'unlisted' }
+	| { status: 'failed' };
+
+/** libraryKey마다의 결과. 아직 묻지 않은 것은 없다. */
+export type LibraryChecks = ReadonlyMap<string, LibraryCheck>;
+
+export const libraryKey = ({ source, name, version }: Library): string =>
+	`${source}\n${name}\n${version}`;
+
+/** OSV에 물어볼 수 있는 것. 등록되지 않은 라이브러리고, 버전이 하나로 정해져 있어야 한다. */
+export function libraryOf({ slug, source, name, pin }: StackItem): Library | undefined {
+	if (slug || !source || source === 'docker' || source === 'runtime') return undefined;
+	if (pin.kind !== 'version') return undefined;
+	return { source, name: source === 'pypi' ? nameKey(source, name) : name, version: pin.version };
+}
+
+/** 겹치는 것을 뺀, 아직 결과가 없거나 실패한 라이브러리. */
+export function librariesToCheck(items: StackItem[], checks: LibraryChecks): Library[] {
+	const found = new Map(
+		items
+			.map(libraryOf)
+			.filter((library) => library !== undefined)
+			.map((library) => [libraryKey(library), library])
+	);
+	return [...found].flatMap(([key, library]) =>
+		(checks.get(key)?.status ?? 'failed') === 'failed' ? [library] : []
+	);
+}

@@ -5,7 +5,7 @@
 	import { Button, Dialog, SkeletonTable } from '#lib/design/index.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { packageUrl } from '#lib/site.ts';
-	import type { StackRow } from '#lib/stack/report.ts';
+	import type { ListedRow } from '#lib/stack/report.ts';
 	import { localize, type TranslatedTexts } from '#lib/view/localize.ts';
 	import { patchSearch } from '#lib/view/query.ts';
 	import { recommendedOf } from '#lib/view/compare.ts';
@@ -16,7 +16,7 @@
 
 	type Props = {
 		/** 연 줄. 없으면 닫혀 있다. */
-		row?: StackRow;
+		row?: ListedRow;
 		data?: PackageData;
 		textsOf: (slug: string) => Promise<TranslatedTexts>;
 		onclose: () => void;
@@ -36,7 +36,7 @@
 		row && modules ? m.package.relatedList(row.product.name, row.entry.version) : name
 	);
 
-	function listOf(opened: StackRow, pkg: PackageData, translated: TranslatedTexts) {
+	function listOf(opened: ListedRow, pkg: PackageData, translated: TranslatedTexts) {
 		const local = localize(pkg, translated);
 		const hits = modules ? relatedAt(local, opened.entry) : [];
 		const vulnerabilities = modules
@@ -51,7 +51,7 @@
 	}
 
 	/** 상세의 공유 링크는 제품 화면의 같은 자리다. 내 스택은 들어가지 않는다. */
-	const shareUrl = ({ product, entry }: StackRow, id: string) =>
+	const shareUrl = ({ product, entry }: ListedRow, id: string) =>
 		packageUrl(lang, product.slug) +
 		patchSearch(new URLSearchParams(), {
 			eol: Boolean(entry.eol),
@@ -61,7 +61,7 @@
 		});
 
 	/** 권장 버전. 선택 모듈에 취약점이 남아 있으면 그 건수를 붙인다. */
-	function recommended({ entry, modulesAfter }: StackRow): string | undefined {
+	function recommended({ entry, modulesAfter }: ListedRow): string | undefined {
 		const version = recommendedOf(entry);
 		return version && modulesAfter ? m.package.withModules(version, modulesAfter) : version;
 	}
@@ -72,7 +72,7 @@
 	}
 </script>
 
-{#snippet header(opened: StackRow)}
+{#snippet header(opened: ListedRow)}
 	<Dialog.Header>
 		<Dialog.Title>{title}</Dialog.Title>
 		{#if modules}

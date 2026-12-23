@@ -16,6 +16,8 @@ export default defineConfig({
 			adapter: adapter({ fallback: '404.html' })
 		})
 	],
+	// 점검 화면이 OSV 기록을 읽을 때 수집과 같은 코드를 쓴다. 개발 서버는 src 밖을 그냥은 내주지 않는다.
+	server: { fs: { allow: ['scripts/collect'] } },
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

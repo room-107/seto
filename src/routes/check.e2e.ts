@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 import type { PackageData, VersionEntry } from '#lib/data/types.ts';
 
 // 건수와 버전 목록은 수집할 때마다 달라진다. 지금 데이터에서 버전을 찾아 쓴다.
@@ -37,6 +37,79 @@ async function serveRepository(page: Page, files: Record<string, string>) {
 		return route.fulfill({ headers: CORS, body: files[path ?? ''] });
 	});
 }
+
+type OsvQuery = { package: { name: string }; version: string; page_token?: string };
+
+/** `이름@버전`마다 걸린 취약점. 배열 하나가 한 쪽이다. */
+type OsvAnswers = { ids?: Record<string, string[][]>; records?: object[]; published?: string[] };
+
+/** OSV와 deps.dev 대신 답하고, 받은 요청을 모아 돌려준다. down이면 모두 실패한다. */
+async function serveOsv(page: Page, { ids = {}, records = [], published = [] }: OsvAnswers = {}) {
+	const server = { sent: [] as string[], down: false };
+	const answer = (find: (request: Request) => object) => async (route: Route) => {
+		const request = route.request();
+		server.sent.push(`${request.url()} ${request.postData() ?? ''}`);
+		await route.fulfill(
+			server.down
+				? { status: 503, headers: CORS, json: {} }
+				: { headers: CORS, json: find(request) }
+		);
+	};
+	await page.route(
+		'https://api.osv.dev/v1/querybatch',
+		answer((request) => ({
+			results: (request.postDataJSON().queries as OsvQuery[]).map((query) => {
+				const pages = ids[`${query.package.name}@${query.version}`] ?? [];
+				const at = Number(query.page_token ?? 0);
+				return {
+					...(pages[at] ? { vulns: pages[at].map((id) => ({ id })) } : {}),
+					...(at + 1 < pages.length ? { next_page_token: String(at + 1) } : {})
+				};
+			})
+		}))
+	);
+	await page.route(
+		'https://api.osv.dev/v1/vulns/*',
+		answer(
+			(request) =>
+				records.find((each) => 'id' in each && request.url().endsWith(`/${each.id}`)) ?? {}
+		)
+	);
+	await page.route(
+		'https://api.deps.dev/**',
+		answer((request) => ({
+			responses: (
+				request.postDataJSON().requests as { versionKey: { name: string; version: string } }[]
+			).map((each) => ({
+				request: each,
+				...(published.includes(`${each.versionKey.name}@${each.versionKey.version}`)
+					? { version: each }
+					: {})
+			}))
+		}))
+	);
+	return server;
+}
+
+const advisory = (id: string, name: string, more: object = {}) => ({
+	id,
+	summary: `${id} in ${name}`,
+	details: 'An attacker can read files.',
+	published: '2026-03-04T00:00:00Z',
+	database_specific: { severity: 'HIGH' },
+	affected: [
+		{
+			package: { name, ecosystem: 'npm' },
+			ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.4.0' }] }]
+		}
+	],
+	...more
+});
+
+// 다른 테스트가 등록되지 않은 이름을 넣어도 진짜 OSV로 나가지 않게 한다.
+test.beforeEach(async ({ page }) => {
+	await serveOsv(page);
+});
 
 const answerWith = (page: Page, status: number, headers: Record<string, string> = {}) =>
 	page.route('https://api.github.com/**', (route) =>
@@ -227,6 +300,131 @@ test.describe('내 스택 점검', () => {
 			.locator('input[type=file]')
 			.setInputFiles([file, file, fileOf('package-lock.json', '{"lockfileVersion":3}')]);
 		await expect(page.getByText('이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다.')).toBeVisible();
+	});
+});
+
+test.describe('등록되지 않은 라이브러리', () => {
+	const answers: OsvAnswers = {
+		ids: { 'zz-bad@1.0.0': [['GHSA-aaaa-1', 'GO-2026-1'], ['GHSA-bbbb-2']] },
+		records: [
+			advisory('GHSA-aaaa-1', 'zz-bad', {
+				aliases: ['CVE-2026-1'],
+				summary: '<img src=x onerror=alert(1)> is not escaped',
+				references: [
+					{ type: 'WEB', url: 'javascript:alert(1)' },
+					{ type: 'WEB', url: 'https://example.com/fixed' }
+				]
+			}),
+			advisory('GO-2026-1', 'zz-bad', { aliases: ['CVE-2026-1', 'GHSA-aaaa-1'] }),
+			advisory('GHSA-bbbb-2', 'zz-bad', { database_specific: {} })
+		],
+		published: ['zz-good@2.0.0']
+	};
+	const libraries = manifest({
+		'zz-bad': '1.0.0',
+		'zz-good': '2.0.0',
+		'zz-in-house': '3.0.0',
+		'zz-range': '^4.0.0'
+	});
+
+	test('저장소를 점검하면 OSV에서 확인해, 걸린 것과 없는 것을 위 표에 넣는다', async ({ page }) => {
+		const osv = await serveOsv(page, answers);
+		await serveRepository(page, { 'package.json': libraries });
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+
+		// 번호 셋 가운데 둘은 같은 취약점이고, 하나는 다음 쪽에 있다.
+		const bad = rowOf(known(page), 'zz-bad');
+		await expect(bad.locator('td').nth(4)).toHaveText('2');
+		await expect(bad).toContainText('OSV에서 확인');
+		await expect(bad).toContainText('1.4.0');
+		await expect(rowOf(known(page), 'zz-good')).toContainText('알려진 취약점 없음');
+		await expect(known(page).getByRole('link')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /^알려진 취약점 없음/ })).toContainText('1');
+		// 정확한 버전이 없는 것은 묻지 않는다.
+		expect(osv.sent.join()).not.toContain('zz-range');
+
+		// 공개된 버전인지 알 수 없는 것은 취약점이 없다고 하지 않는다.
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await folded(page).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('row', { name: /zz-in-house/ })).toContainText(
+			'공개된 버전인지 확인되지 않음'
+		);
+		await expect(dialog.getByRole('row', { name: /zz-range/ })).toContainText('범위만 적혀 있어');
+		await page.keyboard.press('Escape');
+
+		await bad.getByRole('button', { name: 'zz-bad 1.0.0 취약점 2건 보기' }).click();
+		await expect(dialog.locator('tbody tr')).toHaveCount(2);
+		await dialog.getByRole('button', { name: 'CVE-2026-1' }).click();
+		await expect(dialog).toContainText('<img src=x onerror=alert(1)> is not escaped');
+		await expect(page.locator('img[src="x"]')).toHaveCount(0);
+		await expect(dialog.getByRole('link', { name: 'OSV' })).toHaveAttribute(
+			'href',
+			'https://osv.dev/vulnerability/GHSA-aaaa-1'
+		);
+		await expect(dialog.locator('a[href="https://example.com/fixed"]')).toHaveCount(1);
+		await expect(dialog.locator('a[href^="javascript"]')).toHaveCount(0);
+	});
+
+	test('올린 파일의 이름은 무엇을 보내는지 알리고, 누른 뒤에만 보낸다', async ({ page }) => {
+		const osv = await serveOsv(page, answers);
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([fileOf('package.json', libraries)]);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 4개');
+		await expect(
+			page.getByText('라이브러리 3개의 이름과 버전을 OSV 및 deps.dev에 보냅니다.')
+		).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent).toEqual([]);
+
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await expect(folded(page)).toBeFocused();
+		await expect(page.getByRole('button', { name: 'OSV에서 확인', exact: true })).toHaveCount(0);
+
+		// 같은 점검은 새로 고쳐도 다시 묻지 않는다. 새 파일을 넣으면 처음부터다.
+		await page.reload();
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		await page.getByRole('link', { name: '새로 점검' }).click();
+		await page.locator('input[type=file]').setInputFiles([
+			fileOf('package.json', manifest({ 'zz-other': '1.0.0' }))
+		]);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent.join()).not.toContain('zz-other');
+	});
+
+	test('답을 받지 못하면 취약점이 없다고 하지 않고, 다시 시도할 수 있다', async ({ page }) => {
+		const osv = await serveOsv(page, answers);
+		osv.down = true;
+		await serveRepository(page, { 'package.json': libraries });
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		await expect(page.getByText('OSV에서 확인하지 못한 라이브러리가 3개 있습니다.')).toBeVisible();
+		await expect(known(page)).toHaveCount(0);
+		await folded(page).click();
+		await expect(page.getByRole('dialog').getByText('확인 요청이 실패함')).toHaveCount(3);
+		await page.keyboard.press('Escape');
+
+		osv.down = false;
+		await page.getByRole('button', { name: '다시 시도' }).click();
+		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
+		await expect(page.getByText('OSV에서 확인하지 못한')).toHaveCount(0);
+	});
+
+	test('공유받은 화면도 누른 뒤에만 보낸다', async ({ page }) => {
+		const osv = await serveOsv(page, answers);
+		await page.goto(
+			'/ko/check#v=1&u=npm:zz-bad@1.0.0~unsupported.1.0.0,npm:zz-range@^4.0.0~unsupported&n=2'
+		);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent).toEqual([]);
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
 	});
 });
 

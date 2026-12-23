@@ -11,12 +11,12 @@
 		type BrandIcon
 	} from '#lib/design/index.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
-	import { isAffected, type StackRow } from '#lib/stack/report.ts';
+	import { isAffected, isListed, type ListedRow, type StackRow } from '#lib/stack/report.ts';
 	import { patchSearch } from '#lib/view/query.ts';
 	import { lineUnit } from '#lib/view/versions.ts';
 	import { count } from '../cells.svelte';
 	import StackName from './StackName.svelte';
-	import { filesText } from './text.ts';
+	import { filesText, sourceText } from './text.ts';
 	import VersionPicker from './VersionPicker.svelte';
 
 	type Props = {
@@ -27,8 +27,8 @@
 		usedBy: (slug: string) => ReadonlySet<string>;
 		onopen: (row: StackRow) => void;
 		/** 없으면 고치지 못하는 표다. */
-		onpick?: (row: StackRow, version: string) => void;
-		onremove?: (row: StackRow) => void;
+		onpick?: (row: ListedRow, version: string) => void;
+		onremove?: (row: ListedRow) => void;
 	};
 
 	let { rows, icons, fresh = '', usedBy, onopen, onpick, onremove }: Props = $props();
@@ -44,11 +44,11 @@
 	};
 
 	/** 권장 버전을 적는 줄. 지원이 끝난 줄은 걸린 것이 없어도 옮겨 갈 위 계열을 적는다. */
-	const isMoving = ({ entry, vulnerabilities }: StackRow) =>
+	const isMoving = ({ entry, vulnerabilities }: ListedRow) =>
 		vulnerabilities.length > 0 || Boolean(entry.eol && entry.saferLine);
 
 	/** 좁은 화면에서 버전 아래에 붙이는 짧은 권장 버전. */
-	function shortSafe({ entry, modulesAfter }: StackRow): string {
+	function shortSafe({ entry, modulesAfter }: ListedRow): string {
 		const named = (version: string) =>
 			modulesAfter ? m.package.withModules(version, modulesAfter) : version;
 		if (entry.safe) return m.check.safe.shortSafe(named(entry.safe));
@@ -56,10 +56,10 @@
 		return m.check.safe.shortNone;
 	}
 
-	const openLabel = ({ product, entry, vulnerabilities, modules }: StackRow) =>
-		vulnerabilities.length
-			? m.check.openVulnerabilities(product.name, entry.version, vulnerabilities.length)
-			: m.check.openModules(product.name, entry.version, modules.length);
+	const openLabel = (row: StackRow) =>
+		isListed(row) && !row.vulnerabilities.length
+			? m.check.openModules(row.name, row.version, row.modules.length)
+			: m.check.openVulnerabilities(row.name, row.version, row.vulnerabilities.length);
 </script>
 
 {#snippet orderHint(describedBy: string)}
@@ -71,11 +71,11 @@
 {#snippet kevTag()}<span class="kev">{m.dialog.kev.tag}</span>{/snippet}
 
 {#snippet remove(row: StackRow, place: string)}
-	{#if onremove && row.editable?.origin === 'hand'}
+	{#if onremove && isListed(row) && row.editable?.origin === 'hand'}
 		<span class={place}>
 			<Button
 				variant="quiet"
-				label={m.check.removeItem(row.product.name, row.entry.version)}
+				label={m.check.removeItem(row.name, row.version)}
 				onclick={(event) => {
 					event.stopPropagation();
 					onremove(row);
@@ -87,29 +87,29 @@
 	{/if}
 {/snippet}
 
-{#snippet version(row: StackRow)}
+{#snippet version(row: ListedRow)}
 	{#if row.editable && onpick}
 		{const { ids, origin, candidates } = $derived(row.editable)}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (버전을 고르다가 줄이 열리지 않게 막기만 한다) -->
 		<span onclick={(event) => event.stopPropagation()}>
 			<VersionPicker
 				id={ids[0]}
-				name={row.product.name}
+				name={row.name}
 				versions={candidates}
-				value={row.entry.version}
+				value={row.version}
 				used={usedBy(row.product.slug)}
 				clearable={origin === 'file'}
 				onchange={(next) => onpick(row, next)}
 			/>
 		</span>
 	{:else}
-		{row.entry.version}
+		{row.version}
 	{/if}
 	{#if row.entry.eol}<span class="subline">{m.package.eol.label}</span>{/if}
 	{#if isMoving(row)}<span class="subline inline-safe">{shortSafe(row)}</span>{/if}
 {/snippet}
 
-{#snippet safe(row: StackRow)}
+{#snippet safe(row: ListedRow)}
 	{const { entry, modulesAfter } = $derived(row)}
 	{#if !isMoving(row)}
 		<span class="faint">-</span>
@@ -128,11 +128,13 @@
 	{/if}
 {/snippet}
 
-{#snippet severity({ entry, stats, vulnerabilities, modules }: StackRow)}
+{#snippet severity(row: StackRow)}
+	{const { stats, vulnerabilities } = $derived(row)}
+	{const modules = $derived(isListed(row) ? row.modules : [])}
 	{#if vulnerabilities.length}
 		<SeverityBadge level={stats.top} />{#if vulnerabilities.some(({ kev }) => kev)}{@render kevTag()}{/if}
 	{:else}
-		<span class="muted">{entry.eol ? m.package.eol.label : m.common.noKnown}</span>
+		<span class="muted">{isListed(row) && row.entry.eol ? m.package.eol.label : m.common.noKnown}</span>
 		{#if modules.length}
 			<span class="subline">
 				<span class="strong">{m.check.moduleCount(modules.length)}</span>
@@ -142,9 +144,9 @@
 	{/if}
 {/snippet}
 
-{#snippet counted({ entry, vulnerabilities }: StackRow, value: number, className: string)}
+{#snippet counted(row: StackRow, value: number, className: string)}
 	<td class={className}>
-		{#if entry.eol && !vulnerabilities.length}
+		{#if isListed(row) && row.entry.eol && !row.vulnerabilities.length}
 			<span class="faint">-</span>
 		{:else}
 			{@render count(value)}
@@ -186,26 +188,56 @@
 					: undefined}
 			>
 				<td class="key">
-					<StackName icon={row.product.icon ? icons[row.product.icon] : undefined}>
+					<StackName
+						icon={isListed(row) && row.product.icon ? icons[row.product.icon] : undefined}
+					>
 						{#if affected}
 							<button type="button" class="row-action" aria-label={openLabel(row)}>
-								{row.product.name}
+								{row.name}
 							</button>
-						{:else}
+						{:else if isListed(row)}
 							<a
 								href={resolve('/[lang=lang]/[...slug]', { lang, slug: row.product.slug }) +
 									patchSearch(new URLSearchParams(), { eol: Boolean(row.entry.eol) })}
 							>
-								{row.product.name}
+								{row.name}
 							</a>
+						{:else}
+							{row.name}
 						{/if}
 						{#snippet detail()}
-							{m.roles[row.product.role]}{@render remove(row, 'in-name')}
+							{#if isListed(row)}
+								{m.roles[row.product.role]}{@render remove(row, 'in-name')}
+							{:else}
+								{m.check.osv.source(sourceText(row.library.source, m))}
+							{/if}
 						{/snippet}
 					</StackName>
 				</td>
-				<td class="strong">{@render version(row)}</td>
-				<td class="safe">{@render safe(row)}</td>
+				{#if isListed(row)}
+					<td class="strong">{@render version(row)}</td>
+					<td class="safe">{@render safe(row)}</td>
+				{:else}
+					<td class="strong">
+						{row.version}
+						{#if row.safe}
+							<span class="subline inline-safe">{m.check.safe.shortSafe(row.safe)}</span>
+						{:else if row.saferLine}
+							<span class="subline inline-safe">{m.check.safe.shortUpper(row.saferLine)}</span>
+						{/if}
+					</td>
+					<td class="safe">
+						{#if row.safe}
+							<span class="strong">{row.safe}</span>
+						{:else if row.saferLine}
+							<span class="muted">
+								{m.package.saferLine.major} <span class="strong">{row.saferLine}</span>
+							</span>
+						{:else}
+							<span class="faint">-</span>
+						{/if}
+					</td>
+				{/if}
 				<td>{@render severity(row)}</td>
 				{@render counted(row, row.vulnerabilities.length, 'num strong')}
 				{@render counted(row, row.stats.counts.critical, 'num')}

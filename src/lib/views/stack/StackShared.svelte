@@ -1,10 +1,12 @@
 <!-- 링크로 받은 스택을 지금의 데이터로 다시 점검한 화면. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Button, Panel } from '#lib/design/index.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import type { StackClient } from '#lib/stack/client.ts';
 	import { slugsOf } from '#lib/stack/items.ts';
+	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
 	import { buildReport } from '#lib/stack/report.ts';
 	import { decodeShare } from '#lib/stack/share.ts';
 	import type { CheckQuery, QueryPatch } from '#lib/view/query.ts';
@@ -23,6 +25,9 @@
 	const m = useMessages();
 	const lang = useLocale();
 
+	// 링크를 만든 사람이 파일을 올렸는지 알 수 없어, 누르기 전에는 이름을 보내지 않는다.
+	const libraries = untrack(() => new LibraryChecker(client));
+
 	let attempt = $state(0);
 
 	async function open(link: string) {
@@ -33,7 +38,7 @@
 		return {
 			catalog,
 			data,
-			report: buildReport(shared.items, data, catalog),
+			items: shared.items,
 			notes: shared.incomplete ? [m.check.notes.incomplete] : []
 		};
 	}
@@ -62,7 +67,7 @@
 	{#if result}
 		<StackResult
 			title={m.check.result.shared}
-			report={result.report}
+			report={buildReport(result.items, result.data, result.catalog, libraries.results)}
 			data={result.data}
 			icons={result.catalog.icons}
 			notes={result.notes}
@@ -70,6 +75,8 @@
 			{query}
 			{onpatch}
 			onretry={() => attempt++}
+			pending={libraries.pending}
+			onask={() => libraries.check(result.items)}
 		/>
 	{:else}
 		{@render failed(m.check.errors.link)}

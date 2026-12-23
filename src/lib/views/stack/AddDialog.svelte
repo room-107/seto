@@ -12,7 +12,7 @@
 	} from '#lib/design/index.ts';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { StackCatalog, StackProduct } from '#lib/stack/catalog.ts';
-	import type { StackReport, StackRow } from '#lib/stack/report.ts';
+	import { isListed, type ListedRow, type StackReport } from '#lib/stack/report.ts';
 	import { versionsInUse } from '#lib/stack/report.ts';
 	import { verdictOf } from './text.ts';
 
@@ -25,7 +25,7 @@
 		/** 입력 화면에서 열었다. 넣은 것이 있으면 닫을 때 결과로 간다. */
 		starting: boolean;
 		onadd: (product: StackProduct, version: string, data: PackageData) => void;
-		onremove: (row: StackRow) => void;
+		onremove: (row: ListedRow) => void;
 		onclose: () => void;
 	};
 
@@ -57,9 +57,10 @@
 			ecosystem === 'db' || counts.get(name.toLowerCase()) === 1 ? name : `${name} (${ecosystem})`;
 	});
 
+	const rows = $derived((report?.rows ?? []).filter(isListed));
 	const listed = $derived(
 		new Set(
-			[...(report?.rows ?? []), ...(report?.unknown ?? [])].flatMap((row) =>
+			[...rows, ...(report?.unknown ?? [])].flatMap((row) =>
 				row.product ? [row.product.slug] : []
 			)
 		)
@@ -100,7 +101,7 @@
 	});
 
 	const added = $derived(
-		(report?.rows ?? [])
+		rows
 			.filter(({ addedAt }) => addedAt !== undefined)
 			.toSorted((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
 	);
@@ -154,7 +155,7 @@
 		clear();
 		await tick();
 		productField?.focus();
-		const row = report?.rows.find(
+		const row = rows.find(
 			(each) => each.product.slug === chosen.slug && each.entry.version === picked
 		);
 		if (row) announcement = m.check.adding.announce(chosen.name, picked, verdictOf(row, m));

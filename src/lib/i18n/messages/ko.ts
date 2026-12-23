@@ -406,7 +406,23 @@ export const ko = {
 		unregistered: {
 			title: '아직 등록되지 않은 스택',
 			count: (count: number) => `아직 등록되지 않은 스택 ${count}개`,
-			lead: 'SETO에 등록되지 않아 취약점을 확인하지 못했습니다. 건수에도 넣지 않았습니다.'
+			lead: 'SETO에 등록되지 않아 취약점을 확인하지 못했습니다. 건수에도 넣지 않았습니다.',
+			reasons: {
+				notLibrary: '라이브러리가 아니어서 확인할 수 없음',
+				waiting: '아직 확인하지 않음',
+				unpublished: '공개된 버전인지 확인되지 않음',
+				failed: '확인 요청이 실패함'
+			}
+		},
+		osv: {
+			source: (registry: string) => `${registry} · OSV에서 확인`,
+			ask: 'OSV에서 확인',
+			consent: (count: number, places: string) =>
+				`누르면 라이브러리 ${count}개의 이름과 버전을 ${places}에 보냅니다.`,
+			pending: (count: number) => `라이브러리 ${count}개를 OSV에서 확인하는 중`,
+			done: (count: number) => `라이브러리 ${count}개를 OSV에서 확인했습니다.`,
+			failed: (count: number) => `OSV에서 확인하지 못한 라이브러리가 ${count}개 있습니다.`,
+			listLead: 'OSV에서 바로 확인했습니다. EPSS와 실제 공격 여부는 확인하지 않았습니다.'
 		},
 		notices: {
 			moved: (name: string, version: string) =>

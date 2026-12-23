@@ -403,7 +403,23 @@ export const ja: Messages = {
 		unregistered: {
 			title: 'まだ登録されていないスタック',
 			count: (count) => `まだ登録されていないスタック ${count}個`,
-			lead: 'SETO に登録されていないため、脆弱性を確認できませんでした。件数にも含めていません。'
+			lead: 'SETO に登録されていないため、脆弱性を確認できませんでした。件数にも含めていません。',
+			reasons: {
+				notLibrary: 'ライブラリではないため確認できない',
+				waiting: 'まだ確認していない',
+				unpublished: '公開されたバージョンか確認できない',
+				failed: '確認のリクエストに失敗'
+			}
+		},
+		osv: {
+			source: (registry) => `${registry} · OSV で確認`,
+			ask: 'OSV で確認',
+			consent: (count, places) =>
+				`押すと、ライブラリ ${count}個の名前とバージョンを ${places} に送ります。`,
+			pending: (count) => `ライブラリ ${count}個を OSV で確認中`,
+			done: (count) => `ライブラリ ${count}個を OSV で確認しました。`,
+			failed: (count) => `OSV で確認できなかったライブラリが ${count}個あります。`,
+			listLead: 'OSV で直接確認しました。EPSS と実際の攻撃の有無は確認していません。'
 		},
 		notices: {
 			moved: (name, version) => `${name} ${version} の結果を上の表に入れました。`,

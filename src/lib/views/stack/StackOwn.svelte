@@ -1,6 +1,6 @@
 <!-- 내 스택을 넣고, 점검하고, 고치는 흐름. 결과 화면인지는 주소의 view가 정한다. -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { browser } from '$app/env';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -11,10 +11,12 @@
 	import type { StackClient } from '#lib/stack/client.ts';
 	import type { InputSource, NothingFound } from '#lib/stack/inspect.ts';
 	import { slugsOf } from '#lib/stack/items.ts';
+	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
 	import { buildReport, type StackData } from '#lib/stack/report.ts';
 	import {
 		addByHand,
 		emptySession,
+		maySend,
 		pickVersion,
 		removeItems,
 		restoreSession,
@@ -51,13 +53,15 @@
 	let over = $state(false);
 	let fresh = $state('');
 
+	const libraries = untrack(() => new LibraryChecker(client));
+
 	let address = $state('');
 	let text = $state('');
 	let pasting = $state(false);
 	let problem = $state.raw<InputProblem>();
 
 	const report = $derived(
-		session && catalog ? buildReport(session.items, data, catalog) : undefined
+		session && catalog ? buildReport(session.items, data, catalog, libraries.results) : undefined
 	);
 	const phase = $derived(
 		reading || (query.result && session && !ready)
@@ -82,6 +86,8 @@
 		data = await client.products(slugsOf(next.items));
 		catalog = found;
 		ready = true;
+		// 결과를 먼저 보여주고, OSV의 답은 오는 대로 넣는다. 보내면 안 되는 점검이면 앞선 확인의 표시만 지운다.
+		void libraries.check(maySend(next) ? next.items : []);
 	}
 
 	/** 새로 고침이나 뒤로 가기로 결과에 왔다. */
@@ -262,6 +268,14 @@
 		if (query.kind || query.status) onpatch({ kind: '', status: '' });
 	}
 
+	/** 사용자가 보내도 된다고 했다. 새로 고쳐도 이 점검에서는 다시 묻지 않는다. */
+	async function ask() {
+		if (!session) return;
+		session = { ...session, asked: true };
+		saveSession(session);
+		await libraries.check(session.items);
+	}
+
 	async function retry() {
 		if (session) await prepare(session);
 	}
@@ -290,6 +304,8 @@
 		{onpatch}
 		textsOf={client.texts}
 		onretry={() => void retry()}
+		pending={libraries.pending}
+		onask={ask}
 		{fresh}
 		attachTitle={focusTitle}
 		actions={{

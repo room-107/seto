@@ -1,4 +1,5 @@
 import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
+import type { SaferVersion } from '#lib/judge/safe.ts';
 import type { RoleId } from '#lib/roles.ts';
 import { SEVERITY_LEVELS } from '#lib/severity.ts';
 import { modulesLeft, recommendedOf } from '#lib/view/compare.ts';
@@ -7,28 +8,42 @@ import { relatedAt, type RelatedHit } from '#lib/view/related.ts';
 import { summarize, type VulnerabilityStats } from '#lib/view/versions.ts';
 import type { StackCatalog, StackProduct } from './catalog.ts';
 import type { StackItem } from './items.ts';
-import type { Open, Pin } from './types.ts';
+import { libraryKey, libraryOf, type Library, type LibraryChecks } from './libraries.ts';
+import type { Open, OpenReason, Pin } from './types.ts';
 import { findListed, matchPin } from './versions.ts';
 
 /** 제품의 주소 이름마다 받은 데이터. failed는 받지 못한 것이다. */
 export type StackData = ReadonlyMap<string, PackageData | 'failed'>;
 
-export type StackRow = {
+type CheckedRow = {
 	/** 이 줄로 묶인 스택들(StackItem의 id). */
 	ids: string[];
-	product: StackProduct;
-	entry: VersionEntry;
+	name: string;
+	version: string;
 	stats: VulnerabilityStats;
 	vulnerabilities: Vulnerability[];
+	files: string[];
+};
+
+/** 등록된 제품의 줄. 어떤 취약점이 걸리는지는 제품 화면의 표와 같다. */
+export type ListedRow = CheckedRow & {
+	product: StackProduct;
+	entry: VersionEntry;
 	/** 함께 배포되는 선택 모듈에 걸린 취약점. 건수에는 넣지 않는다. */
 	modules: RelatedHit[];
 	/** 권장 버전의 선택 모듈에 남은 취약점 수. */
 	modulesAfter: number;
-	files: string[];
 	/** 사용자가 버전을 고른 줄. ids는 그렇게 고른 스택만이다. */
 	editable?: { ids: string[]; origin: StackItem['origin']; candidates: string[] };
 	addedAt?: number;
 };
+
+/** 등록되지 않아 OSV에서 바로 확인한 줄. 제품 화면이 없다. */
+export type LibraryRow = CheckedRow & SaferVersion & { library: Library };
+
+export type StackRow = ListedRow | LibraryRow;
+
+export const isListed = (row: StackRow): row is ListedRow => 'product' in row;
 
 export type UnknownRow = Open & {
 	ids: string[];
@@ -43,8 +58,24 @@ export type UnknownRow = Open & {
 	files: string[];
 };
 
-/** 아직 등록되지 않은 스택. 버전을 알아도 취약점을 확인할 데이터가 없다. */
-export type UnregisteredRow = Pick<UnknownRow, 'ids' | 'name' | 'source' | 'written' | 'files'>;
+/** 등록되지 않은 스택을 확인하지 못한 까닭. 정확한 버전을 모르면 그 까닭(Open)이다. */
+export type UnregisteredReason =
+	/** 라이브러리가 아니라 OSV에 묻지 않는다. */
+	| 'notLibrary'
+	/** 아직 묻지 않았다. */
+	| 'waiting'
+	/** 공개된 버전인지 확인되지 않았다. */
+	| 'unpublished'
+	/** 답을 받지 못했다. */
+	| 'failed';
+
+/** 아직 등록되지 않았고 OSV에서도 확인하지 못한 스택. */
+export type UnregisteredRow = Pick<UnknownRow, 'ids' | 'name' | 'source' | 'written' | 'files'> & {
+	/** OSV에 물어볼 수 있는 라이브러리. */
+	library?: Library;
+	reason: UnregisteredReason | OpenReason;
+	detail?: string;
+};
 
 export type StackReport = {
 	rows: StackRow[];
@@ -55,18 +86,22 @@ export type StackReport = {
 
 const SERVER_ROLES: ReadonlySet<RoleId> = new Set<RoleId>(['database', 'infra', 'runtime']);
 
-export const isServer = (row: StackRow): boolean => SERVER_ROLES.has(row.product.role);
+export const isServer = (row: StackRow): boolean =>
+	isListed(row) && SERVER_ROLES.has(row.product.role);
+
+const modulesOf = (row: StackRow): RelatedHit[] => (isListed(row) ? row.modules : []);
 
 /** 기본 구성이 0건이어도 선택 모듈에 걸린 것이 있으면 취약점이 있는 줄이다. */
 export const isAffected = (row: StackRow): boolean =>
-	row.vulnerabilities.length > 0 || row.modules.length > 0;
+	row.vulnerabilities.length > 0 || modulesOf(row).length > 0;
 
 /** 지원이 끝난 계열은 새 취약점을 평가받지 않아, 걸린 것이 없어도 없다고 적지 않는다. */
-export const isUnassessed = (row: StackRow): boolean => !isAffected(row) && Boolean(row.entry.eol);
+export const isUnassessed = (row: StackRow): boolean =>
+	isListed(row) && !isAffected(row) && Boolean(row.entry.eol);
 
 const isExploited = (row: StackRow) => row.vulnerabilities.some(({ kev }) => kev);
 
-/** 앞에 놓을 순서. 실제 공격, 가장 높은 심각도, 선택 모듈만 걸린 줄, 지원이 끝난 줄, 심각도별 건수 순이다. */
+/** 앞에 놓을 순서. 실제 공격, 가장 높은 심각도, 선택 모듈만 걸린 줄, 지원이 끝난 줄, 심각도별 건수 순이고 같으면 등록된 제품이 먼저다. */
 function rankOf(row: StackRow): number[] {
 	const { counts } = row.stats;
 	return [
@@ -78,7 +113,8 @@ function rankOf(row: StackRow): number[] {
 		-counts.moderate,
 		-counts.low,
 		-row.vulnerabilities.length,
-		-row.modules.length
+		-modulesOf(row).length,
+		isListed(row) ? 0 : 1
 	];
 }
 
@@ -94,11 +130,13 @@ function toRow(
 	data: PackageData,
 	entry: VersionEntry,
 	candidates: string[]
-): StackRow {
+): ListedRow {
 	const vulnerabilities = entry.vulns.map((index) => data.vulnerabilities[index]);
 	const recommended = recommendedOf(entry);
 	return {
 		ids: [item.id],
+		name: product.name,
+		version: entry.version,
 		product,
 		entry,
 		stats: summarize(vulnerabilities),
@@ -116,7 +154,7 @@ function toRow(
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
 /** 적힌 모양만 다른 같은 버전(v1.2.0, 1.2.0)은 한 줄로 합친다. */
-function mergeRows(a: StackRow, b: StackRow): StackRow {
+function mergeRows(a: ListedRow, b: ListedRow): ListedRow {
 	const editable =
 		a.editable && b.editable
 			? { ...a.editable, ids: [...a.editable.ids, ...b.editable.ids] }
@@ -153,7 +191,7 @@ function judge(
 	item: StackItem,
 	product: StackProduct | undefined,
 	data: StackData
-): StackRow | UnknownRow | undefined {
+): ListedRow | UnknownRow | undefined {
 	const unknown = (open: Open & Pick<UnknownRow, 'candidates' | 'eol'>): UnknownRow => ({
 		ids: [item.id],
 		name: product && !item.member ? product.name : item.name,
@@ -189,6 +227,45 @@ function judge(
 	return toRow(item, product, found, entry, candidates);
 }
 
+/** 등록되지 않은 스택 하나. OSV에서 확인한 결과가 있으면 그 줄이고, 아니면 까닭과 함께 돌려준다. */
+function judgeUnregistered(item: StackItem, checks: LibraryChecks): LibraryRow | UnregisteredRow {
+	const { id, name, source, written, files, pin } = item;
+	const library = libraryOf(item);
+	const check = library && checks.get(libraryKey(library));
+	if (library && (check?.status === 'affected' || check?.status === 'clean')) {
+		const affected = check.status === 'affected' ? check : undefined;
+		const vulnerabilities = affected?.vulnerabilities ?? [];
+		return {
+			ids: [id],
+			name,
+			version: library.version,
+			library,
+			stats: summarize(vulnerabilities),
+			vulnerabilities,
+			files,
+			...(affected?.safe ? { safe: affected.safe } : {}),
+			...(affected?.saferLine ? { saferLine: affected.saferLine } : {})
+		};
+	}
+	const why = ((): Pick<UnregisteredRow, 'reason' | 'detail'> => {
+		if (check) return { reason: check.status === 'failed' ? 'failed' : 'unpublished' };
+		if (library) return { reason: 'waiting' };
+		if (source === 'docker' || source === 'runtime' || pin.kind !== 'open') {
+			return { reason: 'notLibrary' };
+		}
+		return { reason: pin.reason, ...(pin.detail === undefined ? {} : { detail: pin.detail }) };
+	})();
+	return {
+		ids: [id],
+		name,
+		...(source ? { source } : {}),
+		written,
+		files,
+		...(library ? { library } : {}),
+		...why
+	};
+}
+
 /**
  * 스택마다 버전 표의 줄을 찾는다. 어떤 취약점이 걸리는지는 표의 값을 그대로 쓴다.
  * 버전이 하나로 정해지지 않은 것은 판정하지 않고 까닭과 함께 따로 둔다.
@@ -196,18 +273,21 @@ function judge(
 export function buildReport(
 	items: StackItem[],
 	data: StackData,
-	catalog: Pick<StackCatalog, 'products'>
+	catalog: Pick<StackCatalog, 'products'>,
+	checks: LibraryChecks = new Map()
 ): StackReport {
 	const products = new Map(catalog.products.map((product) => [product.slug, product]));
-	const rows = new Map<string, StackRow>();
+	const rows = new Map<string, ListedRow>();
+	const libraries: LibraryRow[] = [];
 	const unknown = new Map<string, UnknownRow>();
 	const unregistered: UnregisteredRow[] = [];
 
 	for (const item of items) {
 		const judged = judge(item, item.slug ? products.get(item.slug) : undefined, data);
 		if (!judged) {
-			const { id, name, source, written, files } = item;
-			unregistered.push({ ids: [id], name, ...(source ? { source } : {}), written, files });
+			const row = judgeUnregistered(item, checks);
+			if ('stats' in row) libraries.push(row);
+			else unregistered.push(row);
 		} else if ('entry' in judged) {
 			const key = `${judged.product.slug}\n${judged.entry.version}`;
 			const same = rows.get(key);
@@ -221,7 +301,7 @@ export function buildReport(
 		}
 	}
 	return {
-		rows: [...rows.values()].toSorted(compareRows),
+		rows: [...rows.values(), ...libraries].toSorted(compareRows),
 		// 버전만 고르면 확인할 수 있는 것을 앞에 둔다.
 		unknown: [...unknown.values()].toSorted(
 			(a, b) => Number(isPickable(b)) - Number(isPickable(a))
@@ -249,5 +329,8 @@ export function filterByStatus(rows: StackRow[], status: StatusFilter): StackRow
 /** 그 제품에서 이미 목록에 있는 버전. 같은 버전을 두 번 넣지 않게 한다. */
 export const versionsInUse = (report: StackReport, slug: string): Set<string> =>
 	new Set(
-		report.rows.filter(({ product }) => product.slug === slug).map(({ entry }) => entry.version)
+		report.rows
+			.filter(isListed)
+			.filter(({ product }) => product.slug === slug)
+			.map(({ version }) => version)
 	);

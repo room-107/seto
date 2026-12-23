@@ -17,6 +17,18 @@
 
 	const m = useMessages();
 
+	const reasonOf = ({ reason, detail }: UnregisteredRow) => {
+		switch (reason) {
+			case 'notLibrary':
+			case 'waiting':
+			case 'unpublished':
+			case 'failed':
+				return m.check.unregistered.reasons[reason];
+			default:
+				return m.check.unknown.reasons[reason](detail);
+		}
+	};
+
 	/** 공유받은 목록에는 파일 이름이 없다. */
 	const hasFiles = $derived(rows.some(({ files }) => files.length));
 </script>
@@ -32,7 +44,8 @@
 				<tr>
 					<th class="name">{m.check.stack}</th>
 					<th class="written">{m.check.columns.written}</th>
-					{#if hasFiles}<th>{m.check.columns.files}</th>{/if}
+					<th>{m.check.columns.reason}</th>
+					{#if hasFiles}<th class="files">{m.check.columns.files}</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
@@ -41,11 +54,15 @@
 						<td>
 							<StackName>
 								<b>{@render breakable(row.name)}</b>
-								{#snippet detail()}{sourceText(row.source, m)}{/snippet}
+								{#snippet detail()}
+									{sourceText(row.source, m)}
+									{#if hasFiles}<span class="inline-files">{filesText(row.files, m)}</span>{/if}
+								{/snippet}
 							</StackName>
 						</td>
 						<td class="strong">{row.written || '-'}</td>
-						{#if hasFiles}<td>{filesText(row.files, m)}</td>{/if}
+						<td>{reasonOf(row)}</td>
+						{#if hasFiles}<td class="files">{filesText(row.files, m)}</td>{/if}
 					</tr>
 				{/each}
 			</tbody>
@@ -60,10 +77,33 @@
 	}
 
 	.name {
-		width: 46%;
+		width: 36%;
 	}
 
 	.written {
-		width: 22%;
+		width: 16%;
+	}
+
+	.inline-files {
+		display: none;
+	}
+
+	/* 좁은 화면에서는 찾은 파일을 이름 아래에 적는다. */
+	@media (max-width: 760px) {
+		.name {
+			width: 46%;
+		}
+
+		.written {
+			width: 24%;
+		}
+
+		.files {
+			display: none;
+		}
+
+		.inline-files {
+			display: block;
+		}
 	}
 </style>

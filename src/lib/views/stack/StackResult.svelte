@@ -1,11 +1,11 @@
 <!-- 점검한 결과. 내 스택과 공유받은 스택이 같은 화면을 쓰고, 공유받은 것은 고칠 수 없다. -->
 <script lang="ts" module>
-	import type { StackRow, UnknownRow } from '#lib/stack/report.ts';
+	import type { ListedRow, UnknownRow } from '#lib/stack/report.ts';
 
 	/** 내 스택에서만 할 수 있는 일. 결과를 바꾼 뒤 돌아온다. */
 	export type StackActions = {
-		pick: (row: StackRow | UnknownRow, version: string) => void;
-		remove: (row: StackRow) => void;
+		pick: (row: ListedRow | UnknownRow, version: string) => void;
+		remove: (row: ListedRow) => void;
 		openAdd: () => void;
 	};
 </script>
@@ -33,15 +33,18 @@
 	import {
 		filterByKind,
 		filterByStatus,
+		isListed,
 		isServer,
 		versionsInUse,
 		type StackData,
-		type StackReport
+		type StackReport,
+		type StackRow
 	} from '#lib/stack/report.ts';
 	import { encodeShare } from '#lib/stack/share.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
 	import type { TranslatedTexts } from '#lib/view/localize.ts';
 	import type { CheckQuery, QueryPatch } from '#lib/view/query.ts';
+	import LibraryListDialog from './LibraryListDialog.svelte';
 	import ShareDialog from './ShareDialog.svelte';
 	import StackListDialog from './StackListDialog.svelte';
 	import StackTable from './StackTable.svelte';
@@ -63,6 +66,10 @@
 		notes?: string[];
 		/** 취약점 데이터를 받지 못한 스택이 있을 때 다시 받는다. */
 		onretry: () => void;
+		/** OSV에서 확인하고 있는 라이브러리 수. */
+		pending: number;
+		/** 등록되지 않은 라이브러리의 이름과 버전을 OSV에 보내 확인한다. 부르기 전에 무엇을 보내는지 알린다. */
+		onask: () => Promise<void>;
 		/** 방금 바꾼 스택. */
 		fresh?: string;
 		/** 없으면 공유받은 결과다. */
@@ -81,6 +88,8 @@
 		read = [],
 		notes = [],
 		onretry,
+		pending,
+		onask,
 		fresh,
 		actions,
 		attachTitle
@@ -100,6 +109,22 @@
 		Boolean(actions) && report.unknown.some(({ candidates }) => candidates?.length)
 	);
 	const unavailable = $derived(report.unknown.some(({ reason }) => reason === 'unavailable'));
+
+	const askable = $derived(
+		report.unregistered.flatMap(({ library, reason }) =>
+			library && reason === 'waiting' ? [library] : []
+		)
+	);
+	const failed = $derived(report.unregistered.filter(({ reason }) => reason === 'failed').length);
+	const checked = $derived(report.rows.filter((row) => !isListed(row)).length);
+	/** 이름과 버전이 가는 곳. 걸린 것이 없으면 공개된 버전인지도 묻는다. */
+	const places = $derived(
+		new Intl.ListFormat(lang).format([
+			'OSV',
+			...(askable.some(({ source }) => source !== 'packagist') ? ['deps.dev'] : []),
+			...(askable.some(({ source }) => source === 'packagist') ? ['Packagist'] : [])
+		])
+	);
 
 	const statusOptions = $derived<SegmentOption<typeof status>[]>(
 		(
@@ -124,8 +149,10 @@
 	let listing = $state(false);
 	let openedId = $state('');
 	const opened = $derived(report.rows.find(({ ids }) => ids.includes(openedId)));
+	const openedListed = $derived(opened && isListed(opened) ? opened : undefined);
+	const openedLibrary = $derived(opened && !isListed(opened) ? opened : undefined);
 	const openedData = $derived.by(() => {
-		const found = opened ? data.get(opened.product.slug) : undefined;
+		const found = openedListed ? data.get(openedListed.product.slug) : undefined;
 		return found === 'failed' ? undefined : found;
 	});
 
@@ -158,7 +185,7 @@
 		return row;
 	}
 
-	async function changeVersion(row: StackRow, version: string) {
+	async function changeVersion(row: ListedRow, version: string) {
 		const [id] = row.editable?.ids ?? row.ids;
 		actions?.pick(row, version);
 		await tick();
@@ -188,12 +215,27 @@
 		notice?.show(m.check.notices.moved(row.name, version));
 	}
 
-	async function remove(row: StackRow) {
+	async function remove(row: ListedRow) {
 		actions?.remove(row);
 		await tick();
 		if (status && !filterByStatus(inKind, status).length) onpatch({ status: '' });
 		focusAdd();
 		notice?.show(m.check.removeItem(row.product.name, row.entry.version));
+	}
+
+	/** 확인한 줄이 위 표로 옮겨 가도 보던 자리를 지키고, 사라진 버튼 대신 남은 목록에 초점을 둔다. */
+	async function ask() {
+		const panel = find('#unknown');
+		const bottom = panel?.getBoundingClientRect().bottom;
+		focusAt(find('#unregistered'));
+		await onask();
+		await tick();
+		if (bottom !== undefined && panel?.isConnected) {
+			scrollBy(0, panel.getBoundingClientRect().bottom - bottom);
+		}
+		if (document.activeElement === document.body || document.activeElement?.id === 'unregistered') {
+			focusAt(find('#unregistered button') ?? find('h1'));
+		}
 	}
 
 	function goToUnknown() {
@@ -235,6 +277,7 @@
 						</Button>
 					{/if}
 					{@render unregistered()}
+					{#if pending}<span>{m.check.osv.pending(pending)}</span>{/if}
 					{#if read.length}
 						<Tooltip>
 							{@render units(m.check.result.filesRead, read.length)}
@@ -250,6 +293,12 @@
 					<p class="note">
 						{m.check.notes.unavailable}
 						<Button variant="text" onclick={onretry}>{m.package.retry}</Button>
+					</p>
+				{/if}
+				{#if failed && !pending}
+					<p class="note">
+						{m.check.osv.failed(failed)}
+						<Button variant="text" onclick={() => void onask()}>{m.package.retry}</Button>
 					</p>
 				{/if}
 			</div>
@@ -332,18 +381,33 @@
 				/>
 			{/if}
 			{#if report.unregistered.length}
-				<div class={['folded', { alone: !report.unknown.length }]}>{@render unregistered()}</div>
+				<div
+					id="unregistered"
+					class={['folded', { alone: !report.unknown.length }]}
+					tabindex="-1"
+				>
+					{@render unregistered()}
+					{#if askable.length && !pending}
+						<Button onclick={() => void ask()}>{m.check.osv.ask}</Button>
+						<span>{m.check.osv.consent(askable.length, places)}</span>
+					{/if}
+				</div>
 			{/if}
 		</Panel>
 	{/if}
 </div>
 
+<p class="sr-only" role="status">
+	{pending ? m.check.osv.pending(pending) : checked ? m.check.osv.done(checked) : ''}
+</p>
+
 <StackListDialog
-	row={opened}
+	row={openedListed}
 	data={openedData}
 	{textsOf}
 	onclose={() => (openedId = '')}
 />
+<LibraryListDialog row={openedLibrary} onclose={() => (openedId = '')} />
 <UnregisteredDialog
 	open={listing}
 	rows={report.unregistered}
@@ -366,7 +430,8 @@
 	}
 
 	h1:focus,
-	#unknown-title:focus {
+	#unknown-title:focus,
+	#unregistered:focus {
 		outline: 0;
 	}
 
@@ -400,6 +465,14 @@
 	.result :global(.table-scroll:last-child) {
 		margin-bottom: calc(-1 * var(--panel-padding-block));
 		border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+	}
+
+	.folded {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
+		color: var(--color-text-muted);
 	}
 
 	.folded:not(.alone) {

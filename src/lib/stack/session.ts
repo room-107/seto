@@ -19,7 +19,16 @@ export type StackSession = {
 	truncated: boolean;
 	/** 한도를 넘어 결과에서 뺀 스택 수. */
 	dropped: number;
+	/** 등록되지 않은 라이브러리의 이름과 버전을 OSV에 보내도 된다고 했다. */
+	asked?: true;
 };
+
+/**
+ * 등록되지 않은 라이브러리를 묻지 않고 OSV에 보내도 되는지. 공개 저장소의 것은 이미 공개된 이름이고,
+ * 올린 파일에는 회사 안의 이름이 있을 수 있어 사용자가 누른 뒤에만 보낸다.
+ */
+export const maySend = ({ origin, asked }: StackSession): boolean =>
+	origin === 'repository' || asked === true;
 
 export const emptySession = (): StackSession => ({
 	origin: 'hand',

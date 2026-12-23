@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { KnownSeverity, PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
 import type { StackCatalog, StackProduct } from './catalog.ts';
 import { slugsOf, toItems, type StackItem } from './items.ts';
+import { librariesToCheck, libraryKey, type LibraryChecks } from './libraries.ts';
 import {
 	buildReport,
 	filterByKind,
 	filterByStatus,
+	isListed,
 	versionsInUse,
 	type StackData
 } from './report.ts';
@@ -107,7 +109,7 @@ const declared = (
 
 const reportOf = (...list: Declared[]) => buildReport(toItems(list, catalog).items, data, catalog);
 const names = (report: ReturnType<typeof reportOf>) =>
-	report.rows.map((row) => `${row.product.slug} ${row.entry.version}`);
+	report.rows.map((row) => `${isListed(row) ? row.product.slug : row.name} ${row.version}`);
 
 describe('toItems', () => {
 	it('같은 제품의 같은 버전은 파일을 모아 한 줄로 묶는다', () => {
@@ -176,8 +178,10 @@ describe('buildReport', () => {
 			)
 		};
 		const { items } = toItems([declared('npm', 'kit', '1.0.0')], catalog);
-		expect(buildReport(items, data, catalog).rows[0].modulesAfter).toBe(0);
-		expect(buildReport(items, new Map([['kit', moved]]), catalog).rows[0].modulesAfter).toBe(1);
+		expect(buildReport(items, data, catalog).rows).toMatchObject([{ modulesAfter: 0 }]);
+		expect(buildReport(items, new Map([['kit', moved]]), catalog).rows).toMatchObject([
+			{ modulesAfter: 1 }
+		]);
 	});
 
 	it('고를 버전이 모두 지원이 끝난 계열이면 알린다', () => {
@@ -198,7 +202,7 @@ describe('buildReport', () => {
 			declared('docker', 'store', '9.6')
 		);
 		const versions = (status: 'affected' | 'clean') =>
-			filterByStatus(rows, status).map(({ entry }) => entry.version);
+			filterByStatus(rows, status).map(({ version }) => version);
 		expect(versions('affected')).toEqual(['2.0.0']);
 		expect(versions('clean')).toEqual(['1.1.0']);
 		expect(filterByKind(rows, 'server')).toHaveLength(1);
@@ -264,6 +268,77 @@ describe('buildReport', () => {
 	it('이미 있는 버전을 알려 준다', () => {
 		const report = reportOf(declared('npm', 'kit', '1.0.0'), declared('npm', 'kit', '2.0.0'));
 		expect([...versionsInUse(report, 'kit')].toSorted()).toEqual(['1.0.0', '2.0.0']);
+	});
+});
+
+describe('등록되지 않은 라이브러리', () => {
+	const { items } = toItems(
+		[
+			declared('npm', 'kit', '1.0.0'),
+			declared('npm', 'bad', '1.0.0'),
+			declared('npm', 'good', '2.0.0'),
+			declared('npm', 'inside', '3.0.0'),
+			declared('npm', 'broken', '4.0.0'),
+			declared('npm', 'later', '5.0.0'),
+			declared('npm', 'loose', '^6.0.0', { kind: 'open', reason: 'range' }),
+			declared('docker', 'some/image', '7')
+		],
+		catalog
+	);
+	const key = (name: string, version: string) => libraryKey({ source: 'npm', name, version });
+	const checks: LibraryChecks = new Map([
+		[
+			key('bad', '1.0.0'),
+			{ status: 'affected', vulnerabilities: [vulnerability('CVE-9', 'critical')], safe: '1.0.1' }
+		],
+		[key('good', '2.0.0'), { status: 'clean' }],
+		[key('inside', '3.0.0'), { status: 'unlisted' }],
+		[key('broken', '4.0.0'), { status: 'failed' }]
+	]);
+
+	it('버전이 하나로 정해진 라이브러리만 묻고, 등록된 제품과 이미지는 묻지 않는다', () => {
+		const names = (list: ReturnType<typeof librariesToCheck>) => list.map(({ name }) => name);
+		expect(names(librariesToCheck(items, new Map()))).toEqual([
+			'bad',
+			'good',
+			'inside',
+			'broken',
+			'later'
+		]);
+		// 답을 받은 것은 다시 묻지 않고, 실패한 것은 다시 묻는다.
+		expect(names(librariesToCheck(items, checks))).toEqual(['broken', 'later']);
+	});
+
+	it('확인한 것만 위 표에 넣고, 확인하지 못한 것은 까닭과 함께 남긴다', () => {
+		const report = buildReport(items, data, catalog, checks);
+		expect(report.rows.filter((row) => !isListed(row))).toMatchObject([
+			{ name: 'bad', version: '1.0.0', safe: '1.0.1', stats: { top: 'critical' } },
+			{ name: 'good', version: '2.0.0', vulnerabilities: [] }
+		]);
+		expect(filterByStatus(report.rows, 'clean').map(({ name }) => name)).toEqual(['good']);
+		expect(filterByKind(report.rows, 'server')).toEqual([]);
+		expect(report.unregistered.map(({ name, reason }) => [name, reason])).toEqual([
+			['broken', 'failed'],
+			['inside', 'unpublished'],
+			['later', 'waiting'],
+			['loose', 'range'],
+			['some/image', 'notLibrary']
+		]);
+		const counted = [...report.rows, ...report.unknown, ...report.unregistered];
+		expect(counted.flatMap(({ ids }) => ids)).toHaveLength(items.length);
+	});
+
+	it('링크로 받은 쪽도 정확한 버전을 알아 같은 것을 물을 수 있다', () => {
+		const link = encodeShare(buildReport(items, data, catalog, checks));
+		const shared = decodeShare(`#${link}`, catalog);
+		expect(shared?.incomplete).toBe(false);
+		const asked = (list: StackItem[]) =>
+			librariesToCheck(list, new Map()).map(libraryKey).toSorted();
+		expect(asked(shared?.items ?? [])).toEqual(asked(items));
+		const { rows } = buildReport(shared?.items ?? [], data, catalog, checks);
+		expect(rows.map(({ name }) => name)).toEqual(
+			buildReport(items, data, catalog, checks).rows.map(({ name }) => name)
+		);
 	});
 });
 

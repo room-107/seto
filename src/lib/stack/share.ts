@@ -1,7 +1,8 @@
 import type { StackCatalog } from './catalog.ts';
 import type { StackItem } from './items.ts';
 import { LIMITS } from './limits.ts';
-import type { StackReport, UnknownRow } from './report.ts';
+import type { Library } from './libraries.ts';
+import { isListed, type StackReport, type UnknownRow } from './report.ts';
 import { OPEN_REASONS, type OpenReason, type Pin, type StackSource } from './types.ts';
 
 /**
@@ -52,9 +53,9 @@ const UNREGISTERED = 'unsupported';
 const readable = (written: string) => encode(WRITTEN.test(written) ? written : '-');
 
 export function encodeShare({ rows, unknown, unregistered }: StackReport): string {
-	const known = rows.map(
-		({ product, entry }) => `${encode(product.slug)}@${encode(entry.version)}`
-	);
+	const known = rows
+		.filter(isListed)
+		.map(({ product, entry }) => `${encode(product.slug)}@${encode(entry.version)}`);
 	const open = unknown
 		.filter((row) => !isWithheld(row))
 		.map(({ product, source, name, written, reason, detail }) => {
@@ -65,12 +66,18 @@ export function encodeShare({ rows, unknown, unregistered }: StackReport): strin
 				detail !== undefined && DETAIL.test(detail) ? `${reason}.${encode(detail)}` : reason;
 			return `${encode(subject)}@${reason === 'direct' ? '-' : readable(written)}~${why}`;
 		});
-	const others = unregistered
+	// OSV에서 확인한 줄도 넣는다. 받는 사람이 그때의 답으로 다시 확인한다.
+	const others = [
+		...rows.flatMap((row) => (isListed(row) ? [] : { ...row, written: row.version })),
+		...unregistered
+	]
 		.filter(({ name }) => NAME.test(name))
-		.map(
-			({ source, name, written }) =>
-				`${encode(`${source ?? 'npm'}:${name}`)}@${readable(written)}~${UNREGISTERED}`
-		);
+		.map((row) => {
+			const source = row.library?.source ?? ('source' in row ? row.source : undefined) ?? 'npm';
+			const version = row.library?.version;
+			const exact = version && DETAIL.test(version) ? `.${encode(version)}` : '';
+			return `${encode(`${source}:${row.name}`)}@${readable(row.written)}~${UNREGISTERED}${exact}`;
+		});
 	const unchecked = [...open, ...others];
 	return [
 		`v=${VERSION}`,
@@ -119,7 +126,7 @@ const RETRIED: ReadonlySet<OpenReason> = new Set<OpenReason>(['series', 'floatin
 function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem | undefined {
 	const [body, why = ''] = text.split('~');
 	const [reasonText, ...rest] = why.split('.');
-	// 등록되지 않은 것은 정확한 버전을 모르는 것으로만 읽는다.
+	// 등록되지 않은 것은 정확한 버전이 적혀 있지 않으면 버전을 모르는 것으로 읽는다.
 	const reason =
 		reasonText === UNREGISTERED ? 'series' : OPEN_REASONS.find((known) => known === reasonText);
 	const detail = rest.length ? decode(rest.join('.')) : undefined;
@@ -130,11 +137,15 @@ function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem
 	const colon = subject.indexOf(':');
 	const source = colon > 0 ? subject.slice(0, colon) : '';
 	// 버전이 적혀 있던 것은 그사이 목록에 생겼을 수 있어 다시 찾아본다.
-	const pin: Pin =
-		RETRIED.has(reason) && reasonText !== UNREGISTERED
+	const pinOf = (): Pin => {
+		if (reasonText === UNREGISTERED) {
+			return detail === undefined ? { kind: 'open', reason } : { kind: 'version', version: detail };
+		}
+		return RETRIED.has(reason)
 			? { kind: 'tag', tag: written }
 			: { kind: 'open', reason, ...(detail === undefined ? {} : { detail }) };
-	const base = { id, origin: 'file' as const, written, pin, files: [] };
+	};
+	const base = { id, origin: 'file' as const, written, pin: pinOf(), files: [] };
 	if (!isSource(source)) return { ...base, name: subject, slug: subject };
 	const name = subject.slice(colon + 1);
 	const names = catalog.members[source];

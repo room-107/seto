@@ -424,7 +424,24 @@ export const en: Messages = {
 		unregistered: {
 			title: 'Stacks not listed yet',
 			count: (count) => `${count} ${plural(count, 'stack', 'stacks')} not listed yet`,
-			lead: 'SETO does not list these yet, so they were not checked for vulnerabilities or included in the counts.'
+			lead: 'SETO does not list these yet, so they were not checked for vulnerabilities or included in the counts.',
+			reasons: {
+				notLibrary: 'Not a library, so it cannot be checked',
+				waiting: 'Not checked yet',
+				unpublished: 'Could not confirm that this version is public',
+				failed: 'The request failed'
+			}
+		},
+		osv: {
+			source: (registry) => `${registry} · Checked with OSV`,
+			ask: 'Check with OSV',
+			consent: (count, places) =>
+				`This sends the ${plural(count, 'name and version', 'names and versions')} of ${count} ${plural(count, 'library', 'libraries')} to ${places}.`,
+			pending: (count) => `Checking ${count} ${plural(count, 'library', 'libraries')} with OSV`,
+			done: (count) => `Checked ${count} ${plural(count, 'library', 'libraries')} with OSV.`,
+			failed: (count) =>
+				`${count} ${plural(count, 'library', 'libraries')} could not be checked with OSV.`,
+			listLead: 'Checked directly with OSV. EPSS and known exploitation were not checked.'
 		},
 		notices: {
 			moved: (name, version) => `${name} ${version} has been added to the table above.`,
