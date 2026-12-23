@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -15,6 +16,12 @@
 
 	const query = $derived(readCheckQuery(browser ? page.url.searchParams : NO_PARAMS));
 	const hash = $derived(browser ? page.url.hash : '');
+
+	/**
+	 * 미리 만든 화면은 빈 입력 화면이다. 결과나 공유 링크로 열었을 때만 다시 그린다.
+	 * 입력 화면은 그대로 이어받아, 스크립트가 늦게 와도 그사이 친 주소가 남는다.
+	 */
+	const redrawn = browser && untrack(() => query.result || hash !== '');
 
 	function patch(change: QueryPatch) {
 		const { pathname, searchParams } = page.url;
@@ -40,8 +47,7 @@
 	}}
 />
 
-<!-- 미리 만든 화면은 빈 입력 화면이다. 브라우저에서는 주소에 맞는 화면을 다시 그린다. -->
-{#if browser}
+{#if redrawn}
 	<StackView {hash} {query} onpatch={patch} />
 {:else}
 	<StackView {hash} {query} onpatch={patch} />

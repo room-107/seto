@@ -89,8 +89,7 @@
 			aria-label={m.check.repository}
 			aria-invalid={addressProblem ? 'true' : undefined}
 			aria-describedby={addressProblem ? `${id}-problem` : undefined}
-			value={address}
-			oninput={(event) => onaddress(event.currentTarget.value)}
+			bind:value={() => address, onaddress}
 			{@attach focusOn('address')}
 		/>
 		<Button type="submit">{m.check.submit}</Button>
