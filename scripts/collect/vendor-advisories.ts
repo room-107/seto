@@ -5,6 +5,7 @@ import { cvesFixedAfter, namesNoRuntimeVersion, type DotnetRelease } from '#lib/
 import { pep440Scheme } from '#lib/versions/pep440.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { fetchRecord } from './cve-list.ts';
+import { loadRepositoryAdvisories } from './github-advisories.ts';
 import { githubHeaders, request, requestJson } from './http.ts';
 import { loadMariaDbAdvisories } from './mariadb-advisories.ts';
 import { mysqlAffected } from './mysql-advisories.ts';
@@ -15,6 +16,7 @@ import { loadOracleJava } from './oracle-java.ts';
 import { affectedBeforeRedisFix, loadRedisFixes } from './redis-advisories.ts';
 import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
 import { loadRustsecAdvisories } from './rustsec.ts';
+import { isTomcatAffected, loadTomcatAdvisories } from './tomcat-advisories.ts';
 
 /**
  * 제조사 보안 공지가 그 버전에 해당한다고 적은 CVE. 수집한 표를 검증하는 데만 쓴다.
@@ -94,35 +96,6 @@ const oracleDatabase: Reader = async (version, scheme) => [
 			: []
 	))
 ];
-
-type GithubAdvisory = {
-	cve_id: string | null;
-	html_url: string;
-	withdrawn_at: string | null;
-	vulnerabilities:
-		| { package: { name: string | null } | null; vulnerable_version_range: string | null }[]
-		| null;
-};
-
-const repositoryAdvisories = new Map<string, Promise<GithubAdvisory[]>>();
-
-/** 저장소가 GitHub에 올린 보안 공지 전부. */
-export function loadRepositoryAdvisories(repository: string): Promise<GithubAdvisory[]> {
-	let loading = repositoryAdvisories.get(repository);
-	if (!loading) {
-		loading = (async () => {
-			const all: GithubAdvisory[] = [];
-			for (let page = 1; ; page++) {
-				const url = `https://api.github.com/repos/${repository}/security-advisories?per_page=100&page=${page}`;
-				const batch = (await (await request(url, { headers: githubHeaders })).json()) as GithubAdvisory[];
-				all.push(...batch);
-				if (batch.length < 100) return all;
-			}
-		})();
-		repositoryAdvisories.set(repository, loading);
-	}
-	return loading;
-}
 
 /**
  * GitHub 보안 공지의 범위는 `< 8.2.37` 또는 `>= 8.3.0, < 8.3.38` 꼴이다.
@@ -335,7 +308,17 @@ export async function isOutsideAdvisoryScope(
 	return !matches.some((match) => /:microsoft:(\.net|\.net_core|asp\.net_core):/.test(match.criteria));
 }
 
+/** 수집과 같은 공지에서 대상 버전을 직접 판정하여 저장된 범위와 맞춰 본다. */
+const tomcat: Reader = async (version, scheme) => [
+	...new Set(
+		(await loadTomcatAdvisories())
+			.filter((advisory) => isTomcatAffected(version, advisory, scheme))
+			.map(({ id }) => id)
+	)
+];
+
 const READERS: Record<string, Reader> = {
+	'Apache Tomcat': tomcat,
 	'.NET': dotnet,
 	PostgreSQL: postgresql,
 	nginx,
@@ -359,6 +342,8 @@ export async function knownVendorIds(name: string): Promise<Set<string> | undefi
 	if (name === 'Python' && pythonAdvisories) {
 		return new Set((await pythonAdvisories).map(({ id }) => id));
 	}
+	// CVE 기록에서 보충한 번호는 목록에 아직 없다.
+	if (name === 'Node.js') return new Set((await loadNodeCore()).flatMap((entry) => entry.cve ?? []));
 	if (name === 'Rust') return rustIds;
 	if (name === 'Redis') return redisIds;
 	// JDK에 같이 든 라이브러리(libpng, Little CMS)의 취약점은 Oracle이 번호를 내지 않아 Oracle 기록에 없다.

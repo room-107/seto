@@ -8,6 +8,7 @@ import {
 	pickMetric,
 	recordMetrics,
 	weaknessesOf,
+	type CveAffected,
 	type CveRecord
 } from './cve-list.ts';
 import type { EpssScores } from './epss.ts';
@@ -42,18 +43,21 @@ function advisoryIds(record: CveRecord): string[] {
 	return [...new Set(ids.map((id) => `GHSA${id.slice(4).toLowerCase()}`))].sort();
 }
 
-/** 기록 하나를 취약점으로 바꾼다. 이 패키지의 것이 아니거나, 이미 아는 것이거나, 범위를 다 읽지 못하면 없다. */
+/**
+ * 기록 하나를 취약점으로 바꾼다. 이 패키지의 것이 아니거나, 이미 아는 것이거나, 범위를 다 읽지 못하면 없다.
+ * matches는 기록의 어느 항목이 이 패키지인지 가린다. 기본은 패키지 주소가 정확히 맞는 것이다.
+ */
 export function toUnreviewed(
 	id: string,
 	record: CveRecord | undefined,
 	query: Omit<UnreviewedQuery, 'known' | 'carried'>,
-	knownIds: ReadonlySet<string>
+	knownIds: ReadonlySet<string>,
+	matches: (entry: CveAffected) => boolean = (entry) =>
+		refersToPackage(entry, query.ecosystem, query.name)
 ): Vulnerability | undefined {
 	if (!record || record.cveMetadata.state !== 'PUBLISHED') return undefined;
 	const { cna } = record.containers;
-	const entries = (cna.affected ?? []).filter((entry) =>
-		refersToPackage(entry, query.ecosystem, query.name)
-	);
+	const entries = (cna.affected ?? []).filter(matches);
 	if (!entries.length) return undefined;
 	const aliases = advisoryIds(record);
 	if (aliases.some((alias) => knownIds.has(alias))) return undefined;

@@ -19,34 +19,56 @@ import { withFamily } from './family.ts';
 import type { EpssScores } from './epss.ts';
 import type { KevCatalog } from './kev.ts';
 import { carriedIds, loadUnreviewed } from './unreviewed.ts';
+import { foldSupplements, withVendorRanges } from './vendor-ranges.ts';
+import { loadVendorSupplement } from './vendor-supplement.ts';
 
 /** 모든 패키지가 같이 쓰는 보조 자료. 실행마다 한 번 받는다. */
 export type SharedSources = { epss: EpssScores; kev: KevCatalog; cweNames: CweNames };
 
-/** 한 패키지의 취약점. 출처가 아직 검토하지 않은 것은 CVE 공식 기록에서 보충한다. */
+/** 한 패키지의 취약점. 출처가 아직 검토하지 않은 것은 CVE 공식 기록과 제조사 공지에서 보충한다. */
 async function loadVulnerabilities(
 	name: string,
 	target: Target,
 	ecosystem: Ecosystem,
 	sources: SharedSources,
-	previous: PackageData | undefined
+	previous: PackageData | undefined,
+	releases: Promise<ReleaseList>
 ): Promise<Vulnerability[]> {
 	const known = await ecosystem.loadVulnerabilities(name, sources.epss);
 	// 데이터베이스와 언어는 처음부터 CVE 공식 기록이나 제조사 목록으로 만든다.
 	if (target.ecosystem === 'db') return known;
+	const scheme = ecosystem.scheme(name);
 	const unreviewed = await loadUnreviewed({
 		ecosystem: target.ecosystem,
 		name,
-		scheme: ecosystem.scheme(name),
+		scheme,
 		known,
 		carried: carriedIds(previous, name, target.name),
 		epss: sources.epss
 	});
-	if (!unreviewed.length) return known;
-	console.log(`${name}: 출처 검토 전인 취약점 ${unreviewed.length}건을 CVE 기록에서 보충`);
-	return [...known, ...unreviewed].sort(
-		(a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id)
+	const vendor = await loadVendorSupplement(
+		target,
+		name,
+		scheme,
+		[...known, ...unreviewed],
+		sources.epss
 	);
+	const supplemented = unreviewed.length + vendor.length > 0;
+	if (supplemented) {
+		console.log(
+			`${name}: 출처 검토 전인 취약점을 CVE 기록에서 ${unreviewed.length}건, 제조사 공지에서 ${vendor.length}건 보충`
+		);
+	}
+	const all = supplemented
+		? [...known, ...unreviewed, ...vendor].sort(
+				(a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id)
+			)
+		: known;
+	if (!target.vendor) return all;
+	const published = (await releases).releases
+		.map((release) => scheme.normalize(release.version))
+		.filter((version) => version !== undefined);
+	return withVendorRanges(target, name, scheme, all, published);
 }
 
 /** 출처가 주지 않는 정보를 붙인다. 실제 공격 목록(KEV)은 CVE 번호로, 약점 이름은 CWE 번호로 찾는다. */
@@ -113,9 +135,10 @@ async function loadRelated(
 	sources: SharedSources,
 	previous: PackageData | undefined
 ): Promise<BuiltRelated> {
+	const releases = ecosystem.listReleases(name);
 	const [list, loaded] = await Promise.all([
-		ecosystem.listReleases(name),
-		loadVulnerabilities(name, target, ecosystem, sources, previous)
+		releases,
+		loadVulnerabilities(name, target, ecosystem, sources, previous, releases)
 	]);
 	const scheme = ecosystem.scheme(name);
 	const rows = toRows(list, scheme);
@@ -167,16 +190,27 @@ export async function buildPackage(
 	const scheme = ecosystem.scheme(target.name);
 	const loadAll = (names: string[] = []) =>
 		Promise.all(names.map((name) => loadRelated(name, target, ecosystem, sources, previous)));
-	const [ownList, loaded, lifecycle, loadedRelated, family] = await Promise.all([
-		ecosystem.listReleases(target.name),
-		loadVulnerabilities(target.name, target, ecosystem, sources, previous),
+	const releases = ecosystem.listReleases(target.name);
+	const [ownList, loaded, lifecycle, loadedRelated, loadedFamily] = await Promise.all([
+		releases,
+		loadVulnerabilities(target.name, target, ecosystem, sources, previous, releases),
 		ecosystem.endOfLife?.(target.name),
 		loadAll(target.related),
 		loadAll(target.family)
 	]);
-	const own = loaded.map((vulnerability) => enrich(vulnerability, sources));
-	const list = withFamily(target.name, ownList, family, scheme);
+	const list = withFamily(target.name, ownList, loadedFamily, scheme);
 	const rows = toRows(list, scheme);
+	const [ownFolded, ...familyFolded] = foldSupplements(
+		[loaded, ...loadedFamily.map((pkg) => pkg.vulnerabilities)],
+		rows.map((row) => row.normalized).filter((version) => !scheme.isPrerelease(version)),
+		scheme,
+		target.vendor?.some((source) => source.kind === 'spring') ?? false
+	);
+	const own = ownFolded.map((vulnerability) => enrich(vulnerability, sources));
+	const family = loadedFamily.map((pkg, index) => ({
+		...pkg,
+		vulnerabilities: familyFolded[index]
+	}));
 	const latest = latestStable(rows, list, scheme);
 	if (!latest) throw new Error(`${target.name}: 정식 버전이 없다`);
 

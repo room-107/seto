@@ -22,6 +22,7 @@ import type { Ecosystem, Release } from '../ecosystem.ts';
 import {
 	CVSS_SEVERITIES,
 	fetchRecord,
+	isPublishedCve,
 	pickMetric,
 	recordMetrics,
 	weaknessesOf,
@@ -30,22 +31,28 @@ import {
 	type CvssMetric
 } from '../cve-list.ts';
 import { loadDotnetAnnouncements, type Advisory } from '../dotnet-announcements.ts';
+import { loadRepositoryAdvisories } from '../github-advisories.ts';
 import { requestJson } from '../http.ts';
 import { loadMariaDbAdvisories, MARIADB_CVES, mariaDbAffected } from '../mariadb-advisories.ts';
-import { isNodeAffected, loadNodeCore } from '../node-core.ts';
+import { isNodeAffected, loadNodeCore, nodeRecordRanges } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { loadOpenjdkAdvisories, openjdkAdvisoryUrl } from '../openjdk.ts';
 import { listOracleReleases, loadOracleDatabaseAdvisories, oracleDatabaseRanges } from '../oracle-database.ts';
+import { asPhp, loadPhpChangelog } from '../php-advisories.ts';
+import { loadRedisReleases, redisSecurityFixes } from '../redis-advisories.ts';
 import { pickReferences } from '../references.ts';
+import { fromReleaseFix } from '../release-fixes.ts';
 import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { loadRustsecAdvisories } from '../rustsec.ts';
 import { excerpt, firstSentence } from '../text.ts';
+import { isTomcatAffected, loadTomcatAdvisories, TOMCAT_ARTIFACT } from '../tomcat-advisories.ts';
+import { fromGithubAdvisory } from '../vendor-supplement.ts';
 import {
 	isOutsideAdvisoryScope,
 	knownVendorIds,
-	loadRepositoryAdvisories,
 	queryVendorAdvisories
 } from '../vendor-advisories.ts';
+import { maven } from './maven.ts';
 
 /**
  * 데이터베이스·서버. CVE 번호는 NVD에서 찾고, 영향 버전은 CVE 공식 기록(cvelistV5)에서
@@ -365,6 +372,40 @@ type FeedItem = {
 	affects: (version: string) => boolean;
 };
 
+/** 목록에 아직 없는 Node.js 취약점. CVE 기록이 고친 버전까지 적은 것만 쓴다. */
+async function unlistedNodeItems(
+	source: DbSource,
+	scheme: VersionScheme,
+	listed: ReadonlySet<string>
+): Promise<FeedItem[]> {
+	const ids = new Set<string>();
+	for (const { source: sourceIdentifier, keyword } of source.cnas) {
+		const found = await searchNvd({
+			sourceIdentifier,
+			...(keyword ? { keywordSearch: keyword } : {})
+		});
+		for (const { id } of found) if (!listed.has(id)) ids.add(id);
+	}
+	const items = await Promise.all(
+		[...ids].map(async (id): Promise<FeedItem | undefined> => {
+			const record = await fetchRecord(id);
+			const ranges = nodeRecordRanges(record, scheme);
+			if (!ranges) return undefined;
+			const urls = (record?.containers.cna.references ?? []).map((reference) => reference.url);
+			return {
+				id,
+				url: urls.find((url) => url.startsWith(`https://${source.advisoryHost}/`)),
+				affects: (version) => ranges.some((range) => inInterval(version, range, scheme))
+			};
+		})
+	);
+	const found = items.filter((item) => item !== undefined);
+	if (found.length) {
+		console.log(`Node.js: 목록에 아직 없는 취약점 ${found.length}건을 CVE 기록에서 보충`);
+	}
+	return found;
+}
+
 async function feedItems(
 	source: DbSource,
 	scheme: VersionScheme,
@@ -375,7 +416,7 @@ async function feedItems(
 		const entries = await loadNodeCore();
 		const unnumbered = entries.filter((entry) => !entry.cve?.length).length;
 		if (unnumbered) console.log(`${name}: CVE 번호가 없어 뺀 항목 ${unnumbered}건`);
-		return entries.flatMap((entry) =>
+		const listed = entries.flatMap((entry) =>
 			(entry.cve ?? []).map((id) => ({
 				id,
 				title: entry.description?.trim() || id,
@@ -385,6 +426,7 @@ async function feedItems(
 				affects: (version: string) => isNodeAffected(version, entry)
 			}))
 		);
+		return [...listed, ...(await unlistedNodeItems(source, scheme, new Set(listed.map(({ id }) => id))))];
 	}
 	if (source.feed === 'openjdk') {
 		const released = new Map(releases.map((release) => [release.version, release.released]));
@@ -405,6 +447,13 @@ async function feedItems(
 			date: advisory.date,
 			url: MARIADB_CVES,
 			affects: (version) => mariaDbAffected(version, advisory, scheme)
+		}));
+	}
+	if (source.feed === 'tomcat') {
+		return (await loadTomcatAdvisories()).map((advisory) => ({
+			id: advisory.id,
+			url: advisory.url,
+			affects: (version) => isTomcatAffected(version, advisory, scheme)
 		}));
 	}
 	if (source.feed === 'oracle-database') {
@@ -508,6 +557,39 @@ async function loadFromFeed(
 		.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
 }
 
+/** CVE 기록으로 찾을 수 없는 보안 수정. known에 있는 번호는 넣지 않는다. */
+async function loadReleaseFixes(
+	source: DbSource,
+	scheme: VersionScheme,
+	known: Vulnerability[],
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+): Promise<Vulnerability[]> {
+	if (!source.releaseFixes) return [];
+	const ids = new Set(known.map(({ id }) => id));
+	const advised =
+		source.releaseFixes === 'php'
+			? (await loadRepositoryAdvisories('php/php-src'))
+					.filter(({ cve_id }) => !ids.has(cve_id ?? ''))
+					.map((advisory) => fromGithubAdvisory(asPhp(advisory), 'php', scheme))
+					.filter((vulnerability) => vulnerability !== undefined)
+			: [];
+	for (const { id } of advised) ids.add(id);
+	const fixes =
+		source.releaseFixes === 'php'
+			? await loadPhpChangelog(scheme)
+			: redisSecurityFixes(await loadRedisReleases(), scheme);
+	const built = await Promise.all(
+		fixes
+			.filter(({ id }) => !ids.has(id))
+			.map(async (fix) => {
+				// Redis의 공개된 CVE가 표에 없으면 기록이 다른 제품을 가리킨 것이다.
+				const elsewhere = source.releaseFixes === 'redis' && (await isPublishedCve(fix.id));
+				return elsewhere ? undefined : fromReleaseFix(fix, scheme, epss);
+			})
+	);
+	return [...advised, ...built.filter((vulnerability) => vulnerability !== undefined)];
+}
+
 type ReleaseData = { versions: Record<string, { name: string; date: string }> };
 
 /** endoflife.date의 계열 목록. eol은 종료일이거나, 날짜 없이 끝났는지만 적은 참·거짓이다. */
@@ -535,6 +617,7 @@ export const db: Ecosystem = {
 	async listReleases(name) {
 		const source = sourceOf(name);
 		if (source.feed === 'oracle-database') return listOracleReleases();
+		if (source.feed === 'tomcat') return maven.listReleases(TOMCAT_ARTIFACT);
 		const product = source.releases;
 		const data = await requestJson<ReleaseData>(
 			`https://raw.githubusercontent.com/endoflife-date/release-data/main/releases/${product}.json`
@@ -593,9 +676,12 @@ export const db: Ecosystem = {
 		);
 		const skipped = built.filter((item) => item.reason === 'no-versions').length;
 		if (skipped) console.log(`${name}: 버전 정보가 없어 뺀 CVE ${skipped}건`);
-		return built
+		const known = built
 			.map((item) => item.vulnerability)
-			.filter((vulnerability) => vulnerability !== undefined)
+			.filter((vulnerability) => vulnerability !== undefined);
+		const added = await loadReleaseFixes(source, scheme, known, epss);
+		if (added.length) console.log(`${name}: CVE 기록에 없는 취약점 ${added.length}건을 제조사 자료에서 보충`);
+		return [...known, ...added]
 			.sort((a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id));
 	},
 	endOfLife,

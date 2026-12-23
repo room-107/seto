@@ -2,6 +2,7 @@ import semver from 'semver';
 import {
 	covers,
 	incompatibleOnly,
+	releaseRanges,
 	restrict,
 	strandedIn,
 	type Bounds
@@ -10,8 +11,14 @@ import type { Lifecycle } from '#lib/judge/lifecycle.ts';
 import { mergeSameVulnerabilities } from '#lib/judge/same-vulnerability.ts';
 import { dottedScheme } from '#lib/versions/dotted.ts';
 import { npmScheme } from '#lib/versions/npm.ts';
+import { releaseScheme } from '#lib/versions/release.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
+import type { Vulnerability } from '#lib/data/types.ts';
+import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import { targets } from '../../../seto.config.ts';
+import { fetchRecord } from '../cve-list.ts';
 import { osvBacked, type Ecosystem, type Release } from '../ecosystem.ts';
+import { githubReleases } from '../github-releases.ts';
 import { HttpError, request, requestJson } from '../http.ts';
 
 /**
@@ -183,8 +190,52 @@ async function listRuntimeReleases(name: string) {
 	};
 }
 
+/**
+ * 모듈 프록시에 옛 버전만 있는 제품(Grafana는 6.1.6까지). go.mod의 경로를 메이저에 맞춰 바꾸지 않아
+ * 프록시가 새 태그를 내주지 않는다. 버전은 GitHub 릴리스에서 받고, 범위는 경로 하나로 전부 본다.
+ */
+const releasedOnGithub = (name: string) =>
+	targets.find((target) => target.ecosystem === 'go' && target.name === name)?.github;
+const applicationOsv = osvBacked('Go', releaseScheme);
+
+/** 제조사가 낸 CVE 기록의 범위. 설정에 적은 제품 이름만 본다. */
+async function recordRanges(name: string, id: string): Promise<Vulnerability['intervals']> {
+	const products = (targets.find((target) => target.name === name)?.vendor ?? [])
+		.flatMap((source) => (source.kind === 'cve' ? source.products : []))
+		.map((product) => product.toLowerCase());
+	const record = id.startsWith('CVE-') ? await fetchRecord(id) : undefined;
+	const versions = (record?.containers.cna.affected ?? [])
+		.filter((entry) => products.includes(entry.product?.trim().toLowerCase() ?? ''))
+		.flatMap((entry) => entry.versions ?? []);
+	const { intervals, unparsed } = toCveIntervals(versions, releaseScheme);
+	return unparsed.length ? [] : intervals;
+}
+
+/** 출처의 범위를 제품 버전으로 읽을 수 있는 취약점. 나머지는 CVE 기록의 범위로 바꾼다. */
+async function applicationVulnerabilities(
+	name: string,
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+): Promise<{ vulnerabilities: Vulnerability[]; fromSource: Set<string> }> {
+	const fromSource = new Set<string>();
+	const read = await Promise.all(
+		(await applicationOsv.loadVulnerabilities(name, epss)).map(async (vulnerability) => {
+			const intervals = releaseRanges(vulnerability.intervals);
+			if (intervals.length) {
+				fromSource.add(vulnerability.id);
+				return { ...vulnerability, intervals };
+			}
+			const recorded = await recordRanges(name, vulnerability.id);
+			if (recorded.length) return { ...vulnerability, intervals: recorded };
+			console.log(`${name}: ${vulnerability.id}는 제품 버전으로 읽을 범위가 없어 넣지 않는다`);
+			return undefined;
+		})
+	);
+	return { vulnerabilities: read.filter((item) => item !== undefined), fromSource };
+}
+
 export const go: Ecosystem = {
-	scheme: (name) => (isRuntime(name) ? runtimeScheme : npmScheme),
+	scheme: (name) =>
+		isRuntime(name) ? runtimeScheme : releasedOnGithub(name) ? releaseScheme : npmScheme,
 	async endOfLife(name): Promise<Lifecycle> {
 		if (!isRuntime(name)) return {};
 		const cycles = await requestJson<{ cycle: string; eol: string | boolean }[]>(
@@ -194,10 +245,13 @@ export const go: Ecosystem = {
 	},
 	async listReleases(name) {
 		if (isRuntime(name)) return listRuntimeReleases(name);
+		const repository = releasedOnGithub(name);
+		if (repository) return { releases: await githubReleases(repository) };
 		return { releases: await moduleReleases(name) };
 	},
 	async loadVulnerabilities(name, epss) {
 		if (isRuntime(name)) return runtimeOsv.loadVulnerabilities(name, epss);
+		if (releasedOnGithub(name)) return (await applicationVulnerabilities(name, epss)).vulnerabilities;
 		const bounds = await moduleBounds(name);
 		const stranded = await strandedVersions(name);
 		const perModule = await Promise.all(
@@ -221,12 +275,25 @@ export const go: Ecosystem = {
 			(a, b) => b.published.localeCompare(a.published) || a.id.localeCompare(b.id)
 		);
 	},
-	registryUrl: (name) => (isRuntime(name) ? 'https://pkg.go.dev/std' : `https://pkg.go.dev/${name}`),
+	registryUrl(name) {
+		const repository = releasedOnGithub(name);
+		if (repository) return `https://github.com/${repository}/releases`;
+		return isRuntime(name) ? 'https://pkg.go.dev/std' : `https://pkg.go.dev/${name}`;
+	},
 	async queryAffectedIds(name, version) {
 		if (isRuntime(name)) return runtimeOsv.queryAffectedIds(name, version);
+		// GO- 기록은 제품의 모든 버전에 해당한다고 답하므로 GitHub 공지의 답만 견준다.
+		if (releasedOnGithub(name)) {
+			const ids = await applicationOsv.queryAffectedIds(name, version);
+			return ids.filter((id) => !id.startsWith('GO-'));
+		}
 		// gopkg.in/yaml.v2처럼 메이저가 올라가도 /vN 경로를 쓰지 않는 모듈은 기본 경로로 묻는다.
 		const module = moduleOf(name, version);
 		const exists = module === name || (await listTags(module)).length > 0;
 		return osv.queryAffectedIds(exists ? module : name, version);
+	},
+	async knownIds(name) {
+		if (!releasedOnGithub(name)) return undefined;
+		return (await applicationVulnerabilities(name, new Map())).fromSource;
 	}
 };

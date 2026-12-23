@@ -93,3 +93,16 @@ export function strandedIn(
 	);
 }
 
+
+/** Go가 태그 없는 커밋에 붙이는 버전(`1.9.2-0.20260513165311-fb7336fc36c1`). 배포된 버전과 견줄 수 없다. */
+const PSEUDO = /-(?:0\.|[\w.]+\.0\.)?\d{14}-[0-9a-f]{12}$/;
+
+/**
+ * 제품의 릴리스 번호로 견줄 수 있는 범위. Go의 취약점 목록은 모듈 프록시에 없는 버전을 다루지 못해
+ * 처음부터 끝까지 전부 해당한다고 적거나 커밋 버전으로 적는다. 둘 다 제품 버전에 대한 말이 아니다.
+ */
+export const releaseRanges = (intervals: Interval[]): Interval[] =>
+	intervals.filter(({ introduced, fixed, before, lastAffected }) => {
+		const upper = fixed ?? before ?? lastAffected;
+		return upper !== undefined && ![introduced, upper].some((version) => PSEUDO.test(version ?? ''));
+	});

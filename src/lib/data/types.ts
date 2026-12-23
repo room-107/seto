@@ -73,8 +73,10 @@ export type Vulnerability = {
 	 * intervals와 exact는 그 패키지의 버전이다.
 	 */
 	package?: string;
+	/** 제조사 공지가 출처보다 넓게 적어 더한 범위. intervals에도 들어 있고, 덮인 출처의 범위는 뺐다. */
+	widened?: Interval[];
 	/**
-	 * 출처(OSV, GitHub Advisory Database)가 아직 검토하지 않아 CVE 공식 기록의 범위를 그대로 옮긴 취약점.
+	 * 출처(OSV, GitHub Advisory Database)가 아직 검토하지 않아 CVE 공식 기록이나 제조사 공지의 범위를 그대로 옮긴 취약점.
 	 * 출처가 등록하면 이 표시 없이 출처의 범위로 바뀐다.
 	 */
 	unreviewed?: true;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { covers, incompatibleOnly, restrict, strandedIn, type Bounds } from './module-bounds.ts';
+import {
+	covers,
+	incompatibleOnly,
+	releaseRanges,
+	restrict,
+	strandedIn,
+	type Bounds
+} from './module-bounds.ts';
 
 const base: Bounds = { exclude: [['2.0.0', '3.0.0']] };
 const v4: Bounds = { from: '4.0.0', before: '5.0.0', exclude: [] };
@@ -55,3 +62,18 @@ describe('+incompatible로만 올라온 버전', () => {
 	});
 });
 
+
+describe('releaseRanges', () => {
+	it('끝이 없는 범위와 커밋 버전으로 적은 범위를 버린다', () => {
+		expect(
+			releaseRanges([
+				{},
+				{ introduced: '5.0.0-beta1' },
+				{ fixed: '1.9.2-0.20260513165311-fb7336fc36c1' },
+				{ introduced: '0.0.0-20210414170620-dadccdda06e6', fixed: '7.0.0' },
+				{ introduced: '12.0.0', before: '12.2.9' },
+				{ fixed: '7.1.0-beta1' }
+			])
+		).toEqual([{ introduced: '12.0.0', before: '12.2.9' }, { fixed: '7.1.0-beta1' }]);
+	});
+});

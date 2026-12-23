@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
-import { inInterval } from '#lib/judge/affected.ts';
+import { inInterval, isAffected } from '#lib/judge/affected.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets } from '../seto.config.ts';
 import { isPublishedCve } from './collect/cve-list.ts';
@@ -67,6 +67,17 @@ function isAboveKnownUpperBound(
 			(before !== undefined || lastAffected !== undefined) &&
 			inInterval(normalized, { introduced }, scheme)
 	);
+}
+
+/** 출처의 범위에는 없고 제조사 공지에서 더한 범위로만 걸리는 버전인지. 출처에 물어도 나오지 않는다. */
+function onlyByVendor(version: string, vulnerability: Vulnerability, scheme: VersionScheme): boolean {
+	const normalized = scheme.normalize(version);
+	if (!normalized || !vulnerability.widened) return false;
+	const added = new Set(vulnerability.widened.map((interval) => JSON.stringify(interval)));
+	const intervals = vulnerability.intervals.filter(
+		(interval) => !added.has(JSON.stringify(interval))
+	);
+	return !isAffected(normalized, { intervals, exact: vulnerability.exact ?? [] }, scheme);
 }
 
 const at = process.argv.indexOf('--only');
@@ -145,7 +156,16 @@ for (const target of targets) {
 				(other) => other.line === entry.line && !other.version.includes('+incompatible')
 			);
 		// 출처가 아직 검토하지 않아 CVE 기록에서 보충한 취약점은 출처에 물어도 나오지 않는다. 대조하지 않는다.
-		const supplemented = entry.vulns.filter((index) => data.vulnerabilities[index].unreviewed);
+		// 제조사 공지에서 넓힌 범위로만 걸리는 버전도 같다.
+		const supplemented = entry.vulns.filter((index) => {
+			const vulnerability = data.vulnerabilities[index];
+			const owner = vulnerability.package;
+			const version = owner ? pinnedOf.get(entry.version)?.[owner] : entry.version;
+			return (
+				vulnerability.unreviewed ||
+				onlyByVendor(version ?? '', vulnerability, ecosystem.scheme(owner ?? target.name))
+			);
+		});
 		unreviewed += supplemented.length;
 		const extraAll = entry.vulns
 			.filter((index) => !fromSource.has(index) && !supplemented.includes(index))
@@ -198,7 +218,11 @@ for (const target of targets) {
 				)
 			);
 			const missing = notInTable.filter((id) => !expected.includes(id));
-			const supplemented = [...inTable].filter((index) => pkg.vulnerabilities[index].unreviewed);
+			const supplemented = [...inTable].filter(
+				(index) =>
+					pkg.vulnerabilities[index].unreviewed ||
+					onlyByVendor(entry.version, pkg.vulnerabilities[index], scheme)
+			);
 			unreviewed += supplemented.length;
 			const extra = [...inTable].filter(
 				(index) => !fromSource.has(index) && !supplemented.includes(index)
@@ -219,5 +243,5 @@ console.log(`버전 ${checked}개 확인, 불일치 ${mismatches}개, 알려진 
 console.log(
 	`함께 배포되는 관련 패키지 ${relatedChecked}건 확인, 불일치 ${relatedMismatches}건, 알려진 상한 예외 ${relatedExceptions}건`
 );
-if (unreviewed) console.log(`출처 검토 전이라 대조하지 않은 취약점 ${unreviewed}건(CVE 기록에서 보충)`);
+if (unreviewed) console.log(`출처에 없어 대조하지 않은 취약점 ${unreviewed}건(CVE 기록과 제조사 공지에서 보충)`);
 if (mismatches || relatedMismatches) process.exitCode = 1;

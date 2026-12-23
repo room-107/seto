@@ -11,6 +11,8 @@ import type { LanguageId, RoleId } from '#lib/roles.ts';
  * - related: 골라서 쓰는 패키지. 같은 번호로 나오면 버전 표의 선택 모듈 열에, 별도 버전이면 관련 패키지 표에 둔다
  * - family: 기본 구성에 포함되고 본체와 같은 번호로 배포되는 패키지. 같은 버전 줄에 합쳐 센다.
  *   같은 번호로 나오는 것만으로는 family가 아니다. 화면 이름은 label에 적는다
+ * - vendor: 출처(OSV, GitHub Advisory Database)보다 먼저 공개되는 제조사 공지. 출처에 없는 번호만 보충한다
+ * - github: 버전 목록을 받을 GitHub 저장소. Go 모듈 프록시에 옛 버전만 있는 제품에 쓴다
  */
 export type Target = {
 	ecosystem: EcosystemId;
@@ -23,10 +25,24 @@ export type Target = {
 	icon?: string;
 	related?: string[];
 	family?: string[];
+	vendor?: VendorSource[];
+	github?: string;
 	db?: DbSource;
 	/** 검증을 통과하지 못해 사이트에 내보내지 않는 이유. 이 줄을 지우면 다시 공개된다. */
 	excluded?: string;
 };
+
+/**
+ * 제조사 공지를 읽는 곳.
+ * - github: 저장소의 보안 공지. 패키지 이름이 정확히 맞는 것만 쓴다
+ * - spring: spring.io의 보안 공지. Maven 모듈 이름이 정확히 맞는 것만 쓴다
+ * - cve: 그 제품의 CVE를 내는 기관의 기록. 패키지 주소 없이 제품 이름만 적는 곳에 쓴다.
+ *   그 기관이 낸 기록에서 제품 이름이 products와 똑같은 항목만 본체의 취약점으로 본다
+ */
+export type VendorSource =
+	| { kind: 'github'; repository: string }
+	| { kind: 'spring' }
+	| { kind: 'cve'; source: string; keyword?: string; products: string[] };
 
 /**
  * 데이터베이스·서버를 수집하는 방법.
@@ -58,11 +74,12 @@ export type DbSource = {
 	/** 화면에 표시할 보안 공지 집계 범위. */
 	advisoryScope?: AdvisoryScope;
 	/**
-	 * 영향 범위를 CVE 기록 대신 얻는 곳. Node.js는 CVE 기록에 계열만 적혀 있고, Ruby는 같이 든
+	 * 영향 범위를 CVE 기록 대신 얻는 곳. Node.js는 옛 CVE 기록에 계열만 적혀 있고, Ruby는 같이 든
 	 * 기본 라이브러리의 취약점이 그 라이브러리 이름으로만 올라 있어서 각자의 취약점 목록을 쓴다.
 	 * Java는 CVE 기록에 계열마다 버전 하나만 적혀 있어서 OpenJDK의 공지를 쓴다.
+	 * Tomcat은 CVE 기록이 옛 범위를 글로 제각각 적어서 tomcat.apache.org의 공지를 함께 쓴다.
 	 */
-	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk' | 'mariadb' | 'oracle-database';
+	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk' | 'mariadb' | 'oracle-database' | 'tomcat';
 	/** CVE 기록의 affected에 이 이름이 있고 products는 없으면 다른 제품의 취약점이라 뺀다. */
 	otherProducts?: string[];
 	/** 배포자 이름으로 구별하는 동명 패키지. */
@@ -72,6 +89,12 @@ export type DbSource = {
 	 * 패키지 이름이 products에 든 공지만 본다.
 	 */
 	repository?: string;
+	/**
+	 * CVE 기록으로 찾을 수 없는 보안 수정을 보충하는 제조사 자료.
+	 * - redis: 릴리스 노트의 보안 항목 중 CVE 번호가 없거나 기록이 공개되지 않은 것
+	 * - php: 저장소 공지 중 CVE 번호나 기록이 없는 것과, 변경 기록에만 있는 CVE(같이 든 라이브러리)
+	 */
+	releaseFixes?: 'redis' | 'php';
 	/** 시작이 없는 NVD 범위에 RustSec이 적은 시작 버전을 넣는다. */
 	introducedFrom?: 'rustsec';
 	/** 대조 출처가 지원 종료 계열도 적어서 모든 버전을 확인한다. */
@@ -87,8 +110,15 @@ const npm = (
 	role: RoleId,
 	name: string,
 	icon?: string,
-	related?: string[]
-): Target => ({ ecosystem: 'npm', name, role, icon, related });
+	related?: string[],
+	vendor?: VendorSource[]
+): Target => ({ ecosystem: 'npm', name, role, icon, related, vendor });
+
+/** 제조사가 자기 저장소에 올리는 보안 공지. */
+const github = (...repositories: string[]): VendorSource[] =>
+	repositories.map((repository) => ({ kind: 'github', repository }));
+
+const SPRING: VendorSource[] = [{ kind: 'spring' }];
 
 /** Maven은 `그룹:아티팩트`로 등록돼 있고 주소에는 아티팩트 이름만 쓴다. */
 const maven = (name: string, icon?: string, slug = name.split(':')[1]): Target => ({
@@ -104,7 +134,7 @@ const of = (
 	ecosystem: EcosystemId,
 	role: RoleId,
 	name: string,
-	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related'> = {}
+	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related' | 'vendor' | 'github'> = {}
 ): Target => ({ ecosystem, role, name, ...options });
 
 const pypi = (role: RoleId, name: string, icon?: string): Target => ({
@@ -115,7 +145,7 @@ const pypi = (role: RoleId, name: string, icon?: string): Target => ({
 });
 
 export const targets: Target[] = [
-	npm('frontend', 'next', 'nextdotjs'),
+	npm('frontend', 'next', 'nextdotjs', undefined, github('vercel/next.js')),
 	of('npm', 'frontend', 'react', {
 		label: 'React',
 		slug: 'react',
@@ -127,7 +157,8 @@ export const targets: Target[] = [
 			'react-server-dom-webpack',
 			'react-server-dom-turbopack',
 			'react-server-dom-parcel'
-		]
+		],
+		vendor: github('facebook/react')
 	}),
 	npm('frontend', 'vue', 'vuedotjs', ['@vue/server-renderer', 'vue-template-compiler']),
 	npm('frontend', 'nuxt', 'nuxt', [
@@ -155,8 +186,10 @@ export const targets: Target[] = [
 			'@angular/platform-server',
 			'@angular/router',
 			'@angular/service-worker',
-			'@angular/ssr'
-		]
+			'@angular/ssr',
+			'@angular/upgrade'
+		],
+		vendor: github('angular/angular', 'angular/angular-cli')
 	}),
 	npm('frontend', 'astro', 'astro', [
 		'@astrojs/node',
@@ -204,7 +237,7 @@ export const targets: Target[] = [
 	npm('backend', 'undici'),
 	npm('common', 'vite', 'vite', ['@vitejs/plugin-rsc']),
 	npm('common', 'webpack', 'webpack', ['webpack-dev-server', 'webpack-dev-middleware']),
-	npm('common', 'axios', 'axios'),
+	npm('common', 'axios', 'axios', undefined, github('axios/axios')),
 	npm('common', 'lodash', 'lodash', ['lodash-es', 'lodash-amd', 'lodash.template']),
 	npm('common', 'socket.io', 'socketdotio', ['socket.io-parser', 'engine.io']),
 	npm('desktop', 'electron', 'electron'),
@@ -225,8 +258,12 @@ export const targets: Target[] = [
 			'org.springframework:spring-web',
 			'org.springframework:spring-webflux',
 			'org.springframework:spring-jdbc',
-			'org.springframework:spring-messaging'
-		]
+			'org.springframework:spring-messaging',
+			'org.springframework:spring-websocket',
+			'org.springframework:spring-context-support',
+			'org.springframework:spring-jms'
+		],
+		vendor: SPRING
 	}),
 	of('maven', 'backend', 'org.springframework.security:spring-security-core', {
 		label: 'Spring Security',
@@ -238,24 +275,30 @@ export const targets: Target[] = [
 			'org.springframework.security:spring-security-config',
 			'org.springframework.security:spring-security-oauth2-client',
 			'org.springframework.security:spring-security-oauth2-resource-server'
-		]
+		],
+		vendor: SPRING
 	}),
 	of('maven', 'backend', 'org.springframework.boot:spring-boot', {
 		label: 'Spring Boot',
 		slug: 'spring-boot',
 		icon: 'springboot',
+		// 모든 스타터가 spring-boot-autoconfigure를 같이 설치한다.
+		family: ['org.springframework.boot:spring-boot-autoconfigure'],
 		related: [
-			'org.springframework.boot:spring-boot-autoconfigure',
-			'org.springframework.boot:spring-boot-actuator'
-		]
-	}),
-	of('maven', 'backend', 'org.apache.tomcat.embed:tomcat-embed-core', {
-		label: 'Apache Tomcat',
-		slug: 'tomcat',
-		icon: 'apachetomcat',
-		related: [
-			'org.apache.tomcat:tomcat-catalina'
-		]
+			'org.springframework.boot:spring-boot-actuator',
+			'org.springframework.boot:spring-boot-actuator-autoconfigure',
+			'org.springframework.boot:spring-boot-cloudfoundry',
+			'org.springframework.boot:spring-boot-security',
+			'org.springframework.boot:spring-boot-webflux',
+			'org.springframework.boot:spring-boot-session',
+			'org.springframework.boot:spring-boot-http-client',
+			'org.springframework.boot:spring-boot-data-redis',
+			'org.springframework.boot:spring-boot-grpc-server',
+			'org.springframework.boot:spring-boot-devtools',
+			'org.springframework.boot:spring-boot-buildpack-platform',
+			'org.springframework.boot:spring-boot-maven-plugin'
+		],
+		vendor: SPRING
 	}),
 	of('maven', 'backend', 'com.fasterxml.jackson.core:jackson-databind', {
 		label: 'Jackson',
@@ -376,6 +419,7 @@ export const targets: Target[] = [
 			releases: 'redis',
 			series: 'minor',
 			rangePolicy: 'redis',
+			releaseFixes: 'redis',
 			advisoryScope: 'redis-server',
 			cpes: ['redis:redis', 'redislabs:redis'],
 			cnas: [{ source: 'security-advisories@github.com', keyword: 'Redis' }],
@@ -438,6 +482,23 @@ export const targets: Target[] = [
 			advisories: 'https://nginx.org/en/security_advisories.html'
 		}
 	},
+	{
+		ecosystem: 'db',
+		name: 'Apache Tomcat',
+		slug: 'tomcat',
+		role: 'backend',
+		icon: 'apachetomcat',
+		db: {
+			releases: 'tomcat',
+			series: 'minor',
+			feed: 'tomcat',
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'tomcat.apache.org',
+			advisories: 'https://tomcat.apache.org/security.html'
+		}
+	},
 
 	// 언어 런타임. 데이터베이스·서버와 같은 방법(CVE 공식 기록)으로 수집한다.
 	{
@@ -450,6 +511,7 @@ export const targets: Target[] = [
 		db: {
 			releases: 'php',
 			series: 'minor',
+			releaseFixes: 'php',
 			cpes: ['php:php'],
 			cnas: [{ source: 'security@php.net' }],
 			products: ['PHP'],
@@ -494,7 +556,8 @@ export const targets: Target[] = [
 			series: 'nodejs',
 			feed: 'nodejs-core',
 			cpes: [],
-			cnas: [],
+			// 목록에 아직 없는 번호를 찾는 데 쓴다. OpenJS 재단이 Node.js의 CVE를 낸다.
+			cnas: [{ source: 'ce714d77-add3-4f53-aff5-83d477b104bb', keyword: 'Node.js' }],
 			products: [],
 			advisoryHost: 'nodejs.org',
 			advisories: 'https://nodejs.org/en/blog/vulnerability'
@@ -604,7 +667,8 @@ export const targets: Target[] = [
 		icon: 'laravel',
 		family: [
 			'illuminate/database'
-		]
+		],
+		vendor: github('laravel/framework')
 	}),
 	of('packagist', 'backend', 'symfony/symfony', {
 		label: 'Symfony',
@@ -636,8 +700,10 @@ export const targets: Target[] = [
 			'actionmailer',
 			'actioncable',
 			'activejob',
-			'actiontext'
-		]
+			'actiontext',
+			'actionmailbox'
+		],
+		vendor: github('rails/rails')
 	}),
 	{ ecosystem: 'go', name: 'github.com/gin-gonic/gin', slug: 'gin', role: 'backend', icon: 'gin' },
 	{ ecosystem: 'go', name: 'github.com/labstack/echo', slug: 'echo', role: 'backend' },
@@ -688,7 +754,7 @@ export const targets: Target[] = [
 	npm('common', 'path-to-regexp'),
 	npm('common', 'ua-parser-js'),
 
-	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-gateway-server', { slug: 'spring-cloud-gateway-server', icon: 'spring', label: 'Spring Cloud Gateway' }),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-gateway-server', { slug: 'spring-cloud-gateway-server', icon: 'spring', label: 'Spring Cloud Gateway', vendor: SPRING }),
 	maven('org.apache.struts:struts2-core', 'apache'),
 	maven('org.apache.commons:commons-text', 'apache'),
 	maven('commons-collections:commons-collections', 'apache'),
@@ -699,7 +765,18 @@ export const targets: Target[] = [
 	maven('com.h2database:h2', undefined, 'h2database'),
 	maven('org.postgresql:postgresql', undefined, 'postgresql-jdbc'),
 	maven('com.mysql:mysql-connector-j'),
-	maven('org.apache.kafka:kafka-clients', 'apachekafka'),
+	of('maven', 'backend', 'org.apache.kafka:kafka-clients', {
+		slug: 'kafka-clients',
+		icon: 'apachekafka',
+		vendor: [
+			{
+				kind: 'cve',
+				source: 'security@apache.org',
+				keyword: 'Kafka',
+				products: ['Apache Kafka Clients', 'Apache Kafka Client']
+			}
+		]
+	}),
 	maven('com.thoughtworks.xstream:xstream'),
 	maven('com.squareup.okhttp3:okhttp'),
 	maven('org.bouncycastle:bcprov-jdk18on'),
@@ -960,16 +1037,16 @@ export const targets: Target[] = [
 	maven('org.mybatis:mybatis'),
 	maven('org.mybatis:mybatis-spring'),
 	maven('com.baomidou:mybatis-plus'),
-	of('maven', 'backend', 'org.springframework.data:spring-data-jpa', { slug: 'spring-data-jpa', icon: 'spring', label: 'Spring Data JPA' }),
-	of('maven', 'backend', 'org.springframework.data:spring-data-commons', { slug: 'spring-data-commons', icon: 'spring', label: 'Spring Data Commons' }),
-	of('maven', 'backend', 'org.springframework.data:spring-data-rest-webmvc', { slug: 'spring-data-rest-webmvc', icon: 'spring', label: 'Spring Data REST' }),
-	of('maven', 'backend', 'org.springframework.data:spring-data-mongodb', { slug: 'spring-data-mongodb', icon: 'spring', label: 'Spring Data MongoDB' }),
-	of('maven', 'backend', 'org.springframework.data:spring-data-redis', { slug: 'spring-data-redis', icon: 'spring', label: 'Spring Data Redis' }),
-	of('maven', 'backend', 'org.springframework.kafka:spring-kafka', { slug: 'spring-kafka', icon: 'spring', label: 'Spring for Apache Kafka' }),
-	of('maven', 'backend', 'org.springframework.amqp:spring-amqp', { slug: 'spring-amqp', icon: 'spring', label: 'Spring AMQP' }),
-	of('maven', 'backend', 'org.springframework.batch:spring-batch-core', { slug: 'spring-batch-core', icon: 'spring', label: 'Spring Batch' }),
-	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-config-server', { slug: 'spring-cloud-config-server', icon: 'spring', label: 'Spring Cloud Config' }),
-	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-function-context', { slug: 'spring-cloud-function-context', icon: 'spring', label: 'Spring Cloud Function' }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-jpa', { slug: 'spring-data-jpa', icon: 'spring', label: 'Spring Data JPA', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-commons', { slug: 'spring-data-commons', icon: 'spring', label: 'Spring Data Commons', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-rest-webmvc', { slug: 'spring-data-rest-webmvc', icon: 'spring', label: 'Spring Data REST', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-mongodb', { slug: 'spring-data-mongodb', icon: 'spring', label: 'Spring Data MongoDB', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-redis', { slug: 'spring-data-redis', icon: 'spring', label: 'Spring Data Redis', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.kafka:spring-kafka', { slug: 'spring-kafka', icon: 'spring', label: 'Spring for Apache Kafka', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.amqp:spring-amqp', { slug: 'spring-amqp', icon: 'spring', label: 'Spring AMQP', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.batch:spring-batch-core', { slug: 'spring-batch-core', icon: 'spring', label: 'Spring Batch', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-config-server', { slug: 'spring-cloud-config-server', icon: 'spring', label: 'Spring Cloud Config', vendor: SPRING }),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-function-context', { slug: 'spring-cloud-function-context', icon: 'spring', label: 'Spring Cloud Function', vendor: SPRING }),
 	maven('com.querydsl:querydsl-jpa'),
 	maven('org.jooq:jooq'),
 	maven('io.jsonwebtoken:jjwt-api'),
@@ -1421,7 +1498,28 @@ export const targets: Target[] = [
 	// 서버로 띄워 쓰는 인프라·운영 도구와 데이터베이스(쿠버네티스, Grafana, Loki, n8n 등). 2026-12-23에 더했다.
 	// 등록 이름이 저장소 주소라서(github.com/docker/docker) 화면에는 제품 이름(label)을 적는다.
 	// 버전은 패키지 저장소에 올라온 것을 따른다. Go 모듈은 태그, n8n은 npm, Airflow는 PyPI의 버전이다.
-	of('go', 'infra', 'k8s.io/kubernetes', { slug: 'kubernetes', icon: 'kubernetes', label: 'Kubernetes' }),
+	of('go', 'infra', 'k8s.io/kubernetes', {
+		slug: 'kubernetes',
+		icon: 'kubernetes',
+		label: 'Kubernetes',
+		vendor: [
+			{
+				kind: 'cve',
+				// Kubernetes 보안 대응 위원회의 CVE 발급 기관 번호.
+				source: 'a6081bf6-c852-4425-ad4f-a67919267565',
+				products: [
+					'Kubernetes',
+					'kubelet',
+					'kube-apiserver',
+					'kube-controller-manager',
+					'kube-scheduler',
+					'kube-proxy',
+					'kubectl',
+					'kubeadm'
+				]
+			}
+		]
+	}),
 	of('go', 'infra', 'github.com/kubernetes/dashboard', { slug: 'kubernetes-dashboard', icon: 'kubernetes', label: 'Kubernetes Dashboard' }),
 	of('go', 'infra', 'github.com/k3s-io/k3s', { slug: 'k3s', icon: 'k3s', label: 'K3s' }),
 	of('go', 'infra', 'github.com/rancher/rancher', { slug: 'rancher', icon: 'rancher', label: 'Rancher' }),
@@ -1452,7 +1550,27 @@ export const targets: Target[] = [
 	of('go', 'infra', 'github.com/goharbor/harbor', { slug: 'harbor', icon: 'harbor', label: 'Harbor' }),
 	of('go', 'infra', 'github.com/aquasecurity/trivy', { slug: 'trivy', icon: 'trivy', label: 'Trivy' }),
 	of('go', 'infra', 'github.com/sigstore/cosign', { slug: 'cosign', label: 'Cosign' }),
-	of('go', 'infra', 'github.com/grafana/grafana', { slug: 'grafana', icon: 'grafana', label: 'Grafana' }),
+	of('go', 'infra', 'github.com/grafana/grafana', {
+		slug: 'grafana',
+		icon: 'grafana',
+		label: 'Grafana',
+		github: 'grafana/grafana',
+		// Enterprise에만 있는 기능의 취약점은 공개된 Grafana에 해당하지 않아 넣지 않는다.
+		vendor: [
+			{
+				kind: 'cve',
+				source: 'security@grafana.com',
+				products: [
+					'Grafana',
+					'Grafana OSS',
+					'grafana/grafana',
+					'Grafana OSS and Enterprise',
+					'Grafana Alerting',
+					'Grafana Correlations'
+				]
+			}
+		]
+	}),
 	of('go', 'infra', 'github.com/grafana/loki', { slug: 'loki', icon: 'grafana', label: 'Grafana Loki' }),
 	of('go', 'infra', 'github.com/grafana/tempo', { slug: 'tempo', icon: 'grafana', label: 'Grafana Tempo' }),
 	of('go', 'infra', 'github.com/grafana/mimir', { slug: 'mimir', icon: 'grafana', label: 'Grafana Mimir' }),
@@ -1535,7 +1653,19 @@ export const targets: Target[] = [
 			'org.keycloak:keycloak-core'
 		]
 	}),
-	of('maven', 'infra', 'org.apache.kafka:kafka_2.13', { slug: 'kafka', icon: 'apachekafka', label: 'Apache Kafka' }),
+	of('maven', 'infra', 'org.apache.kafka:kafka_2.13', {
+		slug: 'kafka',
+		icon: 'apachekafka',
+		label: 'Apache Kafka',
+		vendor: [
+			{
+				kind: 'cve',
+				source: 'security@apache.org',
+				keyword: 'Kafka',
+				products: ['Apache Kafka', 'Kafka', 'Apache Kafka Connect API']
+			}
+		]
+	}),
 	of('maven', 'database', 'org.apache.solr:solr-core', { slug: 'solr-core', icon: 'apachesolr', label: 'Apache Solr' }),
 	of('maven', 'infra', 'org.apache.hadoop:hadoop-common', { slug: 'hadoop-common', icon: 'apachehadoop', label: 'Apache Hadoop' }),
 	of('maven', 'infra', 'org.apache.spark:spark-core_2.13', { slug: 'spark-core', icon: 'apachespark', label: 'Apache Spark' }),
