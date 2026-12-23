@@ -15,6 +15,7 @@ import type { Target } from '../../seto.config.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import type { Ecosystem, Release, ReleaseList } from './ecosystem.ts';
 import type { CweNames } from './cwe.ts';
+import { withFamily } from './family.ts';
 import type { EpssScores } from './epss.ts';
 import type { KevCatalog } from './kev.ts';
 import { carriedIds, loadUnreviewed } from './unreviewed.ts';
@@ -98,6 +99,7 @@ function affectedIndexes(
 
 type BuiltRelated = {
 	name: string;
+	releases: Release[];
 	rows: Row[];
 	latest?: Row;
 	/** 판정에 쓰는 원래 기록. 저장할 때는 낱개 버전 목록을 줄인다. */
@@ -119,6 +121,7 @@ async function loadRelated(
 	const rows = toRows(list, scheme);
 	return {
 		name,
+		releases: list.releases,
 		rows,
 		latest: latestStable(rows, list, scheme),
 		vulnerabilities: loaded.map((vulnerability) => enrich(vulnerability, sources))
@@ -138,12 +141,15 @@ function withoutCoveredExact(vulnerability: Vulnerability, scheme: VersionScheme
 }
 
 /** 요약에서 설정이 정하는 값. 수집 결과와 상관없이 대상 목록만 보고 안다. */
-export function described(target: Target): Pick<PackageSummary, 'name' | 'role' | 'language' | 'icon'> {
+export function described(
+	target: Target
+): Pick<PackageSummary, 'name' | 'role' | 'language' | 'icon' | 'packages'> {
 	return {
 		name: target.label ?? target.name,
 		role: target.role,
 		...(target.language ? { language: target.language } : {}),
-		icon: target.icon
+		icon: target.icon,
+		...(target.label ? { packages: [target.name, ...(target.family ?? [])] } : {})
 	};
 }
 
@@ -157,21 +163,27 @@ export async function buildPackage(
 	previous?: PackageData
 ): Promise<BuiltPackage> {
 	const scheme = ecosystem.scheme(target.name);
-	const [list, loaded, lifecycle, loadedRelated] = await Promise.all([
+	const loadAll = (names: string[] = []) =>
+		Promise.all(names.map((name) => loadRelated(name, target, ecosystem, sources, previous)));
+	const [ownList, loaded, lifecycle, loadedRelated, family] = await Promise.all([
 		ecosystem.listReleases(target.name),
 		loadVulnerabilities(target.name, target, ecosystem, sources, previous),
 		ecosystem.endOfLife?.(target.name),
-		Promise.all(
-			(target.related ?? []).map((name) => loadRelated(name, target, ecosystem, sources, previous))
-		)
+		loadAll(target.related),
+		loadAll(target.family)
 	]);
 	const own = loaded.map((vulnerability) => enrich(vulnerability, sources));
+	const list = withFamily(target.name, ownList, family, scheme);
 	const rows = toRows(list, scheme);
 	const latest = latestStable(rows, list, scheme);
 	if (!latest) throw new Error(`${target.name}: 정식 버전이 없다`);
 
-	// 본체를 설치하면 버전 하나로 정해져 같이 설치되는 관련 패키지는 그 버전의 취약점을 본체 줄에 합친다.
-	const bundled = loadedRelated.filter((pkg) => rows.some((row) => row.pinned?.[pkg.name]));
+	// 본체를 설치하면 버전 하나로 정해져 같이 설치되는 관련 패키지와, 같은 번호로 함께 나오는 가족 패키지는
+	// 그 버전의 취약점을 본체 줄에 합친다.
+	const bundled = [
+		...loadedRelated.filter((pkg) => rows.some((row) => row.pinned?.[pkg.name])),
+		...family
+	];
 	const merged = mergeBundled(own, bundled);
 	const vulnerabilities = merged.all;
 	function vulnsOf(row: Row): number[] {

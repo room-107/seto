@@ -9,6 +9,9 @@ import type { LanguageId, RoleId } from '#lib/roles.ts';
  * - role: 메인 목록의 역할 필터에 쓰는 분류
  * - icon: simple-icons의 slug. 없으면 SETO 로고
  * - related: 같은 프로젝트가 따로 배포하는 패키지. 같은 화면의 "관련 패키지"에 따로 보여준다
+ * - family: 같은 프레임워크가 같은 번호로 함께 내는 패키지(spring-core와 spring-webmvc). 프레임워크 버전
+ *   하나로 쓰는 것이라 본체의 같은 번호 줄에 합쳐 세고, label에 프레임워크 이름을 적는다.
+ *   골라서 따로 설치하는 패키지는 related에 둔다
  */
 export type Target = {
 	ecosystem: EcosystemId;
@@ -20,6 +23,7 @@ export type Target = {
 	language?: LanguageId;
 	icon?: string;
 	related?: string[];
+	family?: string[];
 	db?: DbSource;
 	/** 검증을 통과하지 못해 사이트에 내보내지 않는 이유. 이 줄을 지우면 다시 공개된다. */
 	excluded?: string;
@@ -95,7 +99,7 @@ const of = (
 	ecosystem: EcosystemId,
 	role: RoleId,
 	name: string,
-	options: { slug?: string; icon?: string; label?: string } = {}
+	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related'> = {}
 ): Target => ({ ecosystem, role, name, ...options });
 
 const pypi = (role: RoleId, name: string, icon?: string): Target => ({
@@ -107,12 +111,19 @@ const pypi = (role: RoleId, name: string, icon?: string): Target => ({
 
 export const targets: Target[] = [
 	npm('frontend', 'next', 'nextdotjs'),
-	npm('frontend', 'react', 'react', [
-		'react-server-dom-webpack',
-		'react-server-dom-turbopack',
-		'react-server-dom-parcel'
-	]),
-	npm('frontend', 'react-dom', 'react'),
+	of('npm', 'frontend', 'react', {
+		label: 'React',
+		slug: 'react',
+		icon: 'react',
+		family: [
+			'react-dom'
+		],
+		related: [
+			'react-server-dom-webpack',
+			'react-server-dom-turbopack',
+			'react-server-dom-parcel'
+		]
+	}),
 	npm('frontend', 'vue', 'vuedotjs', ['@vue/server-renderer', 'vue-template-compiler']),
 	npm('frontend', 'nuxt', 'nuxt', [
 		'@nuxt/nitro-server',
@@ -129,14 +140,21 @@ export const targets: Target[] = [
 		'@sveltejs/adapter-vercel',
 		'@sveltejs/adapter-static'
 	]),
-	npm('frontend', '@angular/core', 'angular', [
-		'@angular/common',
-		'@angular/compiler',
-		'@angular/platform-server',
-		'@angular/router',
-		'@angular/service-worker',
-		'@angular/ssr'
-	]),
+	of('npm', 'frontend', '@angular/core', {
+		label: 'Angular',
+		slug: 'angular',
+		icon: 'angular',
+		family: [
+			'@angular/common',
+			'@angular/compiler'
+		],
+		related: [
+			'@angular/platform-server',
+			'@angular/router',
+			'@angular/service-worker',
+			'@angular/ssr'
+		]
+	}),
 	npm('frontend', 'astro', 'astro', [
 		'@astrojs/node',
 		'@astrojs/cloudflare',
@@ -163,12 +181,20 @@ export const targets: Target[] = [
 		'@fastify/http-proxy',
 		'@fastify/multipart'
 	]),
-	npm('backend', '@nestjs/core', 'nestjs', [
-		'@nestjs/common',
-		'@nestjs/microservices',
-		'@nestjs/platform-fastify',
-		'@nestjs/devtools-integration'
-	]),
+	of('npm', 'backend', '@nestjs/core', {
+		label: 'NestJS',
+		slug: 'nestjs',
+		icon: 'nestjs',
+		family: [
+			'@nestjs/common',
+			'@nestjs/platform-express'
+		],
+		related: [
+			'@nestjs/microservices',
+			'@nestjs/platform-fastify',
+			'@nestjs/devtools-integration'
+		]
+	}),
 	npm('backend', 'koa', 'koa', ['@koa/router', '@koa/cors']),
 	npm('backend', 'hono', 'hono', ['@hono/node-server', '@hono/oauth-providers']),
 	npm('backend', 'sequelize', 'sequelize'),
@@ -182,14 +208,73 @@ export const targets: Target[] = [
 	npm('common', 'socket.io', 'socketdotio', ['socket.io-parser', 'engine.io']),
 	npm('desktop', 'electron', 'electron'),
 
-	maven('org.springframework:spring-webmvc', 'spring'),
-	maven('org.springframework:spring-core', 'spring'),
-	maven('org.springframework.security:spring-security-core', 'springsecurity'),
-	maven('org.springframework.boot:spring-boot', 'springboot'),
-	maven('org.apache.tomcat.embed:tomcat-embed-core', 'apachetomcat'),
-	maven('com.fasterxml.jackson.core:jackson-databind'),
-	maven('org.apache.logging.log4j:log4j-core'),
-	maven('io.netty:netty-codec-http'),
+	of('maven', 'backend', 'org.springframework:spring-core', {
+		label: 'Spring Framework',
+		slug: 'spring-framework',
+		icon: 'spring',
+		family: [
+			'org.springframework:spring-webmvc',
+			'org.springframework:spring-web',
+			'org.springframework:spring-webflux',
+			'org.springframework:spring-context',
+			'org.springframework:spring-beans',
+			'org.springframework:spring-expression',
+			'org.springframework:spring-jdbc',
+			'org.springframework:spring-messaging'
+		]
+	}),
+	of('maven', 'backend', 'org.springframework.security:spring-security-core', {
+		label: 'Spring Security',
+		slug: 'spring-security',
+		icon: 'springsecurity',
+		family: [
+			'org.springframework.security:spring-security-web',
+			'org.springframework.security:spring-security-config',
+			'org.springframework.security:spring-security-crypto',
+			'org.springframework.security:spring-security-oauth2-client',
+			'org.springframework.security:spring-security-oauth2-resource-server'
+		]
+	}),
+	of('maven', 'backend', 'org.springframework.boot:spring-boot', {
+		label: 'Spring Boot',
+		slug: 'spring-boot',
+		icon: 'springboot',
+		family: [
+			'org.springframework.boot:spring-boot-autoconfigure',
+			'org.springframework.boot:spring-boot-actuator'
+		]
+	}),
+	of('maven', 'backend', 'org.apache.tomcat.embed:tomcat-embed-core', {
+		label: 'Apache Tomcat',
+		slug: 'tomcat',
+		icon: 'apachetomcat',
+		family: [
+			'org.apache.tomcat:tomcat-catalina'
+		]
+	}),
+	of('maven', 'backend', 'com.fasterxml.jackson.core:jackson-databind', {
+		label: 'Jackson',
+		slug: 'jackson',
+		family: [
+			'com.fasterxml.jackson.core:jackson-core',
+			'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
+		]
+	}),
+	of('maven', 'backend', 'org.apache.logging.log4j:log4j-core', {
+		label: 'Apache Log4j',
+		slug: 'log4j',
+		family: [
+			'org.apache.logging.log4j:log4j-api'
+		]
+	}),
+	of('maven', 'backend', 'io.netty:netty-common', {
+		label: 'Netty',
+		slug: 'netty',
+		family: [
+			'io.netty:netty-codec-http',
+			'io.netty:netty-handler'
+		]
+	}),
 
 	pypi('backend', 'django', 'django'),
 	pypi('backend', 'flask', 'flask'),
@@ -466,10 +551,47 @@ export const targets: Target[] = [
 	{ ecosystem: 'npm', name: '@ionic/core', role: 'mobile', icon: 'ionic' },
 	{ ecosystem: 'npm', name: 'cordova-android', role: 'mobile', icon: 'apachecordova' },
 
-	{ ecosystem: 'packagist', name: 'laravel/framework', role: 'backend', icon: 'laravel' },
-	{ ecosystem: 'packagist', name: 'symfony/http-foundation', role: 'backend', icon: 'symfony' },
+	of('packagist', 'backend', 'laravel/framework', {
+		label: 'Laravel',
+		slug: 'laravel',
+		icon: 'laravel',
+		family: [
+			'illuminate/database'
+		]
+	}),
+	of('packagist', 'backend', 'symfony/symfony', {
+		label: 'Symfony',
+		slug: 'symfony',
+		icon: 'symfony',
+		family: [
+			'symfony/http-foundation',
+			'symfony/http-kernel',
+			'symfony/security-http',
+			'symfony/security-core',
+			'symfony/routing',
+			'symfony/yaml',
+			'symfony/process',
+			'symfony/mailer'
+		]
+	}),
 	{ ecosystem: 'rubygems', name: 'rack', role: 'backend' },
-	{ ecosystem: 'rubygems', name: 'actionpack', role: 'backend', icon: 'rubyonrails' },
+	of('rubygems', 'backend', 'rails', {
+		label: 'Ruby on Rails',
+		slug: 'rails',
+		icon: 'rubyonrails',
+		family: [
+			'actionpack',
+			'activerecord',
+			'activesupport',
+			'actionview',
+			'railties',
+			'activestorage',
+			'actionmailer',
+			'actioncable',
+			'activejob',
+			'actiontext'
+		]
+	}),
 	{ ecosystem: 'go', name: 'github.com/gin-gonic/gin', slug: 'gin', role: 'backend', icon: 'gin' },
 	{ ecosystem: 'go', name: 'github.com/labstack/echo', slug: 'echo', role: 'backend' },
 	{ ecosystem: 'go', name: 'github.com/gofiber/fiber', slug: 'fiber', role: 'backend' },
@@ -519,10 +641,7 @@ export const targets: Target[] = [
 	npm('common', 'path-to-regexp'),
 	npm('common', 'ua-parser-js'),
 
-	maven('org.springframework:spring-web', 'spring'),
-	maven('org.springframework:spring-webflux', 'spring'),
-	maven('org.springframework.security:spring-security-web', 'springsecurity'),
-	maven('org.springframework.cloud:spring-cloud-gateway-server', 'spring'),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-gateway-server', { slug: 'spring-cloud-gateway-server', icon: 'spring', label: 'Spring Cloud Gateway' }),
 	maven('org.apache.struts:struts2-core', 'apache'),
 	maven('org.apache.commons:commons-text', 'apache'),
 	maven('commons-collections:commons-collections', 'apache'),
@@ -537,14 +656,24 @@ export const targets: Target[] = [
 	maven('com.thoughtworks.xstream:xstream'),
 	maven('com.squareup.okhttp3:okhttp'),
 	maven('org.bouncycastle:bcprov-jdk18on'),
-	maven('ch.qos.logback:logback-classic'),
-	maven('org.eclipse.jetty:jetty-server', 'eclipsejetty'),
+	of('maven', 'backend', 'ch.qos.logback:logback-classic', {
+		label: 'Logback',
+		slug: 'logback',
+		family: [
+			'ch.qos.logback:logback-core'
+		]
+	}),
+	of('maven', 'backend', 'org.eclipse.jetty:jetty-server', {
+		label: 'Eclipse Jetty',
+		slug: 'jetty',
+		icon: 'eclipsejetty',
+		family: [
+			'org.eclipse.jetty:jetty-http'
+		]
+	}),
 	maven('io.undertow:undertow-core'),
 	maven('org.apache.shiro:shiro-core', 'apache'),
-	maven('org.keycloak:keycloak-core', 'keycloak'),
 	maven('org.apache.zookeeper:zookeeper', 'apache'),
-	maven('io.netty:netty-handler'),
-	maven('com.fasterxml.jackson.core:jackson-core'),
 
 	pypi('backend', 'sqlalchemy', 'sqlalchemy'),
 	pypi('backend', 'werkzeug'),
@@ -587,9 +716,6 @@ export const targets: Target[] = [
 	of('packagist', 'common', 'smarty/smarty'),
 	of('packagist', 'common', 'phpunit/phpunit'),
 
-	of('rubygems', 'backend', 'activerecord', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'activesupport', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'actionview', { icon: 'rubyonrails' }),
 	of('rubygems', 'backend', 'devise'),
 	of('rubygems', 'backend', 'puma'),
 	of('rubygems', 'backend', 'sinatra'),
@@ -679,8 +805,6 @@ export const targets: Target[] = [
 	npm('frontend', 'mobx', 'mobx'),
 	npm('frontend', 'rxjs', 'reactivex'),
 	npm('frontend', 'recharts', 'react'),
-	npm('frontend', '@angular/common', 'angular'),
-	npm('frontend', '@angular/compiler', 'angular'),
 	npm('frontend', 'ckeditor5'),
 	npm('frontend', '@tiptap/core'),
 	npm('frontend', 'vuetify', 'vuetify'),
@@ -704,8 +828,6 @@ export const targets: Target[] = [
 	npm('backend', 'express-session'),
 	npm('backend', 'cookie-parser'),
 	npm('backend', 'morgan'),
-	npm('backend', '@nestjs/common', 'nestjs'),
-	npm('backend', '@nestjs/platform-express', 'nestjs'),
 	npm('backend', '@trpc/server', 'trpc'),
 	npm('backend', 'class-validator'),
 	npm('backend', 'class-transformer'),
@@ -791,27 +913,16 @@ export const targets: Target[] = [
 	maven('org.mybatis:mybatis'),
 	maven('org.mybatis:mybatis-spring'),
 	maven('com.baomidou:mybatis-plus'),
-	maven('org.springframework.data:spring-data-jpa', 'spring'),
-	maven('org.springframework.data:spring-data-commons', 'spring'),
-	maven('org.springframework.data:spring-data-rest-webmvc', 'spring'),
-	maven('org.springframework.data:spring-data-mongodb', 'spring'),
-	maven('org.springframework.data:spring-data-redis', 'spring'),
-	maven('org.springframework.security:spring-security-config', 'springsecurity'),
-	maven('org.springframework.security:spring-security-oauth2-client', 'springsecurity'),
-	maven('org.springframework.security:spring-security-crypto', 'springsecurity'),
-	maven('org.springframework.security:spring-security-oauth2-resource-server', 'springsecurity'),
-	maven('org.springframework.kafka:spring-kafka', 'spring'),
-	maven('org.springframework.amqp:spring-amqp', 'spring'),
-	maven('org.springframework.batch:spring-batch-core', 'spring'),
-	maven('org.springframework.boot:spring-boot-actuator', 'springboot'),
-	maven('org.springframework.boot:spring-boot-autoconfigure', 'springboot'),
-	maven('org.springframework:spring-expression', 'spring'),
-	maven('org.springframework:spring-context', 'spring'),
-	maven('org.springframework:spring-beans', 'spring'),
-	maven('org.springframework:spring-jdbc', 'spring'),
-	maven('org.springframework:spring-messaging', 'spring'),
-	maven('org.springframework.cloud:spring-cloud-config-server', 'spring'),
-	maven('org.springframework.cloud:spring-cloud-function-context', 'spring'),
+	of('maven', 'backend', 'org.springframework.data:spring-data-jpa', { slug: 'spring-data-jpa', icon: 'spring', label: 'Spring Data JPA' }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-commons', { slug: 'spring-data-commons', icon: 'spring', label: 'Spring Data Commons' }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-rest-webmvc', { slug: 'spring-data-rest-webmvc', icon: 'spring', label: 'Spring Data REST' }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-mongodb', { slug: 'spring-data-mongodb', icon: 'spring', label: 'Spring Data MongoDB' }),
+	of('maven', 'backend', 'org.springframework.data:spring-data-redis', { slug: 'spring-data-redis', icon: 'spring', label: 'Spring Data Redis' }),
+	of('maven', 'backend', 'org.springframework.kafka:spring-kafka', { slug: 'spring-kafka', icon: 'spring', label: 'Spring for Apache Kafka' }),
+	of('maven', 'backend', 'org.springframework.amqp:spring-amqp', { slug: 'spring-amqp', icon: 'spring', label: 'Spring AMQP' }),
+	of('maven', 'backend', 'org.springframework.batch:spring-batch-core', { slug: 'spring-batch-core', icon: 'spring', label: 'Spring Batch' }),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-config-server', { slug: 'spring-cloud-config-server', icon: 'spring', label: 'Spring Cloud Config' }),
+	of('maven', 'backend', 'org.springframework.cloud:spring-cloud-function-context', { slug: 'spring-cloud-function-context', icon: 'spring', label: 'Spring Cloud Function' }),
 	maven('com.querydsl:querydsl-jpa'),
 	maven('org.jooq:jooq'),
 	maven('io.jsonwebtoken:jjwt-api'),
@@ -824,15 +935,17 @@ export const targets: Target[] = [
 	maven('commons-codec:commons-codec', 'apache'),
 	maven('org.apache.httpcomponents:httpclient', 'apache'),
 	maven('org.apache.httpcomponents.client5:httpclient5', 'apache'),
-	maven('org.apache.poi:poi', 'apache'),
-	maven('org.apache.poi:poi-ooxml', 'apache'),
+	of('maven', 'backend', 'org.apache.poi:poi', {
+		label: 'Apache POI',
+		slug: 'poi',
+		icon: 'apache',
+		family: [
+			'org.apache.poi:poi-ooxml'
+		]
+	}),
 	maven('org.thymeleaf:thymeleaf', 'thymeleaf'),
 	maven('org.projectlombok:lombok'),
 	maven('com.zaxxer:HikariCP'),
-	maven('com.fasterxml.jackson.dataformat:jackson-dataformat-xml'),
-	maven('org.apache.tomcat:tomcat-catalina', 'apachetomcat'),
-	maven('ch.qos.logback:logback-core'),
-	maven('org.apache.logging.log4j:log4j-api', 'apache'),
 	maven('redis.clients:jedis', 'redis'),
 	maven('io.lettuce:lettuce-core', 'redis'),
 	maven('org.mongodb:mongodb-driver-sync', 'mongodb'),
@@ -861,8 +974,6 @@ export const targets: Target[] = [
 	maven('com.itextpdf:itextpdf'),
 	maven('org.liquibase:liquibase-core', 'liquibase'),
 	maven('org.flywaydb:flyway-core', 'flyway'),
-	maven('org.eclipse.jetty:jetty-http', 'eclipsejetty'),
-	maven('io.netty:netty-common'),
 	maven('org.apache.sshd:sshd-core', 'apache'),
 	maven('com.jayway.jsonpath:json-path'),
 	maven('net.minidev:json-smart'),
@@ -963,10 +1074,6 @@ export const targets: Target[] = [
 
 	of('packagist', 'backend', 'doctrine/orm', { icon: 'doctrine' }),
 	of('packagist', 'backend', 'doctrine/dbal', { icon: 'doctrine' }),
-	of('packagist', 'backend', 'illuminate/database', { icon: 'laravel' }),
-	of('packagist', 'backend', 'symfony/http-kernel', { icon: 'symfony' }),
-	of('packagist', 'backend', 'symfony/security-http', { icon: 'symfony' }),
-	of('packagist', 'backend', 'symfony/security-core', { icon: 'symfony' }),
 	of('packagist', 'backend', 'laravel/sanctum', { icon: 'laravel' }),
 	of('packagist', 'backend', 'laravel/passport', { icon: 'laravel' }),
 	of('packagist', 'backend', 'filament/filament', { icon: 'filament' }),
@@ -983,10 +1090,6 @@ export const targets: Target[] = [
 	of('packagist', 'backend', 'phpseclib/phpseclib'),
 	of('packagist', 'backend', 'mpdf/mpdf'),
 	of('packagist', 'backend', 'intervention/image'),
-	of('packagist', 'backend', 'symfony/yaml', { icon: 'symfony' }),
-	of('packagist', 'backend', 'symfony/process', { icon: 'symfony' }),
-	of('packagist', 'backend', 'symfony/mailer', { icon: 'symfony' }),
-	of('packagist', 'backend', 'symfony/routing', { icon: 'symfony' }),
 	of('packagist', 'backend', 'laminas/laminas-diactoros'),
 	of('packagist', 'backend', 'api-platform/core'),
 	of('packagist', 'backend', 'barryvdh/laravel-dompdf', { icon: 'laravel' }),
@@ -996,7 +1099,6 @@ export const targets: Target[] = [
 	of('packagist', 'backend', 'erusev/parsedown'),
 	of('packagist', 'backend', 'ezyang/htmlpurifier'),
 
-	of('rubygems', 'backend', 'rails', { icon: 'rubyonrails' }),
 	of('rubygems', 'backend', 'sequel'),
 	of('rubygems', 'backend', 'jwt'),
 	of('rubygems', 'backend', 'bcrypt', { slug: 'bcrypt-rb' }),
@@ -1012,12 +1114,6 @@ export const targets: Target[] = [
 	of('rubygems', 'backend', 'loofah'),
 	of('rubygems', 'backend', 'rails-html-sanitizer', { icon: 'rubyonrails' }),
 	of('rubygems', 'backend', 'kaminari'),
-	of('rubygems', 'backend', 'activestorage', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'actionmailer', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'actioncable', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'activejob', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'actiontext', { icon: 'rubyonrails' }),
-	of('rubygems', 'backend', 'railties', { icon: 'rubyonrails' }),
 	of('rubygems', 'backend', 'bundler', { icon: 'rubygems' }),
 	of('rubygems', 'backend', 'webrick'),
 	of('rubygems', 'backend', 'json', { slug: 'json-rb' }),
@@ -1384,7 +1480,14 @@ export const targets: Target[] = [
 	of('pypi', 'infra', 'localstack', { label: 'LocalStack' }),
 	of('pypi', 'infra', 'netbox', { label: 'NetBox' }),
 
-	of('maven', 'infra', 'org.keycloak:keycloak-services', { slug: 'keycloak-services', icon: 'keycloak', label: 'Keycloak' }),
+	of('maven', 'infra', 'org.keycloak:keycloak-services', {
+		label: 'Keycloak',
+		slug: 'keycloak',
+		icon: 'keycloak',
+		family: [
+			'org.keycloak:keycloak-core'
+		]
+	}),
 	of('maven', 'infra', 'org.apache.kafka:kafka_2.13', { slug: 'kafka', icon: 'apachekafka', label: 'Apache Kafka' }),
 	of('maven', 'database', 'org.apache.solr:solr-core', { slug: 'solr-core', icon: 'apachesolr', label: 'Apache Solr' }),
 	of('maven', 'infra', 'org.apache.hadoop:hadoop-common', { slug: 'hadoop-common', icon: 'apachehadoop', label: 'Apache Hadoop' }),

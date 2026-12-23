@@ -46,7 +46,11 @@ export function findPackages(
 					: []
 		}))
 		.filter(
-			({ summary, matchedIds }) =>
-				!q || (byId ? matchedIds.length > 0 : summary.name.toLowerCase().includes(q))
+			({ summary, matchedIds }) => !q || (byId ? matchedIds.length > 0 : isNamed(summary, q))
 		);
+}
+
+/** 화면 이름이나, 그 줄이 다루는 저장소의 패키지 이름(Spring Framework의 spring-webmvc)에 검색어가 있는지. */
+function isNamed(summary: PackageListItem, q: string): boolean {
+	return [summary.name, ...(summary.packages ?? [])].some((name) => name.toLowerCase().includes(q));
 }

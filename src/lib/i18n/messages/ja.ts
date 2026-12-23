@@ -74,6 +74,8 @@ export const ja: Messages = {
 		relatedNotice: (packages, vulnerabilities) =>
 			`関連パッケージ${packages}個に、別途登録された脆弱性が${vulnerabilities}件あります。`,
 		viewRelated: '関連パッケージを見る',
+		familyNotice: (packages) =>
+			`同じバージョンで一緒にリリースされるパッケージ${packages.length}個の脆弱性を合わせて数えています: ${packages.join(', ')}`,
 		versions: 'バージョン',
 		search: 'バージョンまたは CVE 番号',
 		major: 'メジャーバージョン',

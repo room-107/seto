@@ -145,6 +145,11 @@ export type PackageSummary = {
 	/** 취약점마다 [표시 번호, 다른 번호...]. 메인 화면의 CVE 검색에 쓴다. */
 	ids: string[][];
 	related: { count: number; vulnerabilities: number };
+	/**
+	 * 화면 이름이 저장소의 이름과 다를 때, 이 줄이 다루는 저장소의 패키지 이름. 본체가 맨 앞이다.
+	 * 둘 이상이면 같은 번호로 함께 나오는 패키지를 합쳐 센 것이다. 메인 화면의 검색에도 쓴다.
+	 */
+	packages?: string[];
 	/** 패키지 저장소의 페이지. 데이터베이스는 제조사 보안 공지다. */
 	registryUrl: string;
 };

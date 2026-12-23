@@ -66,6 +66,19 @@ describe('findPackages', () => {
 		expect(names({ q: 'EXP' })).toEqual(['express']);
 	});
 
+	it('화면 이름이 따로 있는 대상은 저장소의 패키지 이름으로도 찾는다', () => {
+		const spring = {
+			...summary('maven', 'Spring Framework', 'backend'),
+			packages: ['org.springframework:spring-core', 'org.springframework:spring-webmvc']
+		};
+		const found = (q: string) =>
+			findPackages([...packages, spring], { q }).map(
+				(match) => match.summary.name
+			);
+		expect(found('spring-webmvc')).toEqual(['Spring Framework']);
+		expect(found('spring framework')).toEqual(['Spring Framework']);
+	});
+
 	it('취약점 번호로 찾으면 맞은 번호를 함께 준다', () => {
 		const [match] = findPackages(packages, { q: 'cve-2025' }, ids);
 		expect(match.summary.name).toBe('next');

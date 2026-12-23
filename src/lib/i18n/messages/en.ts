@@ -76,6 +76,8 @@ export const en: Messages = {
 		relatedNotice: (packages, vulnerabilities) =>
 			`${packages} related ${plural(packages, 'package has', 'packages have')} ${vulnerabilities} ${plural(vulnerabilities, 'vulnerability', 'vulnerabilities')} of their own.`,
 		viewRelated: 'View related packages',
+		familyNotice: (packages) =>
+			`Counts vulnerabilities across ${packages.length} packages released together under one version: ${packages.join(', ')}`,
 		versions: 'Versions',
 		search: 'Version or CVE ID',
 		major: 'Major version',

@@ -11,6 +11,7 @@ import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets } from '../seto.config.ts';
 import { isPublishedCve } from './collect/cve-list.ts';
 import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
+import { listWithFamily } from './collect/family.ts';
 
 const DATA_DIR = path.join(import.meta.dirname, '../static/data');
 
@@ -94,7 +95,7 @@ for (const target of targets) {
 	// 같이 설치되는 패키지의 취약점도 표에 합쳤으므로, 그 버전에 정해진 패키지 버전으로도 묻는다.
 	const pinnedOf = new Map(
 		data.bundled
-			? (await ecosystem.listReleases(target.name)).releases.map((release) => [
+			? (await listWithFamily(target.name, target.family ?? [], ecosystem)).releases.map((release) => [
 					release.version,
 					release.pinned ?? {}
 				])

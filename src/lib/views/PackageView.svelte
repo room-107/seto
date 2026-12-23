@@ -131,6 +131,12 @@
 		</div>
 	</Panel>
 
+	{#if summary.packages && summary.packages.length > 1}
+		<Panel variant="notice" tag="div">
+			<span>{m.package.familyNotice(summary.packages)}</span>
+		</Panel>
+	{/if}
+
 	{#if summary.related.count}
 		<Panel variant="notice" tag="div">
 			<span>{m.package.relatedNotice(summary.related.count, summary.related.vulnerabilities)}</span>

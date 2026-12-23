@@ -141,7 +141,7 @@ test.describe('한국어 화면', () => {
 		await page.goto('/ko/react');
 		await page.getByRole('button', { name: '19.2.4 관련 패키지 취약점 4건 보기' }).click();
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('react 19.2.4 관련 패키지');
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('React 19.2.4 관련 패키지');
 		await expect(page).toHaveURL(/at=19\.2\.4/);
 		await expect(page).toHaveURL(/rel=1/);
 		await expect(dialog.locator('.row-action')).toHaveCount(4);
@@ -159,6 +159,28 @@ test.describe('한국어 화면', () => {
 		await expect(dialog.locator('.package').first()).toHaveText(/^@nuxt\//);
 	});
 
+	test('같은 번호로 함께 나오는 패키지는 프레임워크 한 줄로 묶어 센다', async ({ page }) => {
+		// 건수는 수집할 때마다 달라진다. 지금 데이터에서 다른 패키지의 취약점이 걸린 버전을 고른다.
+		const data = await (await page.request.get('/data/maven/spring-framework.json')).json();
+		const fromFamily = (index: number) => data.vulnerabilities[index].package !== undefined;
+		const entry = data.versions.find((version: { vulns: number[] }) =>
+			version.vulns.some(fromFamily)
+		);
+		await page.goto(`/ko/spring-framework?at=${entry.version}`);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Spring Framework');
+		await expect(page.locator('.panel.notice').first()).toContainText(
+			'org.springframework:spring-webmvc'
+		);
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.locator('.row-action')).toHaveCount(entry.vulns.length);
+		await expect(dialog.locator('.package').first()).toHaveText(/^org\.springframework:spring-/);
+	});
+
+	test('묶인 패키지의 이름으로 검색하면 프레임워크가 나온다', async ({ page }) => {
+		await page.goto('/ko?q=spring-webmvc');
+		await expect(page.locator('a[href$="/ko/spring-framework"]').first()).toBeVisible();
+	});
+
 	test('CVSS와 EPSS 머리의 정보 아이콘에 설명이 뜬다', async ({ page }) => {
 		const hint = '30일 안에 공격에 쓰일 확률';
 		await page.goto('/ko/react');
@@ -169,7 +191,7 @@ test.describe('한국어 화면', () => {
 		await expect(page.locator('footer')).not.toContainText('행을 누르면');
 	});
 
-	for (const path of ['/spring-webmvc', '/django', '/postgresql', '/echo']) {
+	for (const path of ['/spring-framework', '/django', '/postgresql', '/echo']) {
 		test(`${path} 화면이 열리고 행에서 목록이 열린다`, async ({ page }) => {
 			await page.goto(`/ko${path}`);
 			await page.locator('tr.clickable .row-action').first().click();

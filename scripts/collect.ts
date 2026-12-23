@@ -61,7 +61,16 @@ async function collect(target: Target, sources: SharedSources) {
 function reused(summary: PackageSummary | undefined, target: Target): PackageSummary | undefined {
 	if (!summary) return undefined;
 	// 새로 수집했을 때와 같은 순서로 적어, 일부만 수집해도 목록 파일의 줄이 달라지지 않게 한다.
-	const { ecosystem, slug, name: _name, role: _role, language: _language, icon: _icon, ...rest } = summary;
+	const {
+		ecosystem,
+		slug,
+		name: _name,
+		role: _role,
+		language: _language,
+		icon: _icon,
+		packages: _packages,
+		...rest
+	} = summary;
 	return { ecosystem, slug, ...described(target), ...rest };
 }
 

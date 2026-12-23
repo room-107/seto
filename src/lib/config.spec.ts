@@ -40,4 +40,17 @@ describe('seto.config', () => {
 		);
 		expect(paths.filter(caught)).toEqual([]);
 	});
+
+	// 묶여서 없어진 주소를 보내는 곳이 다시 없어지면 옛 링크가 404로 끝난다.
+	it('주소 하나를 옮기는 리다이렉트는 지금 있는 패키지 페이지로 보낸다', () => {
+		const pages = new Set(
+			LOCALES.flatMap((lang) => targets.map((target) => `/${lang}/${slugOf(target)}`))
+		);
+		const destinations = readFileSync(new URL('../../static/_redirects', import.meta.url), 'utf8')
+			.split('\n')
+			.map((line) => line.trim().split(/\s+/))
+			.filter(([source]) => source && !source.startsWith('#') && !source.endsWith('/*'))
+			.map(([, destination]) => destination);
+		expect(destinations.filter((destination) => !pages.has(destination))).toEqual([]);
+	});
 });

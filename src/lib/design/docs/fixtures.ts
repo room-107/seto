@@ -233,13 +233,13 @@ export const packageRows: PackageRow[] = [
 		"total": 1
 	},
 	{
-		"name": "@nestjs/core",
+		"name": "NestJS",
 		"category": "백엔드",
-		"latest": "12.7.4",
-		"released": "2026-12-21",
+		"latest": "12.7.6",
+		"released": "2026-12-22",
 		"latestTop": "none",
 		"latestCount": 0,
-		"total": 2
+		"total": 3
 	},
 	{
 		"name": "axios",

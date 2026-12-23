@@ -73,6 +73,8 @@ export const ko = {
 		relatedNotice: (packages: number, vulnerabilities: number) =>
 			`관련 패키지 ${packages}개에 따로 등록된 취약점이 ${vulnerabilities}건 있습니다.`,
 		viewRelated: '관련 패키지 보기',
+		familyNotice: (packages: string[]) =>
+			`같은 버전으로 함께 나오는 패키지 ${packages.length}개의 취약점을 합쳐 셉니다: ${packages.join(', ')}`,
 		versions: '버전',
 		search: '버전 또는 CVE 번호',
 		major: '메이저 버전',
