@@ -1,1 +1,0 @@
-{"GHSA-jcxc-rh6w-wf49":{"title":"Iris のリンク追跡","summary":"この問題は、github.com/kataras/iris パッケージの全バージョンと github.com/kataras/iris/v12 パッケージの全バージョンに影響します。UploadFormFiles メソッドを使ったアップロード時のファイル名の安全でない処理により、攻撃者は指定された対象フォルダーの外の任意の場所に書き込める可能性があります。"}}

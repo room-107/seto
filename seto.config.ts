@@ -28,7 +28,10 @@ export type Target = {
 	vendor?: VendorSource[];
 	github?: string;
 	db?: DbSource;
-	/** 검증을 통과하지 못해 사이트에 내보내지 않는 이유. 이 줄을 지우면 다시 공개된다. */
+	/**
+	 * 사이트에 내보내지 않는 이유. 검증을 통과하지 못했거나 버전 목록이 멈춘 대상이다.
+	 * 지우고 다시 수집하면 공개된다.
+	 */
 	excluded?: string;
 };
 
@@ -120,6 +123,13 @@ const github = (...repositories: string[]): VendorSource[] =>
 
 const SPRING: VendorSource[] = [{ kind: 'spring' }];
 
+/**
+ * 제품은 계속 나오는데 패키지 저장소의 버전 목록이 몇 해 전에 멈춘 대상을 숨기는 이유.
+ * 낡은 버전을 최신이라고 보여주게 된다. 실제 최신 버전은 2026-12-23에 확인했다.
+ */
+const stopped = (last: string, actual: string) =>
+	`버전 목록이 ${last}에서 멈췄다. 실제 최신은 ${actual}`;
+
 /** Maven은 `그룹:아티팩트`로 등록돼 있고 주소에는 아티팩트 이름만 쓴다. */
 const maven = (name: string, icon?: string, slug = name.split(':')[1]): Target => ({
 	ecosystem: 'maven',
@@ -134,7 +144,7 @@ const of = (
 	ecosystem: EcosystemId,
 	role: RoleId,
 	name: string,
-	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related' | 'vendor' | 'github'> = {}
+	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related' | 'vendor' | 'github' | 'excluded'> = {}
 ): Target => ({ ecosystem, role, name, ...options });
 
 const pypi = (role: RoleId, name: string, icon?: string): Target => ({
@@ -1287,8 +1297,8 @@ export const targets: Target[] = [
 	of('go', 'backend', 'github.com/gorilla/csrf', { slug: 'gorilla-csrf' }),
 	of('go', 'backend', 'github.com/gorilla/schema', { slug: 'gorilla-schema' }),
 	of('go', 'backend', 'github.com/valyala/fasthttp', { slug: 'fasthttp' }),
-	of('go', 'backend', 'github.com/kataras/iris', { slug: 'iris' }),
-	of('go', 'backend', 'github.com/go-playground/validator', { slug: 'go-playground-validator' }),
+	of('go', 'backend', 'github.com/kataras/iris', { slug: 'iris', excluded: stopped('v11.1.1(2019)', 'v14.0.1') }),
+	of('go', 'backend', 'github.com/go-playground/validator', { slug: 'go-playground-validator', excluded: stopped('v9.31.0(2019)', 'v10.30.6') }),
 	of('go', 'backend', 'github.com/dgrijalva/jwt-go', { slug: 'dgrijalva-jwt-go' }),
 	of('go', 'backend', 'github.com/gin-contrib/cors', { slug: 'gin-contrib-cors' }),
 	of('go', 'backend', 'github.com/coreos/go-oidc', { slug: 'go-oidc' }),
@@ -1520,9 +1530,9 @@ export const targets: Target[] = [
 			}
 		]
 	}),
-	of('go', 'infra', 'github.com/kubernetes/dashboard', { slug: 'kubernetes-dashboard', icon: 'kubernetes', label: 'Kubernetes Dashboard' }),
-	of('go', 'infra', 'github.com/k3s-io/k3s', { slug: 'k3s', icon: 'k3s', label: 'K3s' }),
-	of('go', 'infra', 'github.com/rancher/rancher', { slug: 'rancher', icon: 'rancher', label: 'Rancher' }),
+	of('go', 'infra', 'github.com/kubernetes/dashboard', { slug: 'kubernetes-dashboard', icon: 'kubernetes', label: 'Kubernetes Dashboard', excluded: stopped('v1.10.1(2018)', '7.14.0') }),
+	of('go', 'infra', 'github.com/k3s-io/k3s', { slug: 'k3s', icon: 'k3s', label: 'K3s', excluded: stopped('v1.21.9(2022)', 'v1.37.4') }),
+	of('go', 'infra', 'github.com/rancher/rancher', { slug: 'rancher', icon: 'rancher', label: 'Rancher', excluded: stopped('v2.2.13(2020)', 'v2.16.0') }),
 	of('go', 'infra', 'helm.sh/helm', { slug: 'helm', icon: 'helm', label: 'Helm' }),
 	of('go', 'infra', 'github.com/argoproj/argo-cd', { slug: 'argo-cd', icon: 'argo', label: 'Argo CD' }),
 	of('go', 'infra', 'github.com/argoproj/argo-workflows', { slug: 'argo-workflows', icon: 'argo', label: 'Argo Workflows' }),
@@ -1571,10 +1581,10 @@ export const targets: Target[] = [
 			}
 		]
 	}),
-	of('go', 'infra', 'github.com/grafana/loki', { slug: 'loki', icon: 'grafana', label: 'Grafana Loki' }),
-	of('go', 'infra', 'github.com/grafana/tempo', { slug: 'tempo', icon: 'grafana', label: 'Grafana Tempo' }),
-	of('go', 'infra', 'github.com/grafana/mimir', { slug: 'mimir', icon: 'grafana', label: 'Grafana Mimir' }),
-	of('go', 'infra', 'github.com/prometheus/prometheus', { slug: 'prometheus', icon: 'prometheus', label: 'Prometheus' }),
+	of('go', 'infra', 'github.com/grafana/loki', { slug: 'loki', icon: 'grafana', label: 'Grafana Loki', excluded: stopped('v6.7.8(2019)', 'v3.7.11') }),
+	of('go', 'infra', 'github.com/grafana/tempo', { slug: 'tempo', icon: 'grafana', label: 'Grafana Tempo', excluded: stopped('v1.5.0(2022)', 'v3.1.2') }),
+	of('go', 'infra', 'github.com/grafana/mimir', { slug: 'mimir', icon: 'grafana', label: 'Grafana Mimir', excluded: stopped('v1.10.0(2021)', '3.2.7') }),
+	of('go', 'infra', 'github.com/prometheus/prometheus', { slug: 'prometheus', icon: 'prometheus', label: 'Prometheus', excluded: stopped('v2.5.0(2018)', 'v3.17.0') }),
 	of('go', 'infra', 'github.com/prometheus/alertmanager', { slug: 'alertmanager', icon: 'prometheus', label: 'Alertmanager' }),
 	of('go', 'infra', 'github.com/thanos-io/thanos', { slug: 'thanos', icon: 'thanos', label: 'Thanos' }),
 	of('go', 'database', 'github.com/VictoriaMetrics/VictoriaMetrics', { slug: 'victoriametrics', icon: 'victoriametrics', label: 'VictoriaMetrics' }),
@@ -1590,16 +1600,16 @@ export const targets: Target[] = [
 	of('go', 'infra', 'github.com/hashicorp/nomad', { slug: 'nomad', icon: 'nomad', label: 'Nomad' }),
 	of('go', 'infra', 'github.com/hashicorp/terraform', { slug: 'terraform', icon: 'terraform', label: 'Terraform' }),
 	of('go', 'infra', 'github.com/hashicorp/packer', { slug: 'packer', icon: 'packer', label: 'Packer' }),
-	of('go', 'database', 'github.com/cockroachdb/cockroach', { slug: 'cockroachdb', icon: 'cockroachlabs', label: 'CockroachDB' }),
-	of('go', 'database', 'github.com/pingcap/tidb', { slug: 'tidb', icon: 'tidb', label: 'TiDB' }),
-	of('go', 'database', 'vitess.io/vitess', { slug: 'vitess', icon: 'vitess', label: 'Vitess' }),
-	of('go', 'database', 'github.com/milvus-io/milvus', { slug: 'milvus', icon: 'milvus', label: 'Milvus' }),
+	of('go', 'database', 'github.com/cockroachdb/cockroach', { slug: 'cockroachdb', icon: 'cockroachlabs', label: 'CockroachDB', excluded: stopped('v20.1.17(2021)', 'v26.2.15') }),
+	of('go', 'database', 'github.com/pingcap/tidb', { slug: 'tidb', icon: 'tidb', label: 'TiDB', excluded: stopped('v2.0.11(2019)', 'v8.5.8') }),
+	of('go', 'database', 'vitess.io/vitess', { slug: 'vitess', icon: 'vitess', label: 'Vitess', excluded: stopped('v2.1.1(2017)', 'v24.0.6') }),
+	of('go', 'database', 'github.com/milvus-io/milvus', { slug: 'milvus', icon: 'milvus', label: 'Milvus', excluded: stopped('v1.1.1(2021)', 'v3.0.8') }),
 	of('go', 'database', 'github.com/weaviate/weaviate', { slug: 'weaviate', label: 'Weaviate' }),
 	of('go', 'infra', 'code.gitea.io/gitea', { slug: 'gitea', icon: 'gitea', label: 'Gitea' }),
-	of('go', 'infra', 'github.com/portainer/portainer', { slug: 'portainer', icon: 'portainer', label: 'Portainer' }),
-	of('go', 'infra', 'github.com/gravitational/teleport', { slug: 'teleport', label: 'Teleport' }),
+	of('go', 'infra', 'github.com/portainer/portainer', { slug: 'portainer', icon: 'portainer', label: 'Portainer', excluded: stopped('v0.10.1(2016)', '2.45.6') }),
+	of('go', 'infra', 'github.com/gravitational/teleport', { slug: 'teleport', label: 'Teleport', excluded: stopped('v4.3.10(2021)', 'v18.11.10') }),
 	of('go', 'infra', 'tailscale.com', { slug: 'tailscale', icon: 'tailscale', label: 'Tailscale' }),
-	of('go', 'infra', 'github.com/dexidp/dex', { slug: 'dex', label: 'Dex' }),
+	of('go', 'infra', 'github.com/dexidp/dex', { slug: 'dex', label: 'Dex', excluded: stopped('v2.13.0(2018)', 'v2.46.1') }),
 	of('go', 'infra', 'github.com/ory/hydra', { slug: 'ory-hydra', icon: 'ory', label: 'Ory Hydra' }),
 	of('go', 'infra', 'github.com/ory/kratos', { slug: 'ory-kratos', icon: 'ory', label: 'Ory Kratos' }),
 	of('go', 'infra', 'github.com/authelia/authelia', { slug: 'authelia', icon: 'authelia', label: 'Authelia' }),
@@ -1630,7 +1640,7 @@ export const targets: Target[] = [
 	of('pypi', 'infra', 'vllm', { label: 'vLLM' }),
 	of('pypi', 'infra', 'open-webui', { label: 'Open WebUI' }),
 	of('pypi', 'infra', 'langflow', { icon: 'langflow', label: 'Langflow' }),
-	of('pypi', 'infra', 'sentry', { icon: 'sentry', label: 'Sentry' }),
+	of('pypi', 'infra', 'sentry', { icon: 'sentry', label: 'Sentry', excluded: stopped('23.7.1(2023)', '26.12.2') }),
 	of('pypi', 'infra', 'dagster', { label: 'Dagster' }),
 	of('pypi', 'infra', 'prefect', { icon: 'prefect', label: 'Prefect' }),
 	of('pypi', 'infra', 'bentoml', { icon: 'bentoml', label: 'BentoML' }),
@@ -1684,7 +1694,7 @@ export const targets: Target[] = [
 	of('maven', 'database', 'org.apache.hive:hive-exec', { slug: 'hive-exec', icon: 'apachehive', label: 'Apache Hive' }),
 	of('maven', 'database', 'org.neo4j:neo4j', { slug: 'neo4j', icon: 'neo4j', label: 'Neo4j' }),
 	of('maven', 'database', 'io.trino:trino-main', { slug: 'trino', icon: 'trino', label: 'Trino' }),
-	of('maven', 'infra', 'org.sonarsource.sonarqube:sonar-server', { slug: 'sonarqube-server', icon: 'sonarqubeserver', label: 'SonarQube' }),
+	of('maven', 'infra', 'org.sonarsource.sonarqube:sonar-server', { slug: 'sonarqube-server', icon: 'sonarqubeserver', label: 'SonarQube', excluded: stopped('7.2.1(2018)', '26.12.0') }),
 	of('maven', 'infra', 'io.debezium:debezium-core', { slug: 'debezium-core', label: 'Debezium' })
 ];
 
