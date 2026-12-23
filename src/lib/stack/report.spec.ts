@@ -12,6 +12,7 @@ import {
 	type StackData
 } from './report.ts';
 import { decodeShare, encodeShare } from './share.ts';
+import { isStorable } from './share-text.ts';
 import type { Declared, Pin, StackSource } from './types.ts';
 
 const vulnerability = (
@@ -357,6 +358,7 @@ describe('등록되지 않은 라이브러리', () => {
 		const again = buildReport(received, data, catalog, checks);
 		expect(names(again)).toEqual(names(buildReport(items, data, catalog, checks)));
 		expect(encodeShare(again)).toBe(link);
+		expect(isStorable(link)).toBe(true);
 	});
 
 	it('확인하기 전에 만든 링크의 것은 저절로 보내지 않는다', () => {
@@ -409,6 +411,7 @@ describe('공유 링크', () => {
 		const report = reportOf(...everything);
 		const link = encodeShare(report);
 		expect(link).not.toContain('secret');
+		expect(isStorable(link)).toBe(true);
 		const shared = decodeShare(`#${link}`, catalog);
 		expect(shared?.incomplete).toBe(false);
 		const again = buildReport(shared?.items ?? [], data, catalog);
