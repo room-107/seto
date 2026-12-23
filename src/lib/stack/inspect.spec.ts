@@ -14,10 +14,13 @@ const catalog: StackCatalog = {
 	derived: {}
 };
 
+const noBom = async () => undefined;
+
 const run = (files: InputFile[], context?: string[]) =>
 	inspect(
 		{ origin: context ? 'repository' : 'files', files, context, skipped: 0, truncated: false },
-		catalog
+		catalog,
+		noBom
 	);
 
 const manifest: InputFile = {
@@ -26,8 +29,8 @@ const manifest: InputFile = {
 };
 
 describe('inspect', () => {
-	it('읽은 파일과 읽지 못한 파일을 나누고, 저장하는 값에는 파일의 내용을 남기지 않는다', () => {
-		const result = run([
+	it('읽은 파일과 읽지 못한 파일을 나누고, 저장하는 값에는 파일의 내용을 남기지 않는다', async () => {
+		const result = await run([
 			{ ...manifest, text: manifest.text.replace('"shop"', '"secret-token"') },
 			{ path: 'compose.yaml', text: 'services: [' }
 		]);
@@ -41,21 +44,21 @@ describe('inspect', () => {
 		['noStack', [{ path: 'package.json', text: '{"name":"shop"}' }]],
 		['lockOnly', [{ path: 'package-lock.json', text: '{"lockfileVersion":3,"packages":{}}' }]],
 		['broken', [{ path: 'package.json', text: '{' }]]
-	] as [string, InputFile[]][])('점검할 것이 없으면 까닭이 %s다', (kind, files) => {
-		expect(run(files)).toMatchObject({ kind });
+	] as [string, InputFile[]][])('점검할 것이 없으면 까닭이 %s다', async (kind, files) => {
+		expect(await run(files)).toMatchObject({ kind });
 	});
 
-	it('공개 저장소에서 읽은 것만 묻지 않고 OSV에 보내도 된다고 적는다', () => {
+	it('공개 저장소에서 읽은 것만 묻지 않고 OSV에 보내도 된다고 적는다', async () => {
 		const files = [{ path: 'package.json', text: '{"dependencies":{"other":"1.0.0"}}' }];
-		const sent = (origin: 'repository' | 'files') => {
-			const result = inspect({ origin, files, skipped: 0, truncated: false }, catalog);
+		const sent = async (origin: 'repository' | 'files') => {
+			const result = await inspect({ origin, files, skipped: 0, truncated: false }, catalog, noBom);
 			return 'session' in result ? result.session.items.map(({ send }) => send) : [];
 		};
-		expect(sent('repository')).toEqual([true]);
-		expect(sent('files')).toEqual([undefined]);
+		expect(await sent('repository')).toEqual([true]);
+		expect(await sent('files')).toEqual([undefined]);
 	});
 
-	it('앞뒤 사정을 알려고 함께 읽은 파일의 스택은 세지 않는다', () => {
-		expect(run([manifest], ['package.json'])).toMatchObject({ kind: 'noStack' });
+	it('앞뒤 사정을 알려고 함께 읽은 파일의 스택은 세지 않는다', async () => {
+		expect(await run([manifest], ['package.json'])).toMatchObject({ kind: 'noStack' });
 	});
 });

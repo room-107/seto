@@ -81,6 +81,112 @@ export const mavenBoms: Record<string, string> = {
 	'com.fasterxml.jackson:jackson-bom': 'com.fasterxml.jackson.core'
 };
 
+/**
+ * 스프링 부트와 함께 자주 가져오는 BOM이, 부트의 BOM도 정하는 것 가운데 무엇의 버전을 정하는지.
+ * Maven Central에 나온 버전을 모두 풀어 겹치는 그룹을 적었다. 여기에 없는 BOM은 무엇을 정하는지 모르는 것으로 본다.
+ */
+export const overlappingGroups: Record<string, string[]> = {
+	'org.springframework.cloud:spring-cloud-dependencies': [
+		'com.google.api.grpc',
+		'com.google.code.gson',
+		'com.google.guava',
+		'com.google.protobuf',
+		'com.hazelcast',
+		'com.squareup.okhttp3',
+		'io.grpc',
+		'io.reactivex',
+		'io.rest-assured',
+		'io.zipkin.brave',
+		'io.zipkin.proto3',
+		'io.zipkin.reporter2',
+		'io.zipkin.zipkin2',
+		'joda-time',
+		'junit',
+		'log4j',
+		'org.apache.httpcomponents',
+		'org.aspectj',
+		'org.assertj',
+		'org.mockito',
+		'org.skyscreamer',
+		'org.springframework.batch',
+		'org.springframework.integration',
+		'org.springframework.retry',
+		'org.springframework.security'
+	],
+	'org.springframework.ai:spring-ai-bom': [],
+	'org.springframework.modulith:spring-modulith-bom': [],
+	'org.springframework:spring-framework-bom': ['org.springframework'],
+	'org.springframework.security:spring-security-bom': ['org.springframework.security'],
+	'org.springframework.data:spring-data-bom': ['org.springframework.data'],
+	'io.awspring.cloud:spring-cloud-aws-dependencies': [
+		'com.squareup.okhttp3',
+		'net.bytebuddy',
+		'org.eclipse.angus',
+		'org.springframework.retry'
+	],
+	'com.azure.spring:spring-cloud-azure-dependencies': [],
+	'com.fasterxml.jackson:jackson-bom': [
+		'com.fasterxml.jackson.core',
+		'com.fasterxml.jackson.dataformat',
+		'com.fasterxml.jackson.datatype',
+		'com.fasterxml.jackson.jakarta.rs',
+		'com.fasterxml.jackson.jaxrs',
+		'com.fasterxml.jackson.jr',
+		'com.fasterxml.jackson.module',
+		'com.fasterxml.woodstox',
+		'junit',
+		'org.codehaus.woodstox'
+	],
+	'io.netty:netty-bom': [
+		'ch.qos.logback',
+		'com.google.code.gson',
+		'com.google.protobuf',
+		'commons-logging',
+		'io.netty',
+		'junit',
+		'log4j',
+		'org.apache.logging.log4j',
+		'org.hamcrest',
+		'org.javassist',
+		'org.mockito',
+		'org.slf4j'
+	],
+	'org.apache.logging.log4j:log4j-bom': [
+		'biz.aQute.bnd',
+		'ch.qos.logback',
+		'com.fasterxml.jackson.core',
+		'com.fasterxml.jackson.dataformat',
+		'com.fasterxml.jackson.module',
+		'com.github.spotbugs',
+		'com.h2database',
+		'com.sun.mail',
+		'commons-codec',
+		'commons-logging',
+		'junit',
+		'org.apache.logging',
+		'org.apache.logging.log4j',
+		'org.apache.maven.plugin-tools',
+		'org.hsqldb',
+		'org.jspecify',
+		'org.mongodb',
+		'org.osgi',
+		'org.slf4j',
+		'org.springframework'
+	],
+	'org.testcontainers:testcontainers-bom': ['org.testcontainers'],
+	'org.junit:junit-bom': [
+		'org.junit',
+		'org.junit.jupiter',
+		'org.junit.platform',
+		'org.junit.vintage'
+	],
+	'org.jetbrains.kotlin:kotlin-bom': ['org.jetbrains.kotlin'],
+	'io.micrometer:micrometer-bom': ['io.micrometer'],
+	'io.opentelemetry:opentelemetry-bom': ['io.opentelemetry'],
+	'io.sentry:sentry-bom': [],
+	'de.codecentric:spring-boot-admin-dependencies': []
+};
+
 /** Gradle 플러그인 가운데 의존성의 버전을 정하는 것. 값은 대신 읽을 BOM이다. */
 export const gradlePlugins: Record<string, string> = {
 	'org.springframework.boot': 'org.springframework.boot:spring-boot-dependencies'

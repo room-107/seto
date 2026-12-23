@@ -135,7 +135,7 @@
 				import('#lib/stack/inspect.ts'),
 				client.catalog()
 			]);
-			const inspected = inspect(source, found);
+			const inspected = await inspect(source, found, client.bootBom);
 			if ('kind' in inspected) return explain(inspected, field);
 			await prepare(inspected.session);
 			if (mine !== run) return undefined;
@@ -200,10 +200,11 @@
 			for (;;) {
 				const base = session;
 				if (mine !== run || !base) return undefined;
-				const next = extend(
+				const next = await extend(
 					{ session: base, sources: sources ?? sourcesOf(base) },
 					source,
-					found
+					found,
+					client.bootBom
 				);
 				if ('kind' in next) return explain(next, 'files');
 				const loaded = await client.products(slugsOf(next.session.items));

@@ -4,7 +4,7 @@ import { readCargoToml } from './readers/cargo.ts';
 import { readComposerJson, readComposerLock } from './readers/composer.ts';
 import { readCompose, readDockerfile } from './readers/docker.ts';
 import { readGoMod } from './readers/go.ts';
-import { readGradle, readGradleCatalog } from './readers/gradle.ts';
+import { readGradle, readGradleBoot, readGradleCatalog } from './readers/gradle.ts';
 import { readPoms } from './readers/maven.ts';
 import {
 	readBunLock,
@@ -105,11 +105,15 @@ export function readProject(files: InputFile[]): ProjectResult {
 	};
 
 	/** 여러 파일을 같이 봐야 하는 종류. 하나가 깨졌으면 나머지만으로 다시 읽는다. */
-	const readTogether = (entries: Known[], read: (files: InputFile[]) => Declared[]) => {
+	const readTogether = (
+		entries: Known[],
+		read: (files: InputFile[]) => Declared[],
+		into: Declared[] = declared
+	) => {
 		const usable = entries.filter(
 			({ file }) => attempt([file.path], () => read([file])) !== undefined
 		);
-		if (usable.length) declared.push(...read(usable.map(({ file }) => file)));
+		if (usable.length) into.push(...read(usable.map(({ file }) => file)));
 	};
 
 	readEach('compose', readCompose);
@@ -149,9 +153,18 @@ export function readProject(files: InputFile[]): ProjectResult {
 	const catalog = ofKind('gradleCatalog').flatMap(
 		({ file }) => attempt([file.path], () => readGradleCatalog(file)) ?? []
 	);
-	declared.push(...catalog);
 	const properties = ofKind('gradleProperties').map(({ file }) => file);
-	readTogether(ofKind('gradle'), (scripts) => readGradle(scripts, properties, catalog));
+	const gradle: Declared[] = [...catalog];
+	readTogether(ofKind('gradle'), (scripts) => readGradle(scripts, properties, catalog), gradle);
+	const scripts = ofKind('gradle').map(({ file }) => file);
+	const managedBy = readGradleBoot(scripts, properties, gradle);
+	declared.push(
+		...gradle.map((item) =>
+			managedBy && scripts.length && item.pin.kind === 'open' && item.pin.reason === 'managed'
+				? { ...item, managedBy }
+				: item
+		)
+	);
 
 	const pythonLocks: Map<string, LockedVersions> = readAll('pythonLock', (file) =>
 		readPackageBlocks(file.text, pythonName)

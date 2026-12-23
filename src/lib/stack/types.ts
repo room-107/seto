@@ -54,6 +54,19 @@ export type Declared = {
 	written: string;
 	pin: Pin;
 	file: string;
+	/** 버전이 적혀 있지 않은 의존성에, 스프링 부트가 버전을 정하는 프로젝트이면 붙인다. */
+	managedBy?: ManagedBy;
+};
+
+/** 프로젝트가 쓰는 스프링 부트와, 부트의 BOM보다 먼저 버전을 정할 수 있는 것. */
+export type ManagedBy = {
+	boot: string;
+	/** 부트를 상위 POM으로 쓴다. */
+	inherited?: true;
+	/** 프로젝트가 정한 속성. BOM의 속성과 이름이 같으면 이 값이 쓰인다. 값을 읽지 못했으면 비어 있다. */
+	properties: Record<string, string>;
+	/** 다른 BOM이나 설정이 버전을 정할 수 있는 그룹이나 좌표. 무엇을 정하는지 모르는 것이 있으면 all이다. */
+	contested: string[] | 'all';
 };
 
 export type InputFile = { path: string; text: string };

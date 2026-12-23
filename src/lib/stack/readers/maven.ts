@@ -1,4 +1,5 @@
 import { mavenBoms } from '../../../../stack.config.ts';
+import { BOOT_BOM, groupsDecidedBy, joinContested, type Contested } from '../contested.ts';
 import {
 	childOf,
 	childText,
@@ -8,7 +9,7 @@ import {
 	splitPath,
 	type XmlNode
 } from '../parse.ts';
-import type { Declared, InputFile, Pin } from '../types.ts';
+import type { Declared, InputFile, ManagedBy, Pin } from '../types.ts';
 import { open, version } from './pins.ts';
 
 type Pom = {
@@ -25,7 +26,15 @@ type Context = {
 	managed: Map<string, string>;
 	/** 가져온 BOM이 정하는 그룹의 버전. */
 	groups: Map<string, string>;
+	/** 버전을 정하는 스프링 부트. 여러 번 정해 어느 것인지 알 수 없으면 unclear다. */
+	boot?: Omit<ManagedBy, 'properties'> | 'unclear';
+	/** 받은 파일 가운데 없는 상위 POM이 있다. 거기서 무엇을 정하는지 모른다. */
+	unknownParent: boolean;
+	/** 프로필이 바꿀 수 있는 속성. 어느 프로필을 켜는지 모른다. */
+	profiled: Set<string>;
 };
+
+const BOOT_PARENT = 'org.springframework.boot:spring-boot-starter-parent';
 
 function readPom(file: InputFile): Pom {
 	const project = childOf(parseXml(file.text), 'project');
@@ -103,10 +112,17 @@ export function readPoms(files: InputFile[]): Declared[] {
 		const ownVersion = childText(pom.project, 'version') ?? pom.parent?.version;
 		if (ownVersion) properties.set('project.version', ownVersion);
 
+		const profiles = childrenOf(childOf(pom.project, 'profiles'), 'profile');
+		const profiled = profiles.flatMap((profile) =>
+			(childOf(profile, 'properties')?.children ?? []).map(({ name }) => name)
+		);
 		const context: Context = {
 			properties,
 			managed: new Map(inherited?.managed),
-			groups: new Map(inherited?.groups)
+			groups: new Map(inherited?.groups),
+			boot: inherited?.boot,
+			unknownParent: inherited ? inherited.unknownParent : pom.parent !== undefined,
+			profiled: new Set([...(inherited?.profiled ?? []), ...profiled])
 		};
 		const adopt = (name: string, written: string) => {
 			if (Object.hasOwn(mavenBoms, name) && written) context.groups.set(mavenBoms[name], written);
@@ -122,8 +138,53 @@ export function readPoms(files: InputFile[]): Declared[] {
 			if (childText(node, 'scope') === 'import') adopt(`${group}:${artifact}`, written);
 			else if (written) context.managed.set(`${group}:${artifact}`, written);
 		}
+		context.boot = bootOf(pom, context);
 		contexts.set(pom.path, context);
 		return context;
+	}
+
+	/** 이 POM이나 위 POM에서 쓰는 스프링 부트. 다른 BOM이 먼저 정할 수 있는 것도 함께 적는다. */
+	function bootOf({ project, parent }: Pom, context: Context): Context['boot'] {
+		const { properties, boot: inherited, unknownParent } = context;
+		const profiles = childrenOf(childOf(project, 'profiles'), 'profile');
+		if (profiles.some((profile) => childOf(profile, 'dependencyManagement'))) return 'unclear';
+		if (inherited === 'unclear') return inherited;
+		const imports = childrenOf(childOf(project, 'dependencyManagement', 'dependencies'), 'dependency')
+			.filter((node) => childText(node, 'scope') === 'import')
+			.map((node) => {
+				const { group, artifact } = coordinate(node, properties);
+				const written = expand(childText(node, 'version') ?? '', properties);
+				return { name: `${group}:${artifact}`, written };
+			});
+		const decided = (names: { name: string }[]): Contested =>
+			joinContested(...names.map(({ name }) => groupsDecidedBy(name)));
+		const exact = (written: string) => (pinOf(written).kind === 'version' ? written : undefined);
+
+		const at = imports.findIndex(({ name }) => name === BOOT_BOM);
+		if (parent && `${parent.group}:${parent.artifact}` === BOOT_PARENT) {
+			const boot = exact(expand(parent.version, properties));
+			if (!boot || at >= 0) return 'unclear';
+			return { boot, inherited: true, contested: decided(imports) };
+		}
+		if (at >= 0) {
+			const boot = exact(imports[at].written);
+			if (!boot || inherited || unknownParent) return 'unclear';
+			// 먼저 적은 BOM이 이긴다.
+			return { boot, contested: decided(imports.slice(0, at)) };
+		}
+		return inherited && { ...inherited, contested: joinContested(inherited.contested, decided(imports)) };
+	}
+
+	/** 버전 없는 의존성에 붙일 것. 부트를 상위 POM으로 쓸 때만 속성으로 버전을 바꿀 수 있다. */
+	function managedBy({ boot, properties, profiled }: Context): ManagedBy | undefined {
+		if (!boot || boot === 'unclear') return undefined;
+		const own: Record<string, string> = {};
+		for (const [name, value] of boot.inherited ? properties : []) {
+			const written = expand(value, properties);
+			own[name] = pinOf(written).kind === 'version' ? written : '';
+		}
+		for (const name of profiled) own[name] = '';
+		return { ...boot, properties: own };
 	}
 
 	/** 버전을 정하려고 가져온 POM 가운데 SETO의 대상인 것. 스프링 부트는 보통 여기에만 버전이 있다. */
@@ -144,6 +205,7 @@ export function readPoms(files: InputFile[]): Declared[] {
 
 	function dependencies(pom: Pom, context: Context): Declared[] {
 		const nodes = childrenOf(childOf(pom.project, 'dependencies'), 'dependency');
+		const boot = managedBy(context);
 		return nodes.flatMap((node) => {
 			const { group, artifact } = coordinate(node, context.properties);
 			const direct = childText(node, 'version');
@@ -159,7 +221,8 @@ export function readPoms(files: InputFile[]): Declared[] {
 					name,
 					written: written || '-',
 					pin: written ? pinOf(written) : open('managed'),
-					file: pom.path
+					file: pom.path,
+					...(!written && boot ? { managedBy: boot } : {})
 				}
 			];
 		});
