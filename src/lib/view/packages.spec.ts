@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IdIndex, PackageSummary } from '#lib/data/types.ts';
-import { findPackages, nameParts } from './packages.ts';
+import type { HomeSortKey } from './query.ts';
+import { byName, findPackages, nameParts, sortPackages } from './packages.ts';
 
 function summary(
 	ecosystem: PackageSummary['ecosystem'],
@@ -72,9 +73,7 @@ describe('findPackages', () => {
 			packages: ['org.springframework:spring-core', 'org.springframework:spring-webmvc']
 		};
 		const found = (q: string) =>
-			findPackages([...packages, spring], { q }).map(
-				(match) => match.summary.name
-			);
+			findPackages([...packages, spring], { q }).map((match) => match.summary.name);
 		expect(found('spring-webmvc')).toEqual(['Spring Framework']);
 		expect(found('spring framework')).toEqual(['Spring Framework']);
 	});
@@ -86,7 +85,9 @@ describe('findPackages', () => {
 	});
 
 	it('GHSA 번호로도 찾고 표시 번호를 돌려준다', () => {
-		expect(findPackages(packages, { q: 'GHSA-rv95' }, ids)[0].matchedIds).toEqual(['CVE-2024-29041']);
+		expect(findPackages(packages, { q: 'GHSA-rv95' }, ids)[0].matchedIds).toEqual([
+			'CVE-2024-29041'
+		]);
 	});
 
 	it('번호 목록을 아직 받지 못했으면 번호 검색은 비어 있다', () => {
@@ -107,5 +108,62 @@ describe('nameParts', () => {
 		for (const name of ['next', '@angular/core', 'org.apache.commons:commons-compress']) {
 			expect(texts(name)).toEqual([name]);
 		}
+	});
+});
+
+describe('이름의 알파벳순', () => {
+	it('대소문자와 앞에 붙은 기호를 빼고 견주고, 이름이 같으면 주소 이름으로 정한다', () => {
+		const names = ['vue', '@sveltejs/kit', 'Angular', '.NET', 'svelte', 'astro', '7zip'].map(
+			(name) => ({ name, slug: name })
+		);
+		expect(names.toSorted(byName).map(({ name }) => name)).toEqual([
+			'7zip',
+			'Angular',
+			'astro',
+			'.NET',
+			'svelte',
+			'@sveltejs/kit',
+			'vue'
+		]);
+		const same = [
+			{ name: 'redis', slug: 'redis-js' },
+			{ name: 'Redis', slug: 'redis' }
+		];
+		expect(same.toSorted(byName).map(({ slug }) => slug)).toEqual(['redis', 'redis-js']);
+	});
+});
+
+describe('sortPackages', () => {
+	const of = (name: string, total: number, published?: string) => ({
+		summary: {
+			...summary('npm', name, 'backend'),
+			total,
+			latestCount: total > 5 ? 1 : 0,
+			recent: published ? { id: 'CVE-1', published } : undefined
+		},
+		matchedIds: []
+	});
+	const matches = [of('a', 3), of('b', 9, '2026-01-02'), of('c', 3, '2026-03-01'), of('d', 9)];
+	const order = (key: HomeSortKey, direction: 'ascending' | 'descending') =>
+		sortPackages(matches, { key, direction })
+			.map((match) => match.summary.name)
+			.join('');
+
+	it('고르지 않으면 받은 순서 그대로다', () => {
+		expect(sortPackages(matches, undefined)).toBe(matches);
+	});
+
+	it('값이 같으면 방향과 상관없이 알파벳순이다', () => {
+		expect([order('total', 'descending'), order('total', 'ascending')]).toEqual(['bdac', 'acbd']);
+		expect(order('status', 'descending')).toBe('bdac');
+	});
+
+	it('값이 없는 줄은 방향과 상관없이 맨 뒤다', () => {
+		expect(order('published', 'descending')).toBe('cbad');
+		expect(order('published', 'ascending')).toBe('bcad');
+	});
+
+	it('이름은 거꾸로 놓을 수 있다', () => {
+		expect(order('name', 'descending')).toBe('dcba');
 	});
 });

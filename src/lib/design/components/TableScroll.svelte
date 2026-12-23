@@ -177,6 +177,14 @@
 			width: 100%;
 		}
 
+		.fit :global(:is(td, th):not(.key)) {
+			padding-left: var(--space-3);
+		}
+
+		.fit :global(:is(td, th):not(:last-child)) {
+			padding-right: var(--space-3);
+		}
+
 		.fit :global(.key) {
 			white-space: normal;
 		}

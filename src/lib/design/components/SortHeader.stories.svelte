@@ -56,3 +56,18 @@
 		<table><thead><tr><SortHeader {...args} /></tr></thead></table>
 	{/snippet}
 </Story>
+
+<!-- 넓은 화면에서만 두 줄이 된다. -->
+<Story
+	name="Two lines"
+	args={{ label: 'Latest vulnerability\npublished', direction: 'ascending' }}
+	play={async ({ args, canvas, userEvent }) => {
+		await expect(canvas.getByRole('columnheader')).toHaveAttribute('aria-sort', 'ascending');
+		await userEvent.click(canvas.getByRole('button', { name: /Latest vulnerability\s+published/ }));
+		await expect(args.onsort).toHaveBeenCalledOnce();
+	}}
+>
+	{#snippet template(args)}
+		<table><thead><tr><SortHeader {...args} /></tr></thead></table>
+	{/snippet}
+</Story>

@@ -37,6 +37,100 @@ test.describe('메인 표의 너비', () => {
 	}
 });
 
+test.describe('메인 표의 순서', () => {
+	const rows = (page: Page) => page.locator('.table-scroll tbody tr');
+	const names = (page: Page) => rows(page).locator('a').allTextContents();
+	const cells = (page: Page, column: number) =>
+		rows(page).locator(`td:nth-child(${column})`).allTextContents();
+	const header = (page: Page, name: string) => page.getByRole('columnheader', { name });
+	const isSorted = <T>(values: T[], ordered: (before: T, after: T) => boolean) =>
+		values.every((value, index) => index === 0 || ordered(values[index - 1], value));
+	const alphabet = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase();
+
+	test('기본은 언어와 상관없이 이름의 알파벳순이고, 미리 그린 화면도 같다', async ({ page, browser }) => {
+		await page.goto('/ko');
+		await expect(rows(page).first()).toBeVisible();
+		const shown = await names(page);
+		expect(isSorted(shown.map(alphabet), (before, after) => before <= after)).toBe(true);
+
+		// 스크립트 없이 여는 화면이 미리 그린 화면이다.
+		const still = await browser.newContext({ javaScriptEnabled: false });
+		const drawn = await still.newPage();
+		await drawn.goto('/ko');
+		expect(await names(drawn)).toEqual(shown);
+		await still.close();
+
+		await page.goto('/en');
+		await expect(rows(page).first()).toBeVisible();
+		expect(await names(page)).toEqual(shown);
+	});
+
+	test('열 머리를 누르면 내림차순, 오름차순, 기본 순서로 바뀐다', async ({ page }) => {
+		await page.goto('/ko');
+		await expect(rows(page).first()).toBeVisible();
+		const initial = await names(page);
+		const total = header(page, '등록된 취약점');
+		await expect(total).not.toHaveAttribute('aria-sort');
+
+		await total.getByRole('button').click();
+		await expect(total).toHaveAttribute('aria-sort', 'descending');
+		await expect(page).toHaveURL(/\?sort=-total$/);
+		const counts = (await cells(page, 6)).map((text) => Number(text.replace(/\D/g, '')));
+		expect(isSorted(counts, (before, after) => before >= after)).toBe(true);
+
+		await total.getByRole('button').click();
+		await expect(total).toHaveAttribute('aria-sort', 'ascending');
+		await expect(page).toHaveURL(/\?sort=total$/);
+
+		await total.getByRole('button').click();
+		await expect(total).not.toHaveAttribute('aria-sort');
+		await expect(page).toHaveURL(/\/ko$/);
+		expect(await names(page)).toEqual(initial);
+
+		// 이름은 기본이 오름차순이라 내림차순만 켜고 끈다.
+		const name = header(page, '패키지');
+		await name.getByRole('button').click();
+		await expect(name).toHaveAttribute('aria-sort', 'descending');
+		await name.getByRole('button').click();
+		await expect(page).toHaveURL(/\/ko$/);
+	});
+
+	test('취약점이 없는 패키지는 날짜를 어느 쪽으로 정렬해도 맨 뒤다', async ({ page }) => {
+		for (const sort of ['-published', 'published']) {
+			await page.goto(`/ko?sort=${sort}`);
+			await expect(header(page, '최근 취약점 공개일')).toHaveAttribute(
+				'aria-sort',
+				sort === 'published' ? 'ascending' : 'descending'
+			);
+			const dates = await cells(page, 4);
+			const known = dates.filter((date) => date !== '-');
+			expect(known.length).toBeLessThan(dates.length);
+			expect(dates.slice(0, known.length)).toEqual(known);
+			const inOrder = sort === 'published' ? known.toSorted() : known.toSorted().toReversed();
+			expect(known).toEqual(inOrder);
+		}
+	});
+
+	test('정렬은 필터, 검색, 언어 바꾸기와 같이 쓴다', async ({ page }) => {
+		await page.goto('/ko?sort=-released');
+		await expect(rows(page).first()).toBeVisible();
+		await choose(page, '역할', '백엔드');
+		await expect(page).toHaveURL(/sort=-released/);
+		await expect(page).toHaveURL(/role=backend/);
+		await page.getByRole('searchbox').pressSequentially('spring');
+		await expect(page).toHaveURL(/q=spring/);
+		await expect(rows(page).first()).toContainText(/spring/i);
+		const found = await names(page);
+		const dates = await cells(page, 3);
+		expect(dates).toEqual(dates.toSorted().toReversed());
+
+		await choose(page, '화면 언어', 'English');
+		await expect(page).toHaveURL(/\/en\?.*sort=-released/);
+		await expect(header(page, 'Latest release')).toHaveAttribute('aria-sort', 'descending');
+		expect(await names(page)).toEqual(found);
+	});
+});
+
 test.describe('한국어 화면', () => {
 	test('메인에서 CVE 번호로 찾아 패키지 화면으로 간다', async ({ page }) => {
 		await page.goto('/ko');

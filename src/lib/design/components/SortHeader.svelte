@@ -7,6 +7,7 @@
 	import Tooltip from './Tooltip.svelte';
 
 	type Props = {
+		/** 긴 머리글을 넓은 화면에서 두 줄로 놓으려면 그 자리에 줄바꿈 문자를 둔다. */
 		label: string;
 		/** 이 열로 정렬 중일 때만 준다. */
 		direction?: SortDirection;
@@ -41,7 +42,7 @@
 		{#if hint}<Tooltip text={hint} trigger={info} />{/if}
 		{#if onsort}
 			<button type="button" class="sort" onclick={onsort}>
-				{label}<span class={['icon', { active: direction }]}><Icon name={icon} /></span>
+				<span class="label">{label}</span><span class={['icon', { active: direction }]}><Icon name={icon} /></span>
 			</button>
 		{:else}
 			{label}
@@ -72,6 +73,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
+	}
+
+	@media (min-width: 761px) {
+		.label {
+			white-space: pre;
+			text-align: left;
+		}
 	}
 
 	.sort:hover {

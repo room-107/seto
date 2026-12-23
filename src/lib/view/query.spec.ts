@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { nextSort, patchSearch, readCheckQuery, readHomeQuery, readPackageQuery } from './query.ts';
+import {
+	nextHomeSort,
+	nextSort,
+	patchSearch,
+	readCheckQuery,
+	readHomeQuery,
+	readPackageQuery
+} from './query.ts';
 
 describe('readPackageQuery', () => {
 	it('주소에 없는 값은 기본값이다', () => {
@@ -60,9 +67,15 @@ describe('readHomeQuery', () => {
 		expect(readHomeQuery(new URLSearchParams('role=backend&lang=java&q=spring'))).toEqual({
 			q: 'spring',
 			role: 'backend',
-			lang: 'java'
+			lang: 'java',
+			sort: undefined
 		});
 		expect(readHomeQuery(new URLSearchParams('lang=cobol')).lang).toBeUndefined();
+		expect(readHomeQuery(new URLSearchParams('sort=-total')).sort).toEqual({
+			key: 'total',
+			direction: 'descending'
+		});
+		expect(readHomeQuery(new URLSearchParams('sort=-epss')).sort).toBeUndefined();
 	});
 });
 
@@ -122,5 +135,19 @@ describe('readCheckQuery', () => {
 			kind: undefined,
 			status: undefined
 		});
+	});
+});
+
+describe('nextHomeSort', () => {
+	it('이름은 내림차순만 켜고 끄고, 나머지는 큰 것부터 시작해 기본으로 돌아온다', () => {
+		const byName = nextHomeSort(undefined, 'name');
+		expect(byName).toEqual({ key: 'name', direction: 'descending' });
+		expect(nextHomeSort(byName, 'name')).toBeUndefined();
+
+		const byTotal = nextHomeSort(byName, 'total');
+		expect(byTotal).toEqual({ key: 'total', direction: 'descending' });
+		const upward = nextHomeSort(byTotal, 'total');
+		expect(upward).toEqual({ key: 'total', direction: 'ascending' });
+		expect(nextHomeSort(upward, 'total')).toBeUndefined();
 	});
 });

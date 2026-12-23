@@ -11,6 +11,7 @@
 		Panel,
 		SearchField,
 		Select,
+		SortHeader,
 		TableScroll,
 		Toolbar,
 		type SelectOption
@@ -28,10 +29,17 @@
 		findPackages,
 		languageOfPackage,
 		nameParts,
+		sortPackages,
 		type PackageMatch
 	} from '#lib/view/packages.ts';
 	import { isIdSearch } from '#lib/view/versions.ts';
-	import { patchSearch, readHomeQuery, type QueryPatch } from '#lib/view/query.ts';
+	import {
+		nextHomeSort,
+		patchSearch,
+		readHomeQuery,
+		type HomeSortKey,
+		type QueryPatch
+	} from '#lib/view/query.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
 	import Seo from '#lib/views/Seo.svelte';
 	import type { PageProps } from './$types';
@@ -61,7 +69,7 @@
 	// 번호 검색이 든 주소로 바로 들어온 경우.
 	if (browser) needIdIndex(page.url.searchParams.get('q') ?? '');
 
-	const matches = $derived(findPackages(data.packages, query, idIndex));
+	const matches = $derived(sortPackages(findPackages(data.packages, query, idIndex), query.sort));
 	// 등록된 패키지가 있는 값만 고를 수 있게 한다.
 	const roleOptions = $derived<SelectOption<RoleId | ''>[]>([
 		{ value: '', label: m.home.allRoles },
@@ -145,13 +153,13 @@
 				<TableScroll label={m.home.tableLabel} fit>
 					<thead>
 						<tr>
-							<th class="key">{m.home.columns.package}</th>
+							{@render sortable('name', m.home.columns.package, 'key')}
 							<th>{m.home.columns.latest}</th>
-							<th><span class="heading short">{m.home.columns.released}</span></th>
-							<th><span class="heading">{m.home.columns.recentDate}</span></th>
+							{@render sortable('released', m.home.columns.released)}
+							{@render sortable('published', m.home.columns.recentDate)}
 							<th>{m.home.columns.recent}</th>
-							<th class="num">{m.home.columns.total}</th>
-							<th>{m.home.columns.status}</th>
+							{@render sortable('total', m.home.columns.total, 'num')}
+							{@render sortable('status', m.home.columns.status)}
 						</tr>
 					</thead>
 					<tbody>
@@ -171,12 +179,26 @@
 	</main>
 {/snippet}
 
+{#snippet sortable(key: HomeSortKey, label: string, className?: string)}
+	<SortHeader
+		class={className}
+		{label}
+		direction={query.sort?.key === key ? query.sort.direction : undefined}
+		onsort={() => patch({ sort: nextHomeSort(query.sort, key) })}
+	/>
+{/snippet}
+
 {#snippet language(id: LanguageId | undefined)}
 	{#if id}<span class="language">{' · '}{LANGUAGES[id]}</span>{/if}
 {/snippet}
 
 {#snippet name(text: string)}
 	{#each nameParts(text) as part (part.at)}{#if part.at}<wbr />{/if}{part.text}{/each}
+{/snippet}
+
+{#snippet version(text: string)}
+	{const at = $derived(text.indexOf('+'))}
+	{#if at > 0}{text.slice(0, at)}<wbr />{text.slice(at)}{:else}{text}{/if}
 {/snippet}
 
 {#snippet line(match: PackageMatch)}
@@ -199,7 +221,7 @@
 				</div>
 			</div>
 		</td>
-		<td class="strong"><span class="latest">{match.summary.latest}</span></td>
+		<td class="strong"><span class="latest">{@render version(match.summary.latest)}</span></td>
 		<td>{match.summary.latestReleased}</td>
 		<td>{match.summary.recent?.published ?? '-'}</td>
 		<td>{match.summary.recent?.id ?? '-'}</td>
@@ -241,7 +263,7 @@
 		gap: var(--space-3);
 	}
 
-	/* 1280px에서 모든 열이 보이게 긴 버전과 긴 머리글은 두 줄로 놓는다. */
+	/* 1280px에서 모든 열이 보이게 긴 버전은 줄을 바꾼다. */
 	@media (min-width: 761px) {
 		.package {
 			min-width: 240px;
@@ -250,21 +272,9 @@
 
 		.latest {
 			display: inline-block;
-			width: 156px;
+			width: 130px;
 			white-space: normal;
 			overflow-wrap: anywhere;
-		}
-
-		/* 영어 머리글만 날짜보다 훨씬 길다. */
-		.heading:lang(en) {
-			display: inline-block;
-			width: max-content;
-			max-width: 112px;
-			white-space: normal;
-		}
-
-		.heading.short:lang(en) {
-			max-width: 84px;
 		}
 	}
 

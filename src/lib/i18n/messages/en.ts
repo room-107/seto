@@ -55,9 +55,9 @@ export const en: Messages = {
 		columns: {
 			package: 'Package',
 			latest: 'Latest stable',
-			released: 'Latest release date',
+			released: 'Latest release\ndate',
 			status: 'Latest version status',
-			recentDate: 'Latest vulnerability published',
+			recentDate: 'Latest vulnerability\npublished',
 			recent: 'Latest vulnerability',
 			total: 'Vulnerabilities'
 		},
