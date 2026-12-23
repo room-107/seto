@@ -1,0 +1,1 @@
+{"CVE-2026-41719":{"title":"Spring Data KeyValue - SpelPropertyComparator の SpEL インジェクションの脆弱性","summary":"Spring Data KeyValue には、評価を SpelPropertyComparator に委譲するリポジトリのクエリメソッドに、サニタイズされていないユーザー入力が Sort として渡された場合に発生する SpEL インジェクションの脆弱性があります。以下の条件がすべて当てはまる場合、アプリケーションは脆弱です。"}}
