@@ -1,0 +1,1 @@
+{"GHSA-46wh-pxpv-q5gq":{"title":"express-rate-limit: 듀얼 스택 네트워크 서버에서 IPv4 매핑 IPv6 주소를 이용한 클라이언트별 속도 제한 우회","summary":"express-rate-limit의 기본 keyGenerator는 net.isIPv6()가 true를 반환하는 모든 주소에 IPv6 서브넷 마스킹(기본값 /56)을 적용합니다. 여기에는 듀얼 스택 서버에서 Node.js가 request.ip로 반환하는 IPv4 매핑 IPv6 주소(::ffff:x.x.x.x)도 포함됩니다."}}

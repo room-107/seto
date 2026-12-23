@@ -1,0 +1,1 @@
+{"GHSA-w3q9-fxm7-j8fq":{"title":"Microsoft Security Advisory CVE-2025-55247 | .NET のサービス拒否の脆弱性","summary":"Microsoft は、.NET 8.0.xxx、.NET 9.0.xxx、.NET 10.0.xxx の脆弱性に関する情報を提供するために、このセキュリティアドバイザリを公開しています。このアドバイザリでは、開発者が環境を更新してこの脆弱性を取り除く方法も案内しています。"}}

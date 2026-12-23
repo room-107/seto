@@ -1,0 +1,1 @@
+{"GHSA-8f24-6m29-wm2r":{"title":"tracing の解放後使用","summary":"影響を受けるバージョンのこの crate の [Instrumented::into_inner] メソッドの実装には、[std::mem::forget] の誤った使用による未定義動作が含まれています。この関数は self への *const ポインターを作成し、[mem::forget(self)][std::mem::forget] を呼び出してから、[std::ptr::read] を使ってそのポインターから値をムーブします。しかし、[mem::forget documentation][std::mem::forget] には次のように記載されています。"}}

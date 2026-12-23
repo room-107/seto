@@ -1,0 +1,1 @@
+{"GHSA-v9hf-5j83-6xpp":{"title":"PyMySQL의 SQL 인젝션 취약점","summary":"1.1.0까지의 PyMySQL은 escape_dict가 키를 이스케이프하지 않으므로, 신뢰할 수 없는 JSON 입력과 함께 사용하면 SQL 인젝션을 허용합니다."}}

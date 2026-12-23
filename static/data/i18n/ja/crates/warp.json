@@ -1,0 +1,1 @@
+{"GHSA-8v4j-7jgf-5rg9":{"title":"Warp における Windows パスの不適切な検証によるパストラバーサルの脆弱性","summary":"warp::filters::fs::dir のパス解決は Windows のパスを正しく検証していませんでした。そのため、/foo/bar/c:/windows/web/screen/img101.png のようなパスが許可され、c:/windows/web/screen/img101.png の内容が返されます。その結果、ユーザーはファイルシステム上のあらゆる場所のファイルを読み取れる可能性がありました。"}}

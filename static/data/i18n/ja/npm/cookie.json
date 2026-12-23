@@ -1,0 +1,1 @@
+{"GHSA-pxg6-pf52-xh8x":{"title":"cookie における範囲外の文字を含む Cookie の name、path、domain の受け入れ","summary":"Cookie の name を使って Cookie の他のフィールドを設定でき、想定外の Cookie 値になる可能性がありました。たとえば serialize(\"userName=<script>alert('XSS3')</script>; Max-Age=2592000; a\", value) の結果は \"userName=<script>alert('XSS3')</script>; Max-Age=2592000; a=test\" となり、userName Cookie が <script> に設定され、value は無視されます。"}}

@@ -1,0 +1,1 @@
+{"GHSA-x7vr-c387-8w57":{"title":"http 크레이트의 정수 오버플로/무한 루프","summary":"HeaderMap::reserve()는 usize::next_power_of_two()로 늘어난 용량을 계산했습니다. 그러나 next_power_of_two()는 릴리스 모드에서 충분히 큰 수를 받으면 아무 알림 없이 0으로 오버플로됩니다."},"GHSA-6rhx-hqxm-8p36":{"title":"http의 이중 해제","summary":"Rust용 http 크레이트 0.1.20 이전 버전에서 문제가 발견되었습니다. HeaderMap::Drain API가 원시 포인터를 사용할 수 있어 건전성(soundness)이 깨집니다."}}

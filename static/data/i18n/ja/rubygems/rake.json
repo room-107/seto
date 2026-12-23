@@ -1,0 +1,1 @@
+{"GHSA-jppv-gw3r-w3q8":{"title":"Rake における OS コマンドインジェクション","summary":"Ruby Rake 12.3.3 より前の Rake::FileList には、パイプ文字 | で始まるファイル名を指定した場合の OS コマンドインジェクションの脆弱性があります。"}}

@@ -1,0 +1,1 @@
+{"GHSA-47hv-j4px-h3c9":{"title":"Wails: wildcardPatternToRegex の BindingsAllowedOrigins における後方一致による Origin バイパス","summary":"Wails v2 は、IPC 経由で Go のバックエンドメソッドを呼び出せる Web オリジンを制限するために BindingsAllowedOrigins を提供しています。wildcardPatternToRegex のワイルドカードパターン照合は、各構成要素をアンカーせずに * を .* に変換するため、後方一致するオリジンで制限をバイパスできます。"}}

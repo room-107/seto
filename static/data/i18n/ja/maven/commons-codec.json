@@ -1,0 +1,1 @@
+{"CVE-2026-124077":{"title":"Apache Commons Codec: ツリーエントリー名の NUL バイトによる Git/SWHID 識別子の衝突(GitIdentifiers クラス)","summary":"Apache Commons Codec の GitIdentifiers クラスは、ツリーエントリー名の NUL バイトを拒否していませんでした。Git はツリーオブジェクト内の各エントリー名の終わりを NUL バイトで示すため、細工された名前を使うと、あるツリーが別のツリーと同じバイト列にシリアライズされる可能性がありました。その場合、異なる 2 つのディレクトリツリーに同じ Git ツリー識別子または SWHID が割り当てられる可能性がありました。"}}

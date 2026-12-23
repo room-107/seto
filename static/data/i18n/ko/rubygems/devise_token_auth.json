@@ -1,0 +1,1 @@
+{"GHSA-mvqr-r76c-wm5f":{"title":"Devise Token Auth의 크로스 사이트 스크립팅 취약점","summary":"Devise Token Auth 1.1.2 이하에서 문제가 발견되었습니다. omniauth 실패 엔드포인트는 message 매개변수를 이용한 반사형 크로스 사이트 스크립팅(XSS)에 취약합니다. 인증 없는 공격자는 피해자의 브라우저에서 악의적인 JavaScript 페이로드를 실행하는 URL을 만들 수 있습니다. 이 문제는 omniauth 콜백 컨트롤러의 fallback_render 메서드에 영향을 줍니다."}}

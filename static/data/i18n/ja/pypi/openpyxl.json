@@ -1,0 +1,1 @@
+{"GHSA-chqf-hx79-gxc6":{"title":"Openpyxl における XML 外部エンティティ参照の不適切な制限","summary":"Openpyxl 2.4.1 はデフォルトで外部エンティティを解決するため、リモートの攻撃者は細工された .xlsx 文書を使って XXE 攻撃を実行できます。"}}

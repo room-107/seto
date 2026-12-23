@@ -1,0 +1,1 @@
+{"GHSA-g7vv-2v7x-gj9p":{"title":"tqdm CLI 인자 인젝션 공격","summary":"불리언이 아닌 선택적 CLI 인자(예: --delim, --buf-size, --manpath)는 모두 python의 eval에 전달되므로 임의 코드를 실행할 수 있습니다."},"GHSA-r7q7-xcjw-qx8q":{"title":"TDQM의 임의 코드 실행","summary":"tqdm 4.4.1 및 4.10 버전의 tqdm._version 모듈에서는 로컬 사용자가 현재 작업 디렉터리에 악의적인 git 로그를 담은 조작된 저장소로 임의 코드를 실행할 수 있습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-w73w-5m7g-f7qc":{"title":"github.com/dgrijalva/jwt-go의 인가 우회","summary":"jwt-go에서는 m[\"aud\"]가 []string{}인 상황(명세상 허용됨)에서 공격자가 의도된 접근 제한을 우회할 수 있습니다. 타입 단언이 실패하므로 aud 값은 \"\"가 됩니다. 자체 audience 검사가 없는 서비스에 JWT 토큰을 제시하면 보안 문제가 됩니다. 제공되는 패치가 없으며, jwt-go 사용자는 golang-jwt 3.2.1 버전으로 마이그레이션하는 것이 좋습니다"}}

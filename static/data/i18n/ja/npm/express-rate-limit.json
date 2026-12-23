@@ -1,0 +1,1 @@
+{"GHSA-46wh-pxpv-q5gq":{"title":"express-rate-limit: デュアルスタックネットワークのサーバーにおける IPv4 射影 IPv6 アドレスによるクライアントごとのレート制限のバイパス","summary":"express-rate-limit のデフォルトの keyGenerator は、net.isIPv6() が true を返すすべてのアドレスに IPv6 サブネットマスク(デフォルトは /56)を適用します。これには IPv4 射影 IPv6 アドレス(::ffff:x.x.x.x)も含まれます。Node.js はデュアルスタックサーバーで、このアドレスを request.ip として返します。"}}

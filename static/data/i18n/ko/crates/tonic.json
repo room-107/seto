@@ -1,0 +1,1 @@
+{"GHSA-4jwc-w2hc-78qv":{"title":"Tonic의 원격에서 악용 가능한 서비스 거부 취약점","summary":"tonic::transport::Server를 사용하면 tcp/tls 스트림을 수락하는 과정에서 서버를 정상 종료시킬 수 있는 원격 DoS 공격이 있습니다. 제대로 처리되지 않은 오류를 accept 호출에서 발생시키면 accept 루프가 종료되어 이 공격을 일으킬 수 있습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-2ww3-72rp-wpp4":{"title":".NET SDK의 AI 에이전트 함수 호출을 이용한 Semantic Kernel의 임의 파일 쓰기","summary":"어떤 종류의 취약점인가요? 누가 영향을 받나요? Microsoft의 Semantic Kernel .NET SDK, 구체적으로는 SessionsPythonPlugin에서 임의 파일 쓰기 취약점이 확인되었습니다. Microsoft의 Semantic Kernel .NET SDK를 포함한 애플리케이션을 빌드하고 SessionsPythonPlugin을 사용하는 개발자"}}

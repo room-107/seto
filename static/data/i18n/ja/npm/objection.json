@@ -1,0 +1,1 @@
+{"GHSA-r659-8xfp-j327":{"title":"objection.js のプロトタイプ汚染の脆弱性","summary":"バージョン 2.2.16 より前の objection.js には、オブジェクトのプロトタイプ属性の不適切に制御された変更('Prototype Pollution')の脆弱性があります。この問題はバージョン 2.2.16 で修正されています。"}}

@@ -1,0 +1,1 @@
+{"GHSA-c6f8-8r25-c4gc":{"title":"Gatsby develop 서버의 로컬 파일 포함 취약점","summary":"4.25.7 및 5.9.1 이전 버전의 Gatsby 프레임워크에는 __file-code-frame 및 __original-stack-frame 경로에 로컬 파일 포함 취약점이 있으며, Gatsby develop 서버(gatsby develop)를 실행하면 노출됩니다. 다음 단계로 취약점을 재현할 수 있습니다."}}

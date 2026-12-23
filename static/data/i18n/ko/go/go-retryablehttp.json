@@ -1,0 +1,1 @@
+{"GHSA-v6v8-xj6m-xwqh":{"title":"go-retryablehttp의 로그 파일 기본 인증 자격 증명 유출","summary":"0.7.7 이전의 go-retryablehttp는 로그 파일에 url을 기록할 때 정제하지 않았습니다. 이 때문에 go-retryablehttp가 민감한 HTTP 기본 인증 자격 증명을 로그 파일에 기록할 수 있었습니다. 이 취약점(CVE-2024-6104)은 go-retryablehttp 0.7.7에서 수정되었습니다."}}

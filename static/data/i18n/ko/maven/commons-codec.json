@@ -1,0 +1,1 @@
+{"CVE-2026-124077":{"title":"Apache Commons Codec: 트리 항목 이름의 NUL 바이트에 따른 Git/SWHID 식별자 충돌(GitIdentifiers 클래스)","summary":"Apache Commons Codec의 GitIdentifiers 클래스는 트리 항목 이름의 NUL 바이트를 거부하지 않았습니다. Git은 트리 객체에서 각 항목 이름의 끝을 NUL 바이트로 표시하므로, 조작된 이름을 사용하면 한 트리가 다른 트리와 같은 바이트로 직렬화될 수 있었습니다. 그러면 서로 다른 두 디렉터리 트리가 같은 Git 트리 식별자나 SWHID를 받을 수 있었습니다."}}

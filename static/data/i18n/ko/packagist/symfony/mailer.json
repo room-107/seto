@@ -1,0 +1,1 @@
+{"GHSA-xx3c-qf5g-hc39":{"title":"Symfony의 SendmailTransport에서 대시로 시작하는 수신자 주소를 이용한 인자 인젝션","summary":"Symfony Mailer는 MAILER_DSN 환경 변수나 설정(예: smtp://..., sendmail://..., native://default)으로 전송 방식을 선택합니다. SendmailTransport는 로컬 sendmail 바이너리를 호출하며 두 가지 모드를 지원합니다. -bs(stdin으로 SMTP 통신: 기본값)와 -t(stdin에서 메시지를 읽고 수신자를 명령줄 인자로 전달)입니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-r48q-9g5r-8q2h":{"title":"go-restful의 사용자 제어 키를 이용한 인가 우회","summary":"v3.8.0 이전의 GitHub 저장소 emicklei/go-restful에는 사용자 제어 키를 이용한 인가 우회가 있습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-32qq-m9fh-f74w":{"title":"MyBatis-Plus における TenantPlugin を介した SQL インジェクションの脆弱性","summary":"3.5.3.1 未満の MyBatis-Plus には、テナント ID の値を介した SQL インジェクションの脆弱性があります。これにより、リモートの攻撃者は任意の SQL コマンドを実行できる可能性があります。"}}

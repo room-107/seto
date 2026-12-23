@@ -1,0 +1,1 @@
+{"GHSA-23c2-gwp5-pxw9":{"title":"GlobalID의 ReDoS 기반 DoS 취약점","summary":"GlobalID gem에는 ReDoS 기반 DoS 취약점이 있습니다. 이 취약점에는 CVE 식별자 CVE-2023-22799가 할당되었습니다."}}

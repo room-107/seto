@@ -1,0 +1,1 @@
+{"GHSA-c32j-vqhx-rx3x":{"title":"ruby-jwt: 空の鍵による HMAC バイパス(CVE-2026-44351 の別言語における同種の問題)","summary":"JWT.decode(token, '', true, algorithm: 'HS256') は、攻撃者が偽造したトークンを受け入れます。OpenSSL::HMAC.digest('SHA256', '', payload) は空の鍵でも有効なダイジェストを返し、HMAC アルゴリズムには `raise InvalidKeyError if key.empty?` の事前条件がありません。"}}

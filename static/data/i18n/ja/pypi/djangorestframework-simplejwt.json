@@ -1,0 +1,1 @@
+{"GHSA-5vcc-86wm-547q":{"title":"djangorestframework-simplejwt における不適切な権限管理","summary":"djangorestframework-simplejwt のバージョン 5.5.1 より前には、情報漏えいの脆弱性があります。for_user メソッドでユーザー検証チェックが欠けているため、ユーザーはアカウントが無効化された後でも Web アプリケーションのリソースにアクセスできます。"}}

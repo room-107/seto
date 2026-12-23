@@ -1,0 +1,1 @@
+{"GHSA-pfh2-hfmq-phg5":{"title":"json-path의 범위를 벗어난 쓰기 취약점","summary":"json-path v2.8.0에서 Criteria.parse() 메서드의 스택 오버플로가 발견되었습니다."}}

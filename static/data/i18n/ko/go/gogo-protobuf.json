@@ -1,0 +1,1 @@
+{"GHSA-c3h9-896r-86jm":{"title":"GoGo Protobuf의 부적절한 입력 검증","summary":"1.3.2 이전 GoGo Protobuf에서 문제가 발견되었습니다. plugin/unmarshal/unmarshal.go에 특정 인덱스 검증이 없습니다. 이는 \"skippy peanut butter\" 문제로도 알려져 있습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-5jjv-x4fq-qjwp":{"title":"derivation_endpoint におけるタイミング攻撃の可能性","summary":"derivation_endpoint プラグインを使う場合、攻撃者はタイミング攻撃で派生 URL の署名を推測できる可能性があります。この問題は、Rack::Utils.secure_compare を使い、送信された署名と計算した署名を定数時間で比較することで修正されました。derivation_endpoint プラグインを使っているユーザーは、Shrine 3.3.0 以降にアップグレードしてください。"}}

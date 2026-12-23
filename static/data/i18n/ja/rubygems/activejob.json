@@ -1,0 +1,1 @@
+{"GHSA-mpwp-4h2m-765c":{"title":"Active Job のオブジェクトインジェクション脆弱性","summary":"Active Job の脆弱性: Active Job のバグにより、String 引数が Global ID であるかのようにデシリアライズされます。これはオブジェクトインジェクションのセキュリティ脆弱性です。"},"GHSA-q2qw-rmrh-vv42":{"title":"activejob の不適切なアクセス制御","summary":"Active Job のバージョン >= 4.2.0 にはアクセス制御の不備の脆弱性があります。攻撃者は細工したユーザー入力で Active Job に GlobalId を使ってデシリアライズさせ、本来アクセスできないはずの情報にアクセスできます。"}}

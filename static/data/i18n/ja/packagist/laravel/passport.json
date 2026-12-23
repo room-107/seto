@@ -1,0 +1,1 @@
+{"GHSA-349c-2h2f-mxf6":{"title":"Laravel Passport: TokenGuard によるクライアントクレデンシャルトークンでの無関係なユーザーの認証","summary":"client_credentials トークンの認証バイパスです。league/oauth2-server ライブラリは(ユーザーが存在しないため)JWT の sub クレームにクライアント識別子を設定します。トークンガードはこの値がユーザー識別子であることを検証せずに retrieveById() に渡すため、無関係な実在ユーザーに解決される可能性があります。どの machine-to-machine トークンも、意図せず実際のユーザーとして認証される可能性があります。"}}

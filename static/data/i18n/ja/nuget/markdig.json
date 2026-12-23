@@ -1,0 +1,1 @@
+{"CVE-2026-158274":{"title":"1.7.0 より前の Markdig における AutoLinkParser の二次の計算量によるサービス拒否","summary":"1.7.0 より前の Markdig には、AutoLinkParser.IsAutoLinkValidInCurrentContext() にアルゴリズムの計算量が非効率になる脆弱性があり、リモートの攻撃者は二次の解析時間によってサービス拒否を引き起こせます。攻撃者は、UseAutoLinks() または UseAdvancedExtensions() を使うアプリケーションに、http、www、mailto の自動リンク候補を多数含む 1 つの Markdown 段落を送信して、CPU 時間を過剰に消費させられます。"}}

@@ -1,0 +1,1 @@
+{"GHSA-2457-2263-mm9f":{"title":"micronaut-core のメモリリーク","summary":"無効な Content Type ヘッダーを送信すると、DefaultArgumentConversionContext でメモリリークが発生します。この型が誤って静的な状態で使われているためです。この問題は Micronaut 3.2.7 以降で修正されています。"}}

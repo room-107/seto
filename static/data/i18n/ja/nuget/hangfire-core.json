@@ -1,0 +1,1 @@
+{"GHSA-7rq6-7gv8-c37h":{"title":"Dashboard UI のデフォルト設定における認可の欠如","summary":"Hangfire.Core の Dashboard UI は、権限のないユーザーに機密データが表示されないよう、認可フィルターで保護しています。デフォルトでは、カスタム認可フィルターが指定されていない場合、LocalRequestsOnlyAuthorizationFilter フィルターが使われます。このフィルターはローカルリクエストのみを許可してリモートリクエストをすべて禁止し、デフォルトで保護された妥当な設定を提供します。"}}

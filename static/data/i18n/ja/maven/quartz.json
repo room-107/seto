@@ -1,0 +1,1 @@
+{"GHSA-9qcf-c26r-x5rf":{"title":"Terracotta Quartz Scheduler における XML 外部エンティティインジェクション","summary":"2.3.0 までの Terracotta Quartz Scheduler の xml/XMLSchedulingDataProcessor.java にある initDocumentParser では、ジョブの説明を介した XXE 攻撃が可能です。"}}

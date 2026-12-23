@@ -1,0 +1,1 @@
+{"GHSA-jvfv-hrrc-6q72":{"title":"Liquibase における XML 外部エンティティ参照の不適切な制限","summary":"バージョン 4.8.0 より前の Liquibase の XMLChangeLogSAXParser() 関数には、XML 外部エンティティ参照の不適切な制限につながる可能性がある問題があります。"}}

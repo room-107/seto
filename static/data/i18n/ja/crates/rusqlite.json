@@ -1,0 +1,1 @@
+{"GHSA-4qr3-m7ww-hh9g":{"title":"rusqlite における解放後使用","summary":"Rust 向けの rusqlite クレートの 0.25.4 より前の 0.25.x と、0.26.2 より前の 0.26.x で問題が発見されました。commit_hook に解放後使用があります。"},"GHSA-28ph-f7gx-fqj8":{"title":"rusqlite におけるデータ競合","summary":"Rust 向けの 0.23.0 より前の rusqlite クレートで問題が発見されました。create_module を介してメモリ安全性が侵害される可能性があります。"}}

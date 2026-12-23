@@ -1,0 +1,1 @@
+{"GHSA-v6v8-xj6m-xwqh":{"title":"go-retryablehttp における basic 認証の認証情報のログファイルへの漏えい","summary":"0.7.7 より前の go-retryablehttp は、ログファイルに書き込む際に url をサニタイズしていませんでした。そのため、go-retryablehttp が機密性の高い HTTP basic 認証の認証情報をログファイルに書き込む可能性があります。この脆弱性 CVE-2024-6104 は go-retryablehttp 0.7.7 で修正されました。"}}

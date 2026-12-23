@@ -1,0 +1,1 @@
+{"GHSA-hp87-p4gw-j4gq":{"title":"gopkg.in/yaml.v3의 서비스 거부","summary":"Go-Yaml v3의 Unmarshal 함수에 있는 문제 때문에 유효하지 않은 입력을 역직렬화하려 하면 프로그램에 패닉이 발생할 수 있습니다."}}

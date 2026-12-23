@@ -1,0 +1,1 @@
+{"GHSA-h4m5-qpfp-3mpv":{"title":"Babel의 경로 탐색","summary":"2.9.1 이전 Babel의 Babel.Locale에서는 공격자가 경로 탐색으로 임의의 로케일 .dat 파일(직렬화된 Python 객체 포함)을 로드할 수 있으며, 코드 실행으로 이어집니다."}}

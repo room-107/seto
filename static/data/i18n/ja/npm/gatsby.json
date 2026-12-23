@@ -1,0 +1,1 @@
+{"GHSA-c6f8-8r25-c4gc":{"title":"Gatsby の develop サーバーにおける Local File Inclusion の脆弱性","summary":"バージョン 4.25.7 および 5.9.1 より前の Gatsby フレームワークには、__file-code-frame と __original-stack-frame のパスに Local File Inclusion の脆弱性があり、Gatsby の develop サーバー(gatsby develop)を実行すると露出します。以下の手順で脆弱性を再現できます。"}}

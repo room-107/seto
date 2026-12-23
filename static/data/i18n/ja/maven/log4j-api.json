@@ -1,0 +1,1 @@
+{"GHSA-qv9r-c865-cp47":{"title":"Apache Log4j API: MapMessage の JSON シリアライズ時における非有限浮動小数点値の不適切なエンコード","summary":"Apache Log4j API の MapMessage の JSON シリアライズ時における非有限浮動小数点値の不適切なエンコードにより、有効な JSON ではない出力が生成されます。この問題の影響を受けるのは、Apache Log4j API のバージョン 2.13.1 から 2.25.4 までと、バージョン 2.26.0 です。"}}

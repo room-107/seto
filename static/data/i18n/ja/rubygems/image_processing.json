@@ -1,0 +1,1 @@
+{"GHSA-cxf7-qrc5-9446":{"title":"image_processing のリモートシェル実行の脆弱性","summary":"image_processing の #apply メソッドを使い、サニタイズされていないユーザー入力に由来する一連の操作を適用すると、攻撃者はシェルコマンドを実行できます。このメソッドは Active Storage のバリアントから内部的に呼び出されるため、Active Storage にも脆弱性があります。"}}

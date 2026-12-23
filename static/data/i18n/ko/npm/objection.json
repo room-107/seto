@@ -1,0 +1,1 @@
+{"GHSA-r659-8xfp-j327":{"title":"objection.js의 프로토타입 오염 취약점","summary":"2.2.16 이전 버전의 objection.js는 객체 프로토타입 속성의 부적절하게 통제된 수정('Prototype Pollution')에 취약합니다. 이 문제는 버전 2.2.16에서 패치되었습니다."}}

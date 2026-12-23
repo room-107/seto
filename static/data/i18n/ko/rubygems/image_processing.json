@@ -1,0 +1,1 @@
+{"GHSA-cxf7-qrc5-9446":{"title":"image_processing의 원격 셸 실행 취약점","summary":"image_processing의 #apply 메서드로 정제되지 않은 사용자 입력에서 온 일련의 작업을 적용하면 공격자가 셸 명령을 실행할 수 있습니다. 이 메서드는 Active Storage variants가 내부적으로 호출하므로 Active Storage도 취약합니다."}}

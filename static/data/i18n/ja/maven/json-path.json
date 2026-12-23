@@ -1,0 +1,1 @@
+{"GHSA-pfh2-hfmq-phg5":{"title":"json-path の境界外書き込みの脆弱性","summary":"json-path v2.8.0 の Criteria.parse() メソッドを介したスタックオーバーフローが発見されました。"}}

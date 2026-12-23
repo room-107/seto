@@ -1,0 +1,1 @@
+{"GHSA-8f24-6m29-wm2r":{"title":"tracing의 해제 후 사용","summary":"이 크레이트의 영향받는 버전에서 [Instrumented::into_inner] 메서드 구현은 [std::mem::forget]을 잘못 사용해 정의되지 않은 동작을 포함합니다. 이 함수는 self를 가리키는 *const 포인터를 만들고 [mem::forget(self)][std::mem::forget]를 호출한 다음 [std::ptr::read]로 해당 포인터에서 값을 이동합니다. 그러나 [mem::forget 문서][std::mem::forget]에는 다음과 같이 명시되어 있습니다."}}

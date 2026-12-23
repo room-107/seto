@@ -1,0 +1,1 @@
+{"GHSA-m494-w24q-6f7w":{"title":"JDBC Driver for SQL Server の不適切な入力検証の問題","summary":"JDBC Driver for SQL Server の不適切な入力検証により、権限のない攻撃者はネットワーク経由でなりすましを実行できます。"}}

@@ -1,0 +1,1 @@
+{"GHSA-hxrm-9w7p-39cc":{"title":"쿠키 파싱 실패","summary":"Microsoft ASP.NET Core가 인코딩된 쿠키 이름을 파싱하는 방식에 보안 기능 우회 취약점이 있습니다. ASP.NET Core 쿠키 파서는 쿠키 문자열 전체를 디코딩하므로, 악의적인 공격자가 이름을 퍼센트 인코딩한 두 번째 쿠키를 설정할 수 있습니다. 보안 업데이트는 ASP.NET Core 쿠키 파서가 인코딩된 이름을 처리하는 방식을 고쳐 이 취약점을 해결합니다., 'Microsoft ASP.NET Core Security Feature Bypass Vulnerability'라고도 합니다."}}

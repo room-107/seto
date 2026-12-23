@@ -1,0 +1,1 @@
+{"GHSA-chqf-hx79-gxc6":{"title":"Openpyxl의 부적절한 XML 외부 엔티티 참조 제한","summary":"Openpyxl 2.4.1은 기본으로 외부 엔티티를 해석하므로, 원격 공격자가 조작된 .xlsx 문서로 XXE 공격을 수행할 수 있습니다."}}

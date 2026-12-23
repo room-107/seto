@@ -1,0 +1,1 @@
+{"GHSA-349c-2h2f-mxf6":{"title":"Laravel Passport: 클라이언트 자격 증명 토큰으로 무관한 사용자를 인증하는 TokenGuard","summary":"client_credentials 토큰의 인증 우회입니다. league/oauth2-server 라이브러리는 (사용자가 없으므로) JWT sub 클레임을 클라이언트 식별자로 설정합니다. 이후 토큰 가드는 이 값이 실제 사용자 식별자인지 검증하지 않고 retrieveById()에 전달하므로, 무관한 실제 사용자로 확인될 수 있습니다. 모든 machine-to-machine 토큰이 의도치 않게 실제 사용자로 인증될 수 있습니다."}}

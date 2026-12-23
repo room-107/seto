@@ -1,0 +1,1 @@
+{"GHSA-h3qm-jrrf-cgj3":{"title":"graphql-go 타입 정의 파서의 무한 재귀","summary":"0.8.0까지의 graphql-go(일명 GraphQL for Go)에는 타입 정의 파서에 무한 재귀가 있습니다."}}

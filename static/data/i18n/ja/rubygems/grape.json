@@ -1,0 +1,1 @@
+{"GHSA-f599-5m7p-hcpf":{"title":"grape におけるクロスサイトスクリプティング","summary":"grape rubygem には、\"format\" パラメーターを介したクロスサイトスクリプティング(XSS)の脆弱性があります。"}}

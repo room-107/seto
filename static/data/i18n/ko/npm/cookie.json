@@ -1,0 +1,1 @@
+{"GHSA-pxg6-pf52-xh8x":{"title":"범위를 벗어난 문자가 있는 쿠키 이름, 경로, 도메인을 허용하는 cookie","summary":"쿠키 이름으로 쿠키의 다른 필드를 설정할 수 있어, 예상하지 못한 쿠키 값이 만들어집니다. 예를 들어 serialize(\"userName=<script>alert('XSS3')</script>; Max-Age=2592000; a\", value)의 결과는 \"userName=<script>alert('XSS3')</script>; Max-Age=2592000; a=test\"가 되어, userName 쿠키를 <script>로 설정하고 value는 무시합니다."}}

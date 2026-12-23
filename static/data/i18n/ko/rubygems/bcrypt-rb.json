@@ -1,0 +1,1 @@
+{"GHSA-f27w-vcwj-c954":{"title":"bcrypt-ruby의 JRuby Cost=31 설정에서 키 강화 반복이 0회가 되는 정수 오버플로","summary":"JRuby용 Java BCrypt 구현의 정수 오버플로 때문에 강화 루프의 반복이 0회가 될 수 있습니다. 영향받는 애플리케이션에서 이 현상이 나타나려면 cost를 31로 설정해야 합니다."}}

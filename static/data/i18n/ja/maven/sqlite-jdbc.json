@@ -1,0 +1,1 @@
+{"GHSA-6phf-6h5g-97j2":{"title":"JDBC url を攻撃者が制御できる場合の Sqlite-jdbc のリモートコード実行の脆弱性","summary":"Sqlite-jdbc は JDBC URL を介したリモートコード実行の脆弱性に対処します。 https://github.com/xerial/sqlite-jdbc/releases/tag/3.41.2.2"}}

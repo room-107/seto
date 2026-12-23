@@ -1,0 +1,1 @@
+{"GHSA-6q3q-6v5j-h6vg":{"title":"Querydsl における orderBy を介した HQL インジェクション","summary":"order by メソッドで HQL クエリを注入できます。これによりブラインド HQL インジェクションが起こる可能性があり、機密情報の漏えいや、場合によってはサービス拒否につながるおそれがあります。この脆弱性は元の querydsl リポジトリ(https://github.com/querydsl/querydsl)の時点から存在しており、そこでは暫定の CVE 識別子 CVE-2024-49203 が割り当てられていました。"}}

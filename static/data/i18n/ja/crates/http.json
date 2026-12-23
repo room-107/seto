@@ -1,0 +1,1 @@
+{"GHSA-x7vr-c387-8w57":{"title":"http クレートにおける整数オーバーフロー/無限ループ","summary":"HeaderMap::reserve() は、拡張後の容量の計算に usize::next_power_of_two() を使用していました。しかし、next_power_of_two() は、リリースモードで十分に大きな数値を与えられると、何も通知せずにオーバーフローして 0 になります。"},"GHSA-6rhx-hqxm-8p36":{"title":"http における二重解放","summary":"Rust 向けの 0.1.20 より前の http クレートで問題が発見されました。HeaderMap::Drain API は生ポインターを使う可能性があり、健全性が損なわれます。"}}

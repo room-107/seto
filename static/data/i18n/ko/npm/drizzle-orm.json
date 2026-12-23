@@ -1,0 +1,1 @@
+{"GHSA-gpj5-g38j-94v9":{"title":"Drizzle ORM의 잘못 이스케이프된 SQL 식별자를 이용한 SQL 인젝션","summary":"Drizzle ORM은 방언별 escapeName() 구현에서 따옴표로 감싼 SQL 식별자를 잘못 이스케이프했습니다. 영향받는 버전에서는 식별자를 따옴표나 백틱으로 감싸기 전에 식별자 안의 구분 문자를 이스케이프하지 않았습니다."}}

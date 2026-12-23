@@ -1,0 +1,1 @@
+{"GHSA-w55x-q3gv-px85":{"title":"InfluxDB의 반사형 크로스 사이트 스크립팅","summary":"InfluxDB 0.9.5에는 Write Data 모듈을 이용한 관리자 패널의 반사형 XSS가 있습니다."},"GHSA-2rmp-fw5r-j5qv":{"title":"InfluxDB의 부적절한 인증","summary":"1.7.6 이전 버전의 InfluxDB에는 services/httpd/handler.go의 authenticate 함수에 인증 우회 취약점이 있습니다. JWT 토큰의 SharedSecret(일명 shared secret)이 비어 있을 수 있기 때문입니다."}}

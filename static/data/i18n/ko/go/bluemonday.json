@@ -1,0 +1,1 @@
+{"GHSA-x95h-979x-cf3j":{"title":"bluemonday의 부적절한 정책 적용","summary":"Go용 1.0.16 이전 및 Python용(pybluemonday) 0.0.8 이전 bluemonday 정제기는 SELECT, STYLE, OPTION 요소에 연관된 정책을 제대로 적용하지 않습니다."},"GHSA-3x58-xr87-2fcj":{"title":"bluemonday의 크로스 사이트 스크립팅","summary":"1.0.5 이전 bluemonday는 Go의 특정 소문자 변환이 대문자 키릴 문자를 변환해 \"script\" 문자열을 막는 보호 메커니즘을 무력화하므로 XSS를 허용합니다."}}

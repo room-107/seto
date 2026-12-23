@@ -1,0 +1,1 @@
+{"GHSA-6g3j-p5g6-992f":{"title":"OpenSearch の StackOverflow の脆弱性","summary":"OpenSearch の _search API に影響する欠陥が発見されました。特別に細工されたクエリ文字列により Stack Overflow が発生し、最終的にサービス拒否につながるおそれがありました。この問題は Elastic Engineering が特定したもので、セキュリティアドバイザリ ESA-2023-14 (CVE-2023-31419) に対応します。"}}

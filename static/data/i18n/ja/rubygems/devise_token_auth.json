@@ -1,0 +1,1 @@
+{"GHSA-mvqr-r76c-wm5f":{"title":"Devise Token Auth のクロスサイトスクリプティングの脆弱性","summary":"1.1.2 までの Devise Token Auth に問題が見つかりました。omniauth の failure エンドポイントには、message パラメーターを介した反射型クロスサイトスクリプティング(XSS)の脆弱性があります。認証されていない攻撃者は、被害者のブラウザーで悪意のある JavaScript ペイロードを実行する URL を作成できます。この問題は、omniauth コールバックコントローラーの fallback_render メソッドに影響します。"}}

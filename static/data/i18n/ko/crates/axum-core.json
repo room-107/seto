@@ -1,0 +1,1 @@
+{"GHSA-m77f-652q-wwp4":{"title":"요청 본문의 기본 크기 제한이 없는 axum-core","summary":"<bytes::Bytes as axum_core::extract::FromRequest>::from_request는 기본적으로 요청 본문 크기 제한을 설정하지 않았습니다. 따라서 악의적인 피어가 매우 큰(또는 무한한) 본문을 보내면 서버의 메모리가 부족해져 크래시가 발생할 수 있었습니다."}}

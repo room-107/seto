@@ -1,0 +1,1 @@
+{"GHSA-xx3c-qf5g-hc39":{"title":"Symfony の SendmailTransport におけるダッシュで始まる受信者アドレスを介した引数インジェクション","summary":"Symfony Mailer は、MAILER_DSN 環境変数 / 設定(e.g. smtp://...、sendmail://...、native://default)によってトランスポートを選択します。SendmailTransport はローカルの sendmail バイナリを呼び出し、2 つのモードをサポートします。-bs(標準入力で SMTP を話すモード: デフォルト)と -t(標準入力からメッセージを読み取り、受信者をコマンドライン引数として渡すモード)です。"}}

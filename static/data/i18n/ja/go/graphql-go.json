@@ -1,0 +1,1 @@
+{"GHSA-h3qm-jrrf-cgj3":{"title":"graphql-go の型定義パーサーにおける無限再帰","summary":"0.8.0 までの graphql-go (aka GraphQL for Go) には、型定義パーサーに無限再帰があります。"}}

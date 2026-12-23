@@ -1,0 +1,1 @@
+{"GHSA-64x4-9hc6-r2h6":{"title":"Microsoft: Azure Blob Storage 암호화 라이브러리의 CBC 패딩 오라클","summary":"Java 및 다른 언어의 Azure Storage Encryption 라이브러리는 CVE-2020-8911과 비슷한 CBC 패딩 오라클 공격에 취약합니다. 이 라이브러리는 CVE-2020-8912에 해당하는 취약점은 없습니다. 다만 현재 암호화 모드로 AES-CBC만 지원하기 때문일 뿐입니다."}}

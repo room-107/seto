@@ -1,0 +1,1 @@
+{"GHSA-47hv-j4px-h3c9":{"title":"Wails: wildcardPatternToRegex의 접미사 일치를 이용한 BindingsAllowedOrigins의 Origin 우회","summary":"Wails v2는 IPC로 Go 백엔드 메서드를 호출할 수 있는 웹 출처를 제한하는 BindingsAllowedOrigins를 제공합니다. wildcardPatternToRegex의 와일드카드 패턴 일치는 하위 구성 요소를 고정하지 않은 채 *를 .*로 변환하므로, 접미사가 일치하는 출처가 제한을 우회할 수 있습니다."}}

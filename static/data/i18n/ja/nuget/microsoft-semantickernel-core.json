@@ -1,0 +1,1 @@
+{"GHSA-2ww3-72rp-wpp4":{"title":"Semantic Kernel の .NET SDK における AI エージェントの関数呼び出しを介した任意のファイル書き込み","summary":"どのような脆弱性か。影響を受けるのは誰か。Microsoft の Semantic Kernel .NET SDK、具体的には SessionsPythonPlugin に、任意のファイル書き込みの脆弱性が確認されました。Microsoft の Semantic Kernel .NET SDK を含むアプリケーションを構築し、SessionsPythonPlugin を使用している開発者"}}

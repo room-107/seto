@@ -1,0 +1,1 @@
+{"GHSA-7q5g-gph2-4rc6":{"title":"Apache Flink의 임의 경로 파일 업로드","summary":"Apache Flink 1.5.1에서 도입된 REST 핸들러는 악의적으로 수정한 HTTP HEADER로 업로드한 파일을 로컬 파일 시스템의 임의 위치에 쓸 수 있게 합니다. Flink 1.5.1이 접근할 수 있는 모든 위치에 파일을 쓸 수 있습니다. Flink 인스턴스가 노출되어 있다면 모든 사용자는 Flink 1.11.3 또는 1.12.0으로 업그레이드해야 합니다. 이 문제는 apache/flink:master의 a5264a6f41524afe8ceadf1d8ddc8c80f323ebc4 커밋에서 수정되었습니다."}}

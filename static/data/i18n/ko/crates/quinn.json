@@ -1,0 +1,1 @@
+{"GHSA-fhv4-fx3v-77w6":{"title":"quinn의 std::net::SocketAddr 메모리 레이아웃 오가정","summary":"quinn 크레이트는 std::net::SocketAddrV4와 std::net::SocketAddrV6의 메모리 레이아웃이 시스템 C 표현인 sockaddr와 같다고 가정해 왔습니다. 소켓 주소를 시스템 표현으로 변환하면서 단순히 포인터를 캐스팅했습니다. 표준 라이브러리는 메모리 레이아웃을 전혀 명시하지 않으므로, 표준 라이브러리가 구현을 바꾸면 잘못된 메모리 접근이 발생합니다. 변경이 일어나도 경고나 오류는 나오지 않습니다."}}

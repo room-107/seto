@@ -1,0 +1,1 @@
+{"GHSA-m494-w24q-6f7w":{"title":"JDBC Driver for SQL Server의 부적절한 입력 검증 문제","summary":"JDBC Driver for SQL Server의 부적절한 입력 검증으로 권한 없는 공격자가 네트워크에서 스푸핑을 수행할 수 있습니다."}}

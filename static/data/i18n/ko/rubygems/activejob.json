@@ -1,0 +1,1 @@
+{"GHSA-mpwp-4h2m-765c":{"title":"Active Job - 객체 인젝션 보안 취약점","summary":"Active Job 취약점: Active Job의 버그 때문에 String 인자가 Global ID인 것처럼 역직렬화될 수 있었으며, 이는 객체 인젝션 보안 취약점입니다."},"GHSA-q2qw-rmrh-vv42":{"title":"activejob의 부적절한 접근 제어","summary":"Active Job >= 4.2.0 버전의 접근 제어 결함 취약점으로, 공격자는 Active Job이 GlobalId로 역직렬화하는 사용자 입력을 만들어, 접근해서는 안 되는 정보에 접근할 수 있습니다."}}

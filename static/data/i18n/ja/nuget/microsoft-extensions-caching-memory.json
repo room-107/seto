@@ -1,0 +1,1 @@
+{"GHSA-qj66-m88j-hmgj":{"title":"Microsoft Security Advisory CVE-2024-43483 | .NET のサービス拒否の脆弱性","summary":"Microsoft は、System.Security.Cryptography.Cose、System.IO.Packaging、Microsoft.Extensions.Caching.Memory の脆弱性に関する情報を提供するため、このセキュリティアドバイザリを公開します。このアドバイザリでは、開発者がこの脆弱性を取り除くためにアプリケーションを更新する方法も案内しています。"}}

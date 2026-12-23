@@ -1,0 +1,1 @@
+{"GHSA-q7cg-43mg-qp69":{"title":"ASP.NET Core 정보 노출 취약점","summary":"Microsoft는 .NET 5.0, .NET Core 3.1, .NET Core 2.1의 취약점 정보를 제공하려고 이 보안 권고를 발표합니다. 이 권고는 개발자가 애플리케이션을 업데이트해 이 취약점을 제거하는 방법도 안내합니다."}}

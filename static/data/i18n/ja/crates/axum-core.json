@@ -1,0 +1,1 @@
+{"GHSA-m77f-652q-wwp4":{"title":"axum-core におけるリクエスト本文のデフォルト上限の欠如","summary":"<bytes::Bytes as axum_core::extract::FromRequest>::from_request は、デフォルトではリクエスト本文のサイズに上限を設定しませんでした。そのため、悪意のある相手が非常に大きな(または無限の)本文を送ると、サーバーがメモリ不足になってクラッシュする可能性がありました。"}}

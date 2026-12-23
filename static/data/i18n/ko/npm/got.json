@@ -1,0 +1,1 @@
+{"GHSA-pfrx-2q88-qq97":{"title":"Got의 UNIX 소켓 리다이렉트 허용","summary":"Node.js용 got 패키지 11.8.5 및 12.1.0 이전 버전은 UNIX 소켓으로의 리다이렉트를 허용합니다."}}

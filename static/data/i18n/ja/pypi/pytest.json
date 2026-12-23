@@ -1,0 +1,1 @@
+{"GHSA-6w46-j5rx-g56g":{"title":"pytest の tmpdir 処理の脆弱性","summary":"UNIX 上の pytest 9.0.2 以前は、名前パターンが /tmp/pytest-of-{user} のディレクトリに依存しています。そのためローカルユーザーは、サービス拒否を引き起こしたり、場合によっては権限を取得したりできます。"}}

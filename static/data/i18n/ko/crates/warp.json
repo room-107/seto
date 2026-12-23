@@ -1,0 +1,1 @@
+{"GHSA-8v4j-7jgf-5rg9":{"title":"Windows 경로의 부적절한 검증을 이용한 Warp의 경로 탐색 취약점","summary":"warp::filters::fs::dir의 경로 해석이 Windows 경로를 올바르게 검증하지 않았습니다. 따라서 /foo/bar/c:/windows/web/screen/img101.png 같은 경로가 허용되어 c:/windows/web/screen/img101.png의 내용으로 응답했습니다. 이 때문에 사용자가 파일 시스템의 어느 위치에 있는 파일이든 읽을 수 있었습니다."}}

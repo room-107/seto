@@ -1,0 +1,1 @@
+{"GHSA-wwq9-3cpr-mm53":{"title":"HashMap의 비정규 Borsh 직렬화","summary":"HashMap의 borsh 직렬화가 borsh 사양을 따르지 않았습니다. 삽입 순서에 따라 달라지는 비정규 인코딩을 생성할 가능성이 있었습니다. 디코딩에서도 정규성 검사를 수행하지 않았습니다."}}

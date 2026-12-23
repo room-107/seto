@@ -1,0 +1,1 @@
+{"GHSA-5jjv-x4fq-qjwp":{"title":"derivation_endpoint의 타이밍 공격 가능성","summary":"derivation_endpoint 플러그인을 사용하면 공격자가 타이밍 공격으로 파생 URL의 서명을 추측할 수 있습니다. 이 문제는 Rack::Utils.secure_compare를 사용해 전송된 서명과 계산한 서명을 상수 시간에 비교하도록 수정되었습니다. derivation_endpoint 플러그인 사용자는 Shrine 3.3.0 이상으로 업그레이드하기를 강력히 권장합니다."}}

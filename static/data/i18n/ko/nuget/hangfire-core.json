@@ -1,0 +1,1 @@
+{"GHSA-7rq6-7gv8-c37h":{"title":"Dashboard UI 기본 설정의 인가 누락","summary":"Hangfire.Core의 Dashboard UI는 권한 없는 사용자에게 민감한 데이터가 표시되지 않도록 인가 필터를 사용합니다. 사용자 정의 인가 필터를 지정하지 않으면 기본적으로 LocalRequestsOnlyAuthorizationFilter 필터를 사용합니다. 합리적이고 기본적으로 보호되는 설정을 제공하려고 로컬 요청만 허용하고 모든 원격 요청을 차단합니다."}}

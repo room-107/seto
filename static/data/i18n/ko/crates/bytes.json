@@ -1,0 +1,1 @@
+{"GHSA-434x-w66g-qw3r":{"title":"bytes BytesMut::reserve의 정수 오버플로","summary":"BytesMut::reserve의 unique reclaim 경로에서 조건문이 검사 없는 덧셈을 사용합니다. 릴리스 빌드에서 new_cap + offset이 usize를 오버플로하면 이 조건이 잘못 통과할 수 있고, 그 결과 self.cap이 실제 할당된 용량을 넘는 값으로 설정됩니다. 이후 spare_capacity_mut() 같은 API는 이 손상된 cap 값을 신뢰해 범위를 벗어난 슬라이스를 만들 수 있으며, UB로 이어집니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-j288-q9x7-2f5v":{"title":"長い入力の処理時における Apache Commons Lang の制御されない再帰の脆弱性","summary":"Apache Commons Lang における制御されない再帰の脆弱性です。この問題は次の Apache Commons Lang に影響します: commons-lang:commons-lang は 2.0 から 2.6 まで、org.apache.commons:commons-lang3 は 3.0 から 3.18.0 より前まで。"}}

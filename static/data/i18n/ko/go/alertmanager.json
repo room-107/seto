@@ -1,0 +1,1 @@
+{"GHSA-v86x-5fm3-5p7j":{"title":"/api/v1/alerts 엔드포인트를 이용한 Alertmanager UI의 저장형 XSS 취약점","summary":"/api/v1/alerts 엔드포인트에 POST 요청을 보낼 권한이 있는 공격자는 Prometheus Alertmanager 사용자를 대상으로 임의의 JavaScript 코드를 실행할 수 있습니다. 사용자는 Alertmanager v0.2.51로 업그레이드할 수 있습니다."}}

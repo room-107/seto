@@ -1,0 +1,1 @@
+{"GHSA-xhg6-9j5j-w4vf":{"title":"DotNetZip 경로 탐색 취약점","summary":"DotNetZip v.1.16.0 이하에는 경로 탐색 취약점이 있어, 원격 공격자가 src/Zip.Shared/ZipEntry.Extract.cs 컴포넌트로 임의 코드를 실행할 수 있습니다."},"GHSA-7378-6268-4278":{"title":"DotNetZip Zip-Slip 취약점","summary":"1.11.0 이전의 DotNetZip.Semvered는 경로 탐색에 취약합니다. Zip 아카이브 항목의 ../(점 점 슬래시)가 압축 해제 중에 잘못 처리되어, 공격자가 임의 파일에 쓸 수 있습니다. 이 취약점은 'Zip-Slip'이라고도 합니다."}}

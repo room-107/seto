@@ -1,0 +1,1 @@
+{"GHSA-c32j-vqhx-rx3x":{"title":"ruby-jwt: 빈 키 HMAC 우회, CVE-2026-44351의 다른 언어 유사 사례","summary":"JWT.decode(token, '', true, algorithm: 'HS256')는 공격자가 위조한 토큰을 수락합니다. OpenSSL::HMAC.digest('SHA256', '', payload)는 빈 키로도 유효한 다이제스트를 반환하며, HMAC 알고리즘에는 `raise InvalidKeyError if key.empty?` 사전 조건이 없습니다."}}

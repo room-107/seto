@@ -1,0 +1,1 @@
+{"GHSA-v86x-5fm3-5p7j":{"title":"/api/v1/alerts エンドポイントを介した Alertmanager UI の格納型 XSS の脆弱性","summary":"/api/v1/alerts エンドポイントに POST リクエストを実行する権限を持つ攻撃者は、Prometheus Alertmanager のユーザーに対して任意の JavaScript コードを実行できる可能性があります。ユーザーは Alertmanager v0.2.51 にアップグレードできます。"}}

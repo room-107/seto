@@ -1,0 +1,1 @@
+{"GHSA-4qr3-m7ww-hh9g":{"title":"rusqlite의 해제 후 사용","summary":"Rust용 rusqlite crate 0.25.4 이전의 0.25.x와 0.26.2 이전의 0.26.x에서 문제가 발견되었습니다. commit_hook에 해제 후 사용이 있습니다."},"GHSA-28ph-f7gx-fqj8":{"title":"rusqlite의 데이터 경쟁","summary":"Rust용 rusqlite crate 0.23.0 이전 버전에서 문제가 발견되었습니다. create_module로 메모리 안전성이 침해될 수 있습니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-w5hq-g745-h8pq":{"title":"uuid: buf 제공 시 v3/v5/v6의 버퍼 경계 검사 누락","summary":"v3(), v5(), v6() API 메서드(uuid 릴리스 버전이 아님)는 외부 출력 버퍼를 받지만 범위를 벗어난 쓰기(작은 buf 또는 큰 offset)를 거부하지 않습니다. 반면 v4(), v1(), v7() API 메서드는 경계가 잘못되면 명시적으로 RangeError를 던집니다."}}

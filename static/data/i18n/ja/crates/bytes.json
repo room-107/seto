@@ -1,0 +1,1 @@
+{"GHSA-434x-w66g-qw3r":{"title":"bytes の BytesMut::reserve における整数オーバーフロー","summary":"BytesMut::reserve の一意な再利用(reclaim)の経路では、条件でチェックなしの加算が使われています。リリースビルドで new_cap + offset が usize をオーバーフローすると、この条件が誤って成立し、self.cap が実際に割り当てられた容量を超える値に設定される可能性があります。その後、spare_capacity_mut() などの API はこの破損した cap 値を信頼し、境界外のスライスを作成して UB につながる可能性があります。"}}

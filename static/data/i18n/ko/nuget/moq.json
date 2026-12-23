@@ -1,0 +1,1 @@
+{"GHSA-6r78-m64m-qwcf":{"title":"Moq v4.20.0-rc~4.20.1의 해시된 사용자 데이터 공유","summary":"Moq v4.20.0-rc부터 4.20.1까지는 SponsorLink 지원을 포함합니다. SponsorLink는 빌드 시점에 난독화된 DLL을 실행해 로컬 git config 데이터를 검사하고, 해시된 사용자 이메일 주소를 SponsorLink의 원격 서버와 공유합니다. 이 기능을 끄는 옵션은 없습니다."}}

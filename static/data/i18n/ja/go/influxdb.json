@@ -1,0 +1,1 @@
+{"GHSA-w55x-q3gv-px85":{"title":"InfluxDB の反射型クロスサイトスクリプティング","summary":"InfluxDB 0.9.5 には、管理パネルの Write Data モジュールを介した反射型 XSS があります。"},"GHSA-2rmp-fw5r-j5qv":{"title":"InfluxDB における不適切な認証","summary":"1.7.6 より前の InfluxDB には、services/httpd/handler.go の authenticate 関数に認証バイパスの脆弱性があります。これは、JWT トークンの SharedSecret (別名 shared secret) が空である可能性があるためです。"}}

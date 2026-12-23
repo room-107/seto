@@ -1,0 +1,1 @@
+{"GHSA-h97m-ww89-6jmq":{"title":"デコードしても非 ASCII 文字が生じない Punycode ラベルの `idna` による受け入れ","summary":"idna 0.5.0 以前は、非 ASCII の出力がまったく生じない Punycode ラベルを受け入れます。そのため、ASCII ラベルや空のルートラベルを偽装でき、IDNA 処理なし、または別の実装での処理では異なって見えるものが、idna 0.5.0 以前で処理すると等しくなります。具体的には、example.org と xn--example-.org は idna 0.5.0 以前で処理すると等しくなります。また、example.org.xn-- と example.org. も idna 0.5.0 以前で処理すると等しくなります。"}}

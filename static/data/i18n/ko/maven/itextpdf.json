@@ -1,0 +1,1 @@
+{"GHSA-86p9-x5pw-94qx":{"title":"iText의 부적절한 XML 외부 엔티티 참조 제한","summary":"5.5.12 이전 iText와 7.0.3 이전 7.x의 XML 파서는 외부 엔티티를 비활성화하지 않습니다. 이 때문에 원격 공격자가 조작된 PDF로 XML 외부 엔티티(XXE) 공격을 수행할 수 있습니다."},"GHSA-gv87-q66h-4277":{"title":"itext7-core의 명령어 인젝션","summary":"7.1.17 이전 iText의 iTextPDF에서는 GhostscriptHelper.java의 gs(Ghostscript) 명령줄에서 잘못 처리되는 CompareTool 파일 이름이 명령어 인젝션을 허용합니다."}}

@@ -1,0 +1,1 @@
+{"GHSA-64x4-9hc6-r2h6":{"title":"Microsoft: Azure Blob Storage 暗号化ライブラリにおける CBC パディングオラクル","summary":"Java やその他の言語の Azure Storage Encryption ライブラリは、CVE-2020-8911 と同様の CBC パディングオラクル攻撃に対して脆弱です。このライブラリは CVE-2020-8912 に相当する脆弱性の影響を受けません。ただし、これは現時点で暗号化モードとして AES-CBC のみをサポートしているためです。"}}

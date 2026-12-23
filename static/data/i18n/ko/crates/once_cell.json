@@ -1,0 +1,1 @@
+{"GHSA-7j44-fv4x-79g9":{"title":"once_cell의 부적절한 입력 검증","summary":"Lazy를 처음 역참조하는 동안 초기화 함수가 패닉하면, 이후 역참조는 std::hints::unreachable_unchecked를 실행합니다. panic = \"abort\"를 쓰는 애플리케이션은 이후 역참조가 없으므로 영향을 받지 않습니다."}}

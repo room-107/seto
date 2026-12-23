@@ -1,0 +1,1 @@
+{"GHSA-hp87-p4gw-j4gq":{"title":"gopkg.in/yaml.v3 のサービス拒否","summary":"Go-Yaml v3 の Unmarshal 関数の問題により、不正な入力をデシリアライズしようとするとプログラムが panic になる可能性があります。"}}

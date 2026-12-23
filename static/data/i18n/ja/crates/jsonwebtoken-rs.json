@@ -1,0 +1,1 @@
+{"GHSA-h395-gr6q-cpjc":{"title":"jsonwebtoken における認可バイパスにつながる可能性がある型の取り違え","summary":"jsonwebtoken、具体的にはクレーム検証ロジックに、型の取り違え(Type Confusion)の脆弱性があることが判明しました。標準クレーム(nbf や exp など)が誤った JSON 型(Number ではなく String など)で指定されると、ライブラリの内部解析機構はそのクレームを “FailedToParse” とマークします。重要な点は、検証ロジックがこの “FailedToParse” の状態を “NotPresent” とまったく同じように扱うことです。"}}

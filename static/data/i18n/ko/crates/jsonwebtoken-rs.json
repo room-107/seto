@@ -1,0 +1,1 @@
+{"GHSA-h395-gr6q-cpjc":{"title":"jsonwebtoken의 잠재적 인가 우회로 이어지는 타입 혼동","summary":"jsonwebtoken, 구체적으로는 클레임 검증 로직에서 타입 혼동 취약점이 발견되었습니다. 표준 클레임(nbf나 exp 등)에 잘못된 JSON 타입(Number 대신 String 등)을 주면 라이브러리의 내부 파싱 메커니즘이 해당 클레임을 “FailedToParse”로 표시합니다. 결정적으로 검증 로직은 이 “FailedToParse” 상태를 “NotPresent”와 똑같이 취급합니다."}}

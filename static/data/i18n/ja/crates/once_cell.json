@@ -1,0 +1,1 @@
+{"GHSA-7j44-fv4x-79g9":{"title":"once_cell の不適切な入力検証","summary":"Lazy の最初のデリファレンス中に初期化関数がパニックすると、以降のデリファレンスで std::hints::unreachable_unchecked が実行されます。panic = \"abort\" を指定したアプリケーションは、以降のデリファレンスが発生しないため、影響を受けません。"}}

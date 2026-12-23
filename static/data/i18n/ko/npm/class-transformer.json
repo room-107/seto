@@ -1,0 +1,1 @@
+{"GHSA-6gp3-h3jj-prx4":{"title":"class-transformer의 프로토타입 오염","summary":"0.2.3까지의 class-transformer는 프로토타입 오염에 취약합니다. 'proto' 페이로드를 사용하면 'classToPlainFromExist' 함수를 속여 'Object.prototype'의 속성을 추가하거나 수정할 수 있었습니다."}}

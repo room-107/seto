@@ -1,0 +1,1 @@
+{"GHSA-r48q-9g5r-8q2h":{"title":"go-restful におけるユーザー制御キーによる認可バイパス","summary":"v3.8.0 より前の GitHub リポジトリ emicklei/go-restful には、ユーザー制御キーによる認可バイパスがあります。"}}

@@ -1,0 +1,1 @@
+{"GHSA-j288-q9x7-2f5v":{"title":"긴 입력을 처리할 때 발생하는 Apache Commons Lang의 제어되지 않는 재귀 취약점","summary":"Apache Commons Lang의 제어되지 않는 재귀 취약점입니다. 이 문제는 다음 Apache Commons Lang 버전에 영향을 줍니다. commons-lang:commons-lang 2.0부터 2.6까지, 그리고 org.apache.commons:commons-lang3 3.0부터 3.18.0 이전까지."}}

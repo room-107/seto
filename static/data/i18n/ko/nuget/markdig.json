@@ -1,0 +1,1 @@
+{"CVE-2026-158274":{"title":"Markdig 1.7.0 이전 버전의 AutoLinkParser 2차 복잡도를 이용한 서비스 거부","summary":"Markdig 1.7.0 이전 버전의 AutoLinkParser.IsAutoLinkValidInCurrentContext()에는 비효율적인 알고리즘 복잡도 취약점이 있어 원격 공격자가 2차 시간의 파싱으로 서비스 거부를 일으킬 수 있습니다. 공격자는 UseAutoLinks()나 UseAdvancedExtensions()를 사용하는 애플리케이션에 http, www, mailto 자동 링크 후보가 많이 든 Markdown 단락 하나를 제출해 CPU 시간을 과도하게 소모시킬 수 있습니다."}}

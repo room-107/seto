@@ -1,0 +1,1 @@
+{"GHSA-9j2c-x8qm-qmjq":{"title":"Tortoise ORM의 SQL 인젝션","summary":"MySQL에서, 그리고 char/text 필드를 필터링하거나 대량 갱신하는 경우에 여러 형태의 SQL 인젝션이 발견되었습니다. SQLite와 PostgreSQL은 `contains, starts_with or ends_with` 필터(및 대소문자를 구분하지 않는 대응 필터)로 필터링하는 경우에만 영향을 받았습니다. 이 권고에 질문이나 의견이 있으면 Github에 이슈를 열거나 Gitter에서 대화해 주십시오."}}

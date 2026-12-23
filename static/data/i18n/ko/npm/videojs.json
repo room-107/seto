@@ -1,0 +1,1 @@
+{"GHSA-pp7m-6j83-m7r6":{"title":"video.js의 크로스 사이트 스크립팅","summary":"이 문제는 7.14.3 이전의 video.js 패키지에 영향을 줍니다. track 태그의 src 속성으로 HTML 이스케이프를 우회하고 임의 코드를 실행할 수 있습니다."}}
