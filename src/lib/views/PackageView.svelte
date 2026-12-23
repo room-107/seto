@@ -43,6 +43,7 @@
 	import { recommendedOf } from '#lib/view/compare.ts';
 	import { relatedAt } from '#lib/view/related.ts';
 	import CompareView from './CompareView.svelte';
+	import DependencyView from './DependencyView.svelte';
 	import PackageScope from './PackageScope.svelte';
 	import RelatedTable from './RelatedTable.svelte';
 	import SubscribeButton from './SubscribeButton.svelte';
@@ -104,8 +105,13 @@
 			rel: false,
 			cve: ''
 		});
-	const comparing = $derived(query.view === 'compare');
-	const listHref = $derived(hrefOf({ view: undefined, from: '', to: '', rel: false, cve: '' }));
+	/** 버전 표 대신 연 화면. */
+	const screen = $derived(query.view === 'dependencies' && !summary.bom ? undefined : query.view);
+	const CLOSED = { at: '', in: '', rel: false, cve: '' };
+	const listHref = $derived(hrefOf({ view: undefined, from: '', to: '', bom: '', ...CLOSED }));
+	const dependenciesHref = $derived(
+		hrefOf({ view: 'dependencies', bom: summary.latest, status: '', ...CLOSED })
+	);
 
 	const rows = $derived(data ? toRows(data) : []);
 	const filtered = $derived(data ? filterRows(rows, data, query) : []);
@@ -176,18 +182,25 @@
 					copiedLabel={m.common.copied}
 					{title}
 				/>
-				{#if comparing}
+				{#if screen}
 					<a class="control" href={listHref} aria-label={m.compare.back}>
 						<Icon name="list" /><span class="action-label">{m.compare.back}</span>
 					</a>
-				{:else if comparable}
-					<a class="control" href={compareFrom('')} aria-label={m.compare.open}>
-						<Icon name="compare" /><span class="action-label">{m.compare.open}</span>
-					</a>
+				{:else}
+					{#if summary.bom}
+						<a class="control" href={dependenciesHref} aria-label={m.dependencies.open}>
+							<Icon name="layers" /><span class="action-label">{m.dependencies.open}</span>
+						</a>
+					{/if}
+					{#if comparable}
+						<a class="control" href={compareFrom('')} aria-label={m.compare.open}>
+							<Icon name="compare" /><span class="action-label">{m.compare.open}</span>
+						</a>
+					{/if}
 				{/if}
 			</div>
 		</div>
-		{#if !comparing}
+		{#if !screen}
 			<div class="chips">
 				<SegmentedControl
 					label={scoped ? m.package.scope.baseStatus : m.package.status.label}
@@ -199,7 +212,7 @@
 		{/if}
 	</Panel>
 
-	{#if data && scoped}
+	{#if data && scoped && screen !== 'dependencies'}
 		<PackageScope {base} optional={optional.map((pkg) => pkg.name)} hasIndependent={independent.length > 0} />
 	{/if}
 
@@ -207,13 +220,15 @@
 		<Panel variant="notice" tag="div">{m.package.advisoryScope[summary.advisoryScope]}</Panel>
 	{/if}
 
-	{#if data && comparing}
+	{#if data && screen === 'compare'}
 		<CompareView
 			{summary}
 			{data}
 			{query}
 			{onpatch}
 		/>
+	{:else if data && screen === 'dependencies'}
+		<DependencyView {summary} {data} {query} {onpatch} />
 	{:else}
 		<Panel fill>
 			<Toolbar title={m.package.versions} count={data ? visible.length : undefined}>
@@ -285,7 +300,7 @@
 	{/if}
 </main>
 
-{#if data && !comparing}
+{#if data && !screen}
 	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} compareHref={comparable ? compareFrom : undefined} />
 {/if}
 

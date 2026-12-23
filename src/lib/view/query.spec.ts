@@ -23,15 +23,20 @@ describe('readPackageQuery', () => {
 			cve: '',
 			view: undefined,
 			from: '',
-			to: ''
+			to: '',
+			bom: ''
 		});
 	});
 
-	it('비교 화면의 두 버전을 읽고 모르는 화면은 버린다', () => {
+	it('비교와 의존성 화면의 버전을 읽고 모르는 화면은 버린다', () => {
 		expect(readPackageQuery(new URLSearchParams('view=compare&from=16.1&to=16.16'))).toMatchObject({
 			view: 'compare',
 			from: '16.1',
 			to: '16.16'
+		});
+		expect(readPackageQuery(new URLSearchParams('view=dependencies&bom=3.5.0'))).toMatchObject({
+			view: 'dependencies',
+			bom: '3.5.0'
 		});
 		expect(readPackageQuery(new URLSearchParams('view=chart')).view).toBeUndefined();
 	});

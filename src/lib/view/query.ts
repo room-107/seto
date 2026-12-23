@@ -26,7 +26,7 @@ export const VULNERABILITY_STATUSES = ['affected', 'clean'] as const;
 
 export type VulnerabilityStatus = (typeof VULNERABILITY_STATUSES)[number];
 
-export const PACKAGE_SCREENS = ['compare'] as const;
+export const PACKAGE_SCREENS = ['compare', 'dependencies'] as const;
 
 export type PackageScreen = (typeof PACKAGE_SCREENS)[number];
 
@@ -46,11 +46,13 @@ export type PackageQuery = {
 	rel: boolean;
 	/** 모달에 연 취약점 번호. 비교 화면에서 rel이 있으면 선택 모듈의 취약점이다. */
 	cve: string;
-	/** 버전 표 대신 두 버전을 견주는 화면을 연다. */
+	/** 버전 표 대신 두 버전을 견주는 화면이나, 버전이 정하는 의존성의 화면을 연다. */
 	view?: PackageScreen;
 	/** 비교 화면의 지금 버전과 옮길 버전. */
 	from: string;
 	to: string;
+	/** 의존성 화면의 버전. 비어 있으면 최신 정식 버전이다. in은 거기서 모달에 연 의존성이다. */
+	bom: string;
 };
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
@@ -90,7 +92,8 @@ export function readPackageQuery(params: QueryParams): PackageQuery {
 		cve: params.get('cve') ?? '',
 		view: oneOf(params.get('view'), PACKAGE_SCREENS),
 		from: params.get('from') ?? '',
-		to: params.get('to') ?? ''
+		to: params.get('to') ?? '',
+		bom: params.get('bom') ?? ''
 	};
 }
 

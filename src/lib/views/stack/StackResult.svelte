@@ -161,6 +161,7 @@
 	let sharing = $state(false);
 	let listing = $state(false);
 	let openedId = $state('');
+	let openedCve = $state('');
 	const opened = $derived(report.rows.find(({ ids }) => ids.includes(openedId)));
 	const openedListed = $derived(opened && isListed(opened) ? opened : undefined);
 	const openedLibrary = $derived(opened && !isListed(opened) ? opened : undefined);
@@ -168,6 +169,11 @@
 		const found = openedListed ? data.get(openedListed.product.slug) : undefined;
 		return found === 'failed' ? undefined : found;
 	});
+
+	function closeList() {
+		openedId = '';
+		openedCve = '';
+	}
 
 	// 공유를 누르기 전에는 아무것도 보내지 않는다. 글이 같으면 다시 보내지 않도록 따로 계산한다.
 	const shareText = $derived(sharing ? encodeShare(report) : '');
@@ -419,9 +425,16 @@
 	row={openedListed}
 	data={openedData}
 	{textsOf}
-	onclose={() => (openedId = '')}
+	cve={openedCve}
+	onselect={(cve) => (openedCve = cve)}
+	onclose={closeList}
 />
-<LibraryListDialog row={openedLibrary} onclose={() => (openedId = '')} />
+<LibraryListDialog
+	row={openedLibrary}
+	cve={openedCve}
+	onselect={(cve) => (openedCve = cve)}
+	onclose={closeList}
+/>
 <UnregisteredDialog
 	open={listing}
 	rows={report.unregistered}

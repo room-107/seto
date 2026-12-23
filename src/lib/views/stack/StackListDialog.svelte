@@ -19,15 +19,16 @@
 		row?: ListedRow;
 		data?: PackageData;
 		textsOf: (slug: string) => Promise<TranslatedTexts>;
+		/** 상세를 연 취약점 번호. */
+		cve: string;
+		onselect: (cve: string) => void;
 		onclose: () => void;
 	};
 
-	let { row, data, textsOf, onclose }: Props = $props();
+	let { row, data, textsOf, cve, onselect, onclose }: Props = $props();
 
 	const m = useMessages();
 	const lang = useLocale();
-
-	let cve = $state('');
 
 	const texts = $derived(row ? textsOf(row.product.slug) : undefined);
 	const modules = $derived(row !== undefined && !row.vulnerabilities.length);
@@ -65,11 +66,6 @@
 		const version = recommendedOf(entry);
 		return version && modulesAfter ? m.package.withModules(version, modulesAfter) : version;
 	}
-
-	function close() {
-		cve = '';
-		onclose();
-	}
 </script>
 
 {#snippet header(opened: ListedRow)}
@@ -96,7 +92,7 @@
 	</Dialog.Header>
 {/snippet}
 
-<Dialog.Root open={row !== undefined} onclose={close}>
+<Dialog.Root open={row !== undefined} {onclose}>
 	{#if row && data && texts}
 		{#await texts}
 			{@render header(row)}
@@ -110,7 +106,7 @@
 					vulnerability={selected}
 					packageName={list.packageOf(selected.id) ?? row.product.name}
 					current={row.entry.version}
-					back={{ label: m.dialog.listOf(title), onclick: () => (cve = '') }}
+					back={{ label: m.dialog.listOf(title), onclick: () => onselect('') }}
 					shareUrl={() => shareUrl(row, cve)}
 				/>
 			{:else}
@@ -120,7 +116,7 @@
 						vulnerabilities={list.vulnerabilities}
 						packageOf={list.packageOf}
 						q=""
-						onopen={(id) => (cve = id)}
+						onopen={onselect}
 					/>
 				</Dialog.Content>
 				<Dialog.Footer>

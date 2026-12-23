@@ -23,18 +23,31 @@
 	type Props = {
 		rows: StackRow[];
 		icons: Record<string, BrandIcon>;
+		/** 표의 이름과 앞 두 열의 머리글. */
+		labels?: { table: string; name: string; version: string };
 		/** 방금 바꾼 스택. 그 줄을 강조하고 표 안에서 보이는 곳으로 옮긴다. */
 		fresh?: string;
-		usedBy: (slug: string) => ReadonlySet<string>;
+		/** 버전을 고칠 수 있는 표에서만 준다. */
+		usedBy?: (slug: string) => ReadonlySet<string>;
 		onopen: (row: StackRow) => void;
 		/** 없으면 고치지 못하는 표다. */
 		onpick?: (row: ListedRow, version: string) => void;
 		onremove?: (row: ListedRow) => void;
 	};
 
-	let { rows, icons, fresh = '', usedBy, onopen, onpick, onremove }: Props = $props();
-
 	const m = useMessages();
+
+	let {
+		rows,
+		icons,
+		labels = { table: m.check.tableLabel, name: m.check.stack, version: m.check.columns.version },
+		fresh = '',
+		usedBy = () => new Set(),
+		onopen,
+		onpick,
+		onremove
+	}: Props = $props();
+
 	const lang = useLocale();
 
 	const isFresh = (row: StackRow) => Boolean(fresh) && row.ids.includes(fresh);
@@ -155,11 +168,11 @@
 	</td>
 {/snippet}
 
-<TableScroll label={m.check.tableLabel} fixed>
+<TableScroll label={labels.table} fixed>
 	<thead>
 		<tr>
-			<th class="key">{m.check.stack}</th>
-			<th class="version">{m.check.columns.version}</th>
+			<th class="key">{labels.name}</th>
+			<th class="version">{labels.version}</th>
 			<th class="safe">{m.package.columns.safe}</th>
 			<th class="worst">
 				<span class="ordered">

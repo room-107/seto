@@ -273,6 +273,17 @@ export const ko = {
 		optionalLead: '사용하는 모듈만 확인하세요. 기본 구성 건수에는 넣지 않았습니다.',
 		incomparable: (names: string) => `한쪽 버전에만 배포되어 비교하지 않은 모듈: ${names}`
 	},
+	dependencies: {
+		open: '의존성',
+		pageTitle: (name: string, version: string) => `${name} ${version} 의존성 · SETO`,
+		title: '의존성 버전',
+		hint: '프로젝트에서 쓰는 의존성에만 적용되는 버전입니다.',
+		tableLabel: (name: string, version: string) => `${name} ${version} 의존성별 취약점`,
+		loading: '의존성을 불러오는 중입니다.',
+		loadFailed: '의존성을 불러오지 못했습니다.',
+		missing: '이 버전의 의존성 정보가 없습니다.',
+		empty: '조건에 맞는 의존성이 없습니다.'
+	},
 	check: {
 		open: '내 스택 점검',
 		title: '내 스택 점검 · SETO',

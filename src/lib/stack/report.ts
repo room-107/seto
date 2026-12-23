@@ -39,7 +39,12 @@ export type ListedRow = CheckedRow & {
 };
 
 /** 등록되지 않아 OSV에서 바로 확인한 줄. 제품 화면이 없다. */
-export type LibraryRow = CheckedRow & SaferVersion & { library: Library };
+export type LibraryRow = CheckedRow &
+	SaferVersion & {
+		library: Library;
+		/** 여러 아티팩트를 묶은 줄이면, 취약점 번호마다 걸린 아티팩트의 이름. */
+		packages?: ReadonlyMap<string, string>;
+	};
 
 export type StackRow = ListedRow | LibraryRow;
 
@@ -118,7 +123,7 @@ function rankOf(row: StackRow): number[] {
 	];
 }
 
-function compareRows(a: StackRow, b: StackRow): number {
+export function compareRows(a: StackRow, b: StackRow): number {
 	const [left, right] = [rankOf(a), rankOf(b)];
 	const at = left.findIndex((value, index) => value !== right[index]);
 	return at < 0 ? 0 : left[at] - right[at];
