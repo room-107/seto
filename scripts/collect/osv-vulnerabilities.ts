@@ -5,7 +5,7 @@ import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { scoreVectors } from './cvss.ts';
 import type { EpssScores } from './epss.ts';
 import { pickReferences } from './references.ts';
-import { excerpt } from './text.ts';
+import { excerpt, firstSentence } from './text.ts';
 
 const SEVERITY_LABELS: Record<string, KnownSeverity> = {
 	CRITICAL: 'critical',
@@ -77,6 +77,10 @@ export function toVulnerabilities(records: OsvVulnerability[], context: OsvConte
 				.map((record) => record.database_specific?.severity?.toUpperCase())
 				.find((value) => value !== undefined && value in SEVERITY_LABELS);
 			const details = primary.details?.trim();
+			const summary = details ? excerpt(details) : undefined;
+			// 제목이 없는 기록(PyPA의 일부)은 묶음의 다른 기록에서 찾고, 그래도 없으면 요약의 첫 문장을 쓴다.
+			// 요약과 같은 글에서 따야 화면이 제목과 요약이 겹치는 것을 알아보고 한 번만 보여준다.
+			const titled = primary.summary?.trim() || group.map((record) => record.summary?.trim()).find(Boolean);
 			const published = group
 				.map((record) => record.published)
 				.filter((value) => value !== undefined)
@@ -96,8 +100,8 @@ export function toVulnerabilities(records: OsvVulnerability[], context: OsvConte
 				id,
 				sourceId: primary.id,
 				aliases: ids.filter((other) => other !== id).sort(),
-				title: primary.summary?.trim() || details?.split('\n')[0] || id,
-				summary: details ? excerpt(details) : undefined,
+				title: titled || (summary ? firstSentence(summary) : id),
+				summary,
 				severity: label ? SEVERITY_LABELS[label] : cvss ? severityFromScore(cvss.score) : 'unknown',
 				cvss,
 				epss: cve ? context.epss.get(cve) : undefined,

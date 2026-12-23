@@ -2,6 +2,7 @@ import type { Vulnerability } from '#lib/data/types.ts';
 import type { Lifecycle } from '#lib/judge/lifecycle.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import type { EpssScores } from './epss.ts';
+import { fetchRecord } from './cve-list.ts';
 import { queryPackage, queryVersion } from './osv.ts';
 import { toVulnerabilities } from './osv-vulnerabilities.ts';
 
@@ -29,6 +30,18 @@ export type Ecosystem = {
 	knownIds?(name: string): Promise<Set<string> | undefined>;
 };
 
+/**
+ * 제목이 요약의 첫머리와 같으면 출처가 제목을 따로 적지 않은 것이다(FastAPI의 PYSEC-2024-38).
+ * CVE 공식 기록에 제목이 있으면 그것을 쓴다. 기록을 받지 못하면 그대로 둔다.
+ */
+async function withRecordTitle(vulnerability: Vulnerability): Promise<Vulnerability> {
+	const { id, title, summary } = vulnerability;
+	if (!id.startsWith('CVE-') || !summary?.startsWith(title)) return vulnerability;
+	const record = await fetchRecord(id).catch(() => undefined);
+	const official = record?.containers.cna.title?.trim();
+	return official ? { ...vulnerability, title: official } : vulnerability;
+}
+
 type OsvBacked = Pick<Ecosystem, 'loadVulnerabilities' | 'queryAffectedIds'>;
 
 /** OSV에서 취약점을 받는 종류가 같이 쓰는 부분. */
@@ -39,11 +52,12 @@ export function osvBacked(
 ): OsvBacked {
 	return {
 		async loadVulnerabilities(name, epss) {
-			return toVulnerabilities(await queryPackage(osvEcosystem, name), {
+			const list = toVulnerabilities(await queryPackage(osvEcosystem, name), {
 				matches: (pkg) => pkg.ecosystem === osvEcosystem && sameName(pkg.name, name),
 				scheme,
 				epss
 			});
+			return Promise.all(list.map(withRecordTitle));
 		},
 		async queryAffectedIds(name, version) {
 			const records = await queryVersion(osvEcosystem, name, version);
