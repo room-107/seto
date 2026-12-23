@@ -14,10 +14,12 @@
 		label: string;
 		/** dialog는 스스로 스크롤하지 않는다. 모달의 Content가 스크롤하고 머리글이 거기에 붙는다. */
 		variant?: 'panel' | 'dialog';
+		/** 넓은 화면에서 표를 판의 너비에 맞춘다. 모자라면 첫 열의 글이 줄을 바꾼다. */
+		fit?: boolean;
 		children: Snippet;
 	};
 
-	let { label, variant = 'panel', children }: Props = $props();
+	let { label, variant = 'panel', fit = false, children }: Props = $props();
 
 	const m = useMessages();
 
@@ -31,7 +33,7 @@
 {:else}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (키보드로 좌우 스크롤하려면 초점을 받아야 한다) -->
 	<div
-		class={['table-scroll', 'panel', { scrolled }]}
+		class={['table-scroll', 'panel', { scrolled, fit }]}
 		tabindex="0"
 		role="region"
 		aria-label={m.common.scrollable(label)}
@@ -168,6 +170,16 @@
 
 	.dialog :global(tr.hit td) {
 		background: var(--color-highlight);
+	}
+
+	@media (min-width: 761px) {
+		.fit table {
+			width: 100%;
+		}
+
+		.fit :global(.key) {
+			white-space: normal;
+		}
 	}
 
 	@media (max-width: 760px) {

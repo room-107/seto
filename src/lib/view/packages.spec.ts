@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IdIndex, PackageSummary } from '#lib/data/types.ts';
-import { findPackages } from './packages.ts';
+import { findPackages, nameParts } from './packages.ts';
 
 function summary(
 	ecosystem: PackageSummary['ecosystem'],
@@ -91,5 +91,21 @@ describe('findPackages', () => {
 
 	it('번호 목록을 아직 받지 못했으면 번호 검색은 비어 있다', () => {
 		expect(findPackages(packages, { q: 'CVE-2025' })).toEqual([]);
+	});
+});
+
+describe('nameParts', () => {
+	const texts = (name: string) => nameParts(name).map(({ text }) => text);
+
+	it('바꿀 자리가 없는 긴 이름은 구분자 뒤에서 나누고, 이으면 원래 이름이다', () => {
+		const name = 'org.apache.httpcomponents.client5:httpclient5';
+		expect(texts(name)).toEqual(['org.', 'apache.', 'httpcomponents.', 'client5:', 'httpclient5']);
+		expect(texts(name).join('')).toBe(name);
+	});
+
+	it('짧거나 붙임표에서 줄이 바뀌는 이름은 나누지 않는다', () => {
+		for (const name of ['next', '@angular/core', 'org.apache.commons:commons-compress']) {
+			expect(texts(name)).toEqual([name]);
+		}
 	});
 });

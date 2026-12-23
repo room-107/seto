@@ -22,6 +22,21 @@ async function toggle(page: Page, label: string, option: string) {
 	await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+test.describe('메인 표의 너비', () => {
+	for (const locale of ['ko', 'en', 'ja']) {
+		for (const width of [1280, 1440]) {
+			test(`${locale} ${width}px에서 가로로 밀지 않아도 모든 열이 보인다`, async ({ page }) => {
+				await page.setViewportSize({ width, height: 900 });
+				await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
+				const table = page.locator('.table-scroll');
+				await expect(table.locator('tbody tr').first()).toBeVisible();
+				await page.evaluate(() => document.fonts.ready);
+				expect(await table.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+			});
+		}
+	}
+});
+
 test.describe('한국어 화면', () => {
 	test('메인에서 CVE 번호로 찾아 패키지 화면으로 간다', async ({ page }) => {
 		await page.goto('/ko');

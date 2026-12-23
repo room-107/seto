@@ -16,6 +16,21 @@ export function languageOfPackage(
 	return summary.language ?? languageOf(summary.ecosystem);
 }
 
+/** 붙임표 없이 이만큼 이어지는 이름은 표의 첫 열에 한 줄로 들어가지 않는다. */
+const UNBROKEN = 34;
+
+/**
+ * 긴 이름을 줄을 바꿀 수 있는 자리로 나눈다. 구분자는 앞줄에 남는다.
+ * 붙임표가 있는 이름은 브라우저가 거기서 줄을 바꾸므로 그대로 둔다.
+ */
+export function nameParts(name: string): { at: number; text: string }[] {
+	if (name.split(/[-\s]/).every((part) => part.length <= UNBROKEN)) return [{ at: 0, text: name }];
+	return [...name.matchAll(/[^./:]*[./:]+|[^./:]+/g)].map((match) => ({
+		at: match.index,
+		text: match[0]
+	}));
+}
+
 function inScope(summary: PackageListItem, query: Pick<HomeQuery, 'role' | 'lang'>): boolean {
 	return (
 		(!query.role || summary.role === query.role) &&

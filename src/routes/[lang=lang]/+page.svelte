@@ -24,7 +24,12 @@
 		type RoleId
 	} from '#lib/roles.ts';
 	import type { IdIndex } from '#lib/data/types.ts';
-	import { findPackages, languageOfPackage, type PackageMatch } from '#lib/view/packages.ts';
+	import {
+		findPackages,
+		languageOfPackage,
+		nameParts,
+		type PackageMatch
+	} from '#lib/view/packages.ts';
 	import { isIdSearch } from '#lib/view/versions.ts';
 	import { patchSearch, readHomeQuery, type QueryPatch } from '#lib/view/query.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
@@ -137,13 +142,13 @@
 				<Button href={resolve('/[lang=lang]/check', { lang })}>{m.check.open}</Button>
 			</Toolbar>
 			{#if matches.length}
-				<TableScroll label={m.home.tableLabel}>
+				<TableScroll label={m.home.tableLabel} fit>
 					<thead>
 						<tr>
 							<th class="key">{m.home.columns.package}</th>
 							<th>{m.home.columns.latest}</th>
-							<th>{m.home.columns.released}</th>
-							<th>{m.home.columns.recentDate}</th>
+							<th><span class="heading short">{m.home.columns.released}</span></th>
+							<th><span class="heading">{m.home.columns.recentDate}</span></th>
 							<th>{m.home.columns.recent}</th>
 							<th class="num">{m.home.columns.total}</th>
 							<th>{m.home.columns.status}</th>
@@ -170,13 +175,17 @@
 	{#if id}<span class="language">{' · '}{LANGUAGES[id]}</span>{/if}
 {/snippet}
 
+{#snippet name(text: string)}
+	{#each nameParts(text) as part (part.at)}{#if part.at}<wbr />{/if}{part.text}{/each}
+{/snippet}
+
 {#snippet line(match: PackageMatch)}
 	<tr>
 		<td class="key">
 			<div class="package">
 				<PackageLogo icon={match.summary.icon ? data.icons[match.summary.icon] : undefined} />
 				<div>
-					<a href={packageHref(match)}>{match.summary.name}</a>
+					<a href={packageHref(match)}>{@render name(match.summary.name)}</a>
 					<span class="subline">
 						{#if match.matchedIds.length}
 							{match.matchedIds.slice(0, MAX_MATCHED_IDS).join(', ')}
@@ -190,7 +199,7 @@
 				</div>
 			</div>
 		</td>
-		<td class="strong">{match.summary.latest}</td>
+		<td class="strong"><span class="latest">{match.summary.latest}</span></td>
 		<td>{match.summary.latestReleased}</td>
 		<td>{match.summary.recent?.published ?? '-'}</td>
 		<td>{match.summary.recent?.id ?? '-'}</td>
@@ -232,7 +241,39 @@
 		gap: var(--space-3);
 	}
 
+	/* 1280px에서 모든 열이 보이게 긴 버전과 긴 머리글은 두 줄로 놓는다. */
+	@media (min-width: 761px) {
+		.package {
+			min-width: 240px;
+			padding-block: var(--space-2);
+		}
+
+		.latest {
+			display: inline-block;
+			width: 156px;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+
+		/* 영어 머리글만 날짜보다 훨씬 길다. */
+		.heading:lang(en) {
+			display: inline-block;
+			width: max-content;
+			max-width: 112px;
+			white-space: normal;
+		}
+
+		.heading.short:lang(en) {
+			max-width: 84px;
+		}
+	}
+
 	@media (max-width: 760px) {
+		/* 이름이 한 줄에 들어가지 않으면 첫 열이 넓어진다. */
+		wbr {
+			display: none;
+		}
+
 		.package {
 			gap: 9px;
 		}
