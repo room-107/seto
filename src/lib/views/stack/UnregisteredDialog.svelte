@@ -3,7 +3,7 @@
 	import { Dialog, TableScroll } from '#lib/design/index.ts';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { UnregisteredRow } from '#lib/stack/report.ts';
-	import { breakable } from '../cells.svelte';
+	import { wrappable } from '../cells.svelte';
 	import StackName from './StackName.svelte';
 	import { filesText, sourceText } from './text.ts';
 
@@ -53,7 +53,7 @@
 					<tr>
 						<td>
 							<StackName>
-								<b>{@render breakable(row.name)}</b>
+								<b>{@render wrappable(row.name)}</b>
 								{#snippet detail()}
 									{sourceText(row.source, m)}
 									{#if hasFiles}<span class="inline-files">{filesText(row.files, m)}</span>{/if}

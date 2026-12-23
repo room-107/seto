@@ -16,10 +16,12 @@
 		variant?: 'panel' | 'dialog';
 		/** 넓은 화면에서 표를 판의 너비에 맞춘다. 모자라면 첫 열의 글이 줄을 바꾼다. */
 		fit?: boolean;
+		/** 넓은 화면에서 열 너비를 칸의 내용이 아니라 th에 적은 너비로 정한다. 줄이 늘거나 바뀌어도 열이 움직이지 않는다. */
+		fixed?: boolean;
 		children: Snippet;
 	};
 
-	let { label, variant = 'panel', fit = false, children }: Props = $props();
+	let { label, variant = 'panel', fit = false, fixed = false, children }: Props = $props();
 
 	const m = useMessages();
 
@@ -33,7 +35,7 @@
 {:else}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (키보드로 좌우 스크롤하려면 초점을 받아야 한다) -->
 	<div
-		class={['table-scroll', 'panel', { scrolled, fit }]}
+		class={['table-scroll', 'panel', { scrolled, fit: fit || fixed, fixed }]}
 		tabindex="0"
 		role="region"
 		aria-label={m.common.scrollable(label)}
@@ -172,6 +174,10 @@
 		background: var(--color-highlight);
 	}
 
+	.fixed :global(td) {
+		padding-block: var(--space-2);
+	}
+
 	@media (min-width: 761px) {
 		.fit table {
 			width: 100%;
@@ -187,6 +193,20 @@
 
 		.fit :global(.key) {
 			white-space: normal;
+		}
+
+		/* 이보다 좁으면 열이 눌려 읽기 어렵다. 1280px 화면에서 스크롤 막대를 뺀 너비다. */
+		.fixed table {
+			table-layout: fixed;
+			min-width: 1200px;
+		}
+
+		.fixed :global(:is(td, th)) {
+			white-space: normal;
+		}
+
+		.fixed :global(td) {
+			overflow-wrap: anywhere;
 		}
 	}
 

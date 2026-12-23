@@ -19,16 +19,21 @@ export function languageOfPackage(
 /** 붙임표가 없는 이름이 이보다 길면 메인 표의 첫 열에 한 줄로 들어가지 않는다. */
 const UNBROKEN = 26;
 
+/** 이름이나 파일 경로를 `.`, `/`, `:` 뒤에서 나눈다. 이으면 원래 글자다. */
+export function segments(text: string): { at: number; text: string }[] {
+	return [...text.matchAll(/[^./:]*[./:]+|[^./:]+/g)].map((match) => ({
+		at: match.index,
+		text: match[0]
+	}));
+}
+
 /**
  * 긴 이름을 줄을 바꿀 수 있는 자리로 나눈다. 구분자는 앞줄에 남는다.
  * 붙임표가 있는 이름은 브라우저가 거기서 줄을 바꾸므로 그대로 둔다.
  */
 export function nameParts(name: string): { at: number; text: string }[] {
 	if (name.length <= UNBROKEN || name.includes('-')) return [{ at: 0, text: name }];
-	return [...name.matchAll(/[^./:]*[./:]+|[^./:]+/g)].map((match) => ({
-		at: match.index,
-		text: match[0]
-	}));
+	return segments(name);
 }
 
 function inScope(summary: PackageListItem, query: Pick<HomeQuery, 'role' | 'lang'>): boolean {

@@ -48,6 +48,7 @@
 		position: relative;
 		display: block;
 		width: 140px;
+		max-width: 100%;
 	}
 
 	select {

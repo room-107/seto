@@ -141,14 +141,17 @@ const fileOf = (name: string, text: string) => ({
 const known = (page: Page) => page.getByRole('region', { name: /스택별 취약점/ });
 const unknown = (page: Page) => page.getByRole('region', { name: /확인하지 못한 스택/ });
 /** 표 아래에 접어 둔, 등록되지 않은 스택의 줄. */
-const folded = (page: Page) => page.locator('#unknown').getByRole('button', { name: /^아직 등록되지 않은 스택/ });
+const folded = (page: Page) =>
+	page.locator('#unknown').getByRole('button', { name: /^아직 등록되지 않은 스택/ });
 const rowOf = (table: ReturnType<typeof known>, name: string) =>
 	table.getByRole('row').filter({ hasText: name });
 
 const manifest = (dependencies: Record<string, string>) => JSON.stringify({ dependencies });
 
 test.describe('내 스택 점검', () => {
-	test('저장소의 라이브러리와 데이터베이스를 제품 화면과 같은 건수로 보여준다', async ({ page }) => {
+	test('저장소의 라이브러리와 데이터베이스를 제품 화면과 같은 건수로 보여준다', async ({
+		page
+	}) => {
 		const [next, postgres] = [await load(page, 'npm/next'), await load(page, 'db/postgresql')];
 		const [web, db] = [find(next, isAffected), find(postgres, isAffected)];
 		await serveRepository(page, {
@@ -183,15 +186,19 @@ test.describe('내 스택 점검', () => {
 		}
 	});
 
-	test('필요한 제품의 데이터만 받고, 넣은 파일의 내용은 어디로도 보내지 않는다', async ({ page }) => {
+	test('필요한 제품의 데이터만 받고, 넣은 파일의 내용은 어디로도 보내지 않는다', async ({
+		page
+	}) => {
 		const version = find(await load(page, 'npm/next'), isAffected).version;
 		const requests: Request[] = [];
 		await open(page);
 		page.on('request', (request) => requests.push(request));
-		await page.locator('input[type=file]').setInputFiles([
-			fileOf('package.json', manifest({ next: version, 'in-house-secret-lib': '1.0.0' })),
-			fileOf('Dockerfile', 'FROM registry.example.internal/secret-team/app:1.0\n')
-		]);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([
+				fileOf('package.json', manifest({ next: version, 'in-house-secret-lib': '1.0.0' })),
+				fileOf('Dockerfile', 'FROM registry.example.internal/secret-team/app:1.0\n')
+			]);
 		await expect(known(page)).toContainText('next');
 
 		const sent = requests.map((request) => `${request.url()} ${request.postData() ?? ''}`);
@@ -205,14 +212,18 @@ test.describe('내 스택 점검', () => {
 		expect(data[0]).toContain('/data/npm/next.json');
 	});
 
-	test('버전을 하나로 정할 수 없으면 까닭을 적고, 고르면 그 결과를 위 표에 넣는다', async ({ page }) => {
+	test('버전을 하나로 정할 수 없으면 까닭을 적고, 고르면 그 결과를 위 표에 넣는다', async ({
+		page
+	}) => {
 		const postgres = await load(page, 'db/postgresql');
 		const { version, line, vulns } = find(postgres, isAffected);
 		await open(page);
-		await page.locator('input[type=file]').setInputFiles([
-			fileOf('compose.yaml', `services:\n  db:\n    image: postgres:${line}\n`),
-			fileOf('package.json', manifest({ 'no-such-library-in-seto': '1.0.0' }))
-		]);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([
+				fileOf('compose.yaml', `services:\n  db:\n    image: postgres:${line}\n`),
+				fileOf('package.json', manifest({ 'no-such-library-in-seto': '1.0.0' }))
+			]);
 
 		await expect(page.getByRole('button', { name: '확인 못 함 1개' })).toBeVisible();
 		await expect(unknown(page).locator('tbody tr')).toHaveCount(1);
@@ -235,13 +246,20 @@ test.describe('내 스택 점검', () => {
 		await expect(rowOf(known(page), 'PostgreSQL')).toBeVisible();
 	});
 
-	test('등록되지 않은 스택은 표에서 빼고 한 줄로 접어, 누르면 전체 목록을 보여준다', async ({ page }) => {
+	test('등록되지 않은 스택은 표에서 빼고 한 줄로 접어, 누르면 전체 목록을 보여준다', async ({
+		page
+	}) => {
 		const { version } = find(await load(page, 'npm/next'), isAffected);
 		await open(page);
-		await page.locator('input[type=file]').setInputFiles([
-			fileOf('package.json', manifest({ next: version, 'zz-none': '^2.0.0', 'aa-none': '1.0.0' })),
-			fileOf('Dockerfile', 'FROM example/unknown-image:3\n')
-		]);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([
+				fileOf(
+					'package.json',
+					manifest({ next: version, 'zz-none': '^2.0.0', 'aa-none': '1.0.0' })
+				),
+				fileOf('Dockerfile', 'FROM example/unknown-image:3\n')
+			]);
 		await expect(known(page)).toContainText('next');
 		await expect(unknown(page)).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /^확인 못 함/ })).toHaveCount(0);
@@ -299,7 +317,9 @@ test.describe('내 스택 점검', () => {
 		await page
 			.locator('input[type=file]')
 			.setInputFiles([file, file, fileOf('package-lock.json', '{"lockfileVersion":3}')]);
-		await expect(page.getByText('이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다.')).toBeVisible();
+		await expect(
+			page.getByText('이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다.')
+		).toBeVisible();
 	});
 });
 
@@ -388,9 +408,9 @@ test.describe('등록되지 않은 라이브러리', () => {
 		await page.reload();
 		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
 		await page.getByRole('link', { name: '새로 점검' }).click();
-		await page.locator('input[type=file]').setInputFiles([
-			fileOf('package.json', manifest({ 'zz-other': '1.0.0' }))
-		]);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([fileOf('package.json', manifest({ 'zz-other': '1.0.0' }))]);
 		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
 		await page.waitForLoadState('networkidle');
 		expect(osv.sent.join()).not.toContain('zz-other');
@@ -425,6 +445,95 @@ test.describe('등록되지 않은 라이브러리', () => {
 		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
 		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
 		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+	});
+});
+
+test.describe('결과 표의 너비', () => {
+	const NAMES = [
+		'@opentelemetry/zz-instrumentation-lambda-extension',
+		'@zz-scope/persist-client-experimental'
+	];
+	const PATHS = [
+		'apps/storefront-with-a-long-name/package.json',
+		'services/internal/payment-gateway/package.json'
+	];
+
+	for (const locale of ['ko', 'en', 'ja']) {
+		test(`${locale} 1280px과 1440px에서 모든 열이 보이고, 줄이 늘어도 열이 움직이지 않는다`, async ({
+			page
+		}) => {
+			const next = find(await load(page, 'npm/next'), isAffected);
+			const okhttp = find(await load(page, 'maven/okhttp'), isAffected);
+			await serveOsv(page, { published: NAMES.map((name) => `${name}@1.0.0`) });
+			// 답이 늦게 와서 줄이 나중에 늘어난다.
+			let answer = () => {};
+			const waiting = new Promise<void>((resolve) => (answer = resolve));
+			await page.route('https://api.osv.dev/**', async (route) => {
+				await waiting;
+				await route.fallback();
+			});
+			await serveRepository(page, {
+				[PATHS[0]]: manifest({
+					next: next.version,
+					react: '^19.0.0',
+					...Object.fromEntries(NAMES.map((name) => [name, '1.0.0']))
+				}),
+				[PATHS[1]]: manifest({ next: next.version, react: '^19.0.0' }),
+				'mobile/android/app/build.gradle.kts': `dependencies {\n  implementation("com.squareup.okhttp3:okhttp:${okhttp.version}")\n}\n`
+			});
+			await page.setViewportSize({ width: 1280, height: 900 });
+			await page.goto(`/${locale}/check`, { waitUntil: 'networkidle' });
+			await page.locator('input[type=url]').fill('github.com/example/shop');
+			await page.locator('form button[type=submit]').click();
+
+			const tables = page.locator('.table-scroll');
+			const rows = tables.first().locator('tbody tr');
+			await expect(rows).toHaveCount(2);
+			await page.evaluate(() => document.fonts.ready);
+			const measure = () =>
+				tables.evaluateAll((boxes) =>
+					boxes.map((box) => ({
+						over: box.scrollWidth - box.clientWidth,
+						columns: [...box.querySelectorAll('th')].map((th) => th.getBoundingClientRect().width),
+						spilled: [...box.querySelectorAll('th, td')]
+							.filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+							.map((cell) => cell.textContent)
+					}))
+				);
+			const before = await measure();
+			expect(before.map(({ over, spilled }) => [over, spilled])).toEqual([
+				[0, []],
+				[0, []]
+			]);
+
+			answer();
+			await expect(rows).toHaveCount(4);
+			expect(await measure()).toEqual(before);
+
+			await page.setViewportSize({ width: 1440, height: 900 });
+			expect((await measure()).map(({ over, spilled }) => [over, spilled])).toEqual([
+				[0, []],
+				[0, []]
+			]);
+		});
+	}
+
+	test('파일이 여럿이면 첫 경로를 다 적고, 나머지는 올려 보면 나온다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await serveRepository(
+			page,
+			Object.fromEntries(PATHS.map((path) => [path, manifest({ next: version })]))
+		);
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		const row = rowOf(known(page), 'next');
+		await expect(row).toContainText(PATHS[0]);
+		const more = row.getByText('외 1개', { exact: true });
+		await more.hover();
+		await expect(row.getByRole('tooltip')).toHaveText(PATHS.join(', '));
+		// 목록을 보려고 눌러도 줄이 열리지 않는다.
+		await more.click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 });
 
@@ -560,18 +669,20 @@ test.describe('공유 링크', () => {
 		await page.goto('about:blank');
 		await page.goto(pathname + hash);
 		await expect(page.getByRole('heading', { name: '공유받은 점검 결과' })).toBeVisible();
-		await expect(rowOf(known(page), 'next').locator('td').nth(4)).toHaveText(
-			String(vulns.length)
-		);
+		await expect(rowOf(known(page), 'next').locator('td').nth(4)).toHaveText(String(vulns.length));
 		await expect(rowOf(unknown(page), 'React')).toContainText('범위만 적혀 있어');
 		await folded(page).click();
-		await expect(page.getByRole('dialog').locator('tbody tr')).toHaveText(/no-such-library-in-seto/);
+		await expect(page.getByRole('dialog').locator('tbody tr')).toHaveText(
+			/no-such-library-in-seto/
+		);
 		await expect(page.getByRole('dialog').getByText('찾은 파일')).toHaveCount(0);
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('button', { name: '스택 추가' })).toHaveCount(0);
 	});
 
-	test('잘렸거나 모르는 형식이면 읽은 만큼만 보여주거나 읽을 수 없다고 적는다', async ({ page }) => {
+	test('잘렸거나 모르는 형식이면 읽은 만큼만 보여주거나 읽을 수 없다고 적는다', async ({
+		page
+	}) => {
 		const { version } = find(await load(page, 'npm/next'), isAffected);
 		await page.goto(`/ko/check#v=1&s=next@${version},postgresql@1`);
 		await expect(page.getByText('일부 스택을 읽지 못했습니다.')).toBeVisible();

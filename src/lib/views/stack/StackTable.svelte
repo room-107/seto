@@ -14,9 +14,10 @@
 	import { isAffected, isListed, type ListedRow, type StackRow } from '#lib/stack/report.ts';
 	import { patchSearch } from '#lib/view/query.ts';
 	import { lineUnit } from '#lib/view/versions.ts';
-	import { count } from '../cells.svelte';
+	import { count, wrappable } from '../cells.svelte';
+	import FileList from './FileList.svelte';
 	import StackName from './StackName.svelte';
-	import { filesText, sourceText } from './text.ts';
+	import { sourceText } from './text.ts';
 	import VersionPicker from './VersionPicker.svelte';
 
 	type Props = {
@@ -154,24 +155,24 @@
 	</td>
 {/snippet}
 
-<TableScroll label={m.check.tableLabel}>
+<TableScroll label={m.check.tableLabel} fixed>
 	<thead>
 		<tr>
 			<th class="key">{m.check.stack}</th>
-			<th>{m.check.columns.version}</th>
+			<th class="version">{m.check.columns.version}</th>
 			<th class="safe">{m.package.columns.safe}</th>
-			<th>
+			<th class="worst">
 				<span class="ordered">
 					<Tooltip text={m.check.order} trigger={orderHint} />{m.package.columns.severity}
 				</span>
 			</th>
-			<th class="num">{m.package.columns.total}</th>
-			<th class="num">{m.severity.critical}</th>
-			<th class="num">{m.severity.high}</th>
-			<th class="num">{m.severity.moderate}</th>
-			<th class="num">{m.severity.low}</th>
-			{#if onpick}<th>{m.check.columns.files}</th>{/if}
-			<th><span class="sr-only">{m.common.open}</span></th>
+			<th class="num total">{m.package.columns.total}</th>
+			<th class="num critical">{m.severity.critical}</th>
+			<th class="num high">{m.severity.high}</th>
+			<th class="num moderate">{m.severity.moderate}</th>
+			<th class="num low">{m.severity.low}</th>
+			{#if onpick}<th class="found">{m.check.columns.files}</th>{/if}
+			<th class="open"><span class="sr-only">{m.common.open}</span></th>
 		</tr>
 	</thead>
 	<tbody>
@@ -193,17 +194,17 @@
 					>
 						{#if affected}
 							<button type="button" class="row-action" aria-label={openLabel(row)}>
-								{row.name}
+								{@render wrappable(row.name)}
 							</button>
 						{:else if isListed(row)}
 							<a
 								href={resolve('/[lang=lang]/[...slug]', { lang, slug: row.product.slug }) +
 									patchSearch(new URLSearchParams(), { eol: Boolean(row.entry.eol) })}
 							>
-								{row.name}
+								{@render wrappable(row.name)}
 							</a>
 						{:else}
-							{row.name}
+							{@render wrappable(row.name)}
 						{/if}
 						{#snippet detail()}
 							{#if isListed(row)}
@@ -246,7 +247,7 @@
 				{@render counted(row, row.stats.counts.low, 'num')}
 				{#if onpick}
 					<td>
-						<span class="files">{filesText(row.files, m) || m.check.addedByHand}</span>
+						<span class="files"><FileList files={row.files} /></span>
 						{@render remove(row, 'in-file')}
 					</td>
 				{/if}
@@ -291,11 +292,41 @@
 		background: var(--color-highlight);
 	}
 
-	/* 파일 경로는 길이를 알 수 없다. 표가 끝없이 넓어지지 않게 안에서 줄을 바꾼다. */
-	.files {
-		display: inline-block;
-		max-width: 360px;
-		white-space: normal;
+	/* 남는 너비는 이름이 쓴다. 세 언어의 머리글과 배지가 들어가는 가장 좁은 너비다. */
+	@media (min-width: 761px) {
+		.version {
+			width: 148px;
+		}
+
+		th.safe {
+			width: 132px;
+		}
+
+		.worst {
+			width: 168px;
+		}
+
+		.total,
+		.high {
+			width: 56px;
+		}
+
+		.critical {
+			width: 68px;
+		}
+
+		.moderate {
+			width: 82px;
+		}
+
+		.low,
+		.open {
+			width: 52px;
+		}
+
+		.found {
+			width: 172px;
+		}
 	}
 
 	tr td.strong {
@@ -313,6 +344,13 @@
 	}
 
 	@media (max-width: 760px) {
+		/* 파일 경로는 길이를 알 수 없다. 표가 끝없이 넓어지지 않게 안에서 줄을 바꾼다. */
+		.files {
+			display: inline-block;
+			max-width: 360px;
+			white-space: normal;
+		}
+
 		.safe,
 		.in-file {
 			display: none;
