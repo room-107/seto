@@ -15,7 +15,10 @@ const catalog: StackCatalog = {
 };
 
 const run = (files: InputFile[], context?: string[]) =>
-	inspect({ origin: 'files', files, context, skipped: 0, truncated: false }, catalog);
+	inspect(
+		{ origin: context ? 'repository' : 'files', files, context, skipped: 0, truncated: false },
+		catalog
+	);
 
 const manifest: InputFile = {
 	path: 'package.json',
@@ -23,13 +26,14 @@ const manifest: InputFile = {
 };
 
 describe('inspect', () => {
-	it('읽은 파일과 읽지 못한 파일을 나누고 파일의 내용은 남기지 않는다', () => {
+	it('읽은 파일과 읽지 못한 파일을 나누고, 저장하는 값에는 파일의 내용을 남기지 않는다', () => {
 		const result = run([
 			{ ...manifest, text: manifest.text.replace('"shop"', '"secret-token"') },
 			{ path: 'compose.yaml', text: 'services: [' }
 		]);
-		expect(result).toMatchObject({ read: ['package.json'], unreadable: ['compose.yaml'] });
-		expect(JSON.stringify(result)).not.toContain('secret-token');
+		const session = 'session' in result ? result.session : undefined;
+		expect(session).toMatchObject({ read: ['package.json'], unreadable: ['compose.yaml'] });
+		expect(JSON.stringify(session)).not.toContain('secret-token');
 	});
 
 	it.each([
@@ -45,7 +49,7 @@ describe('inspect', () => {
 		const files = [{ path: 'package.json', text: '{"dependencies":{"other":"1.0.0"}}' }];
 		const sent = (origin: 'repository' | 'files') => {
 			const result = inspect({ origin, files, skipped: 0, truncated: false }, catalog);
-			return 'items' in result ? result.items.map(({ send }) => send) : [];
+			return 'session' in result ? result.session.items.map(({ send }) => send) : [];
 		};
 		expect(sent('repository')).toEqual([true]);
 		expect(sent('files')).toEqual([undefined]);

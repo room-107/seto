@@ -726,6 +726,143 @@ test.describe('직접 추가', () => {
 	});
 });
 
+test.describe('결과에 파일 더하기', () => {
+	const pick = (page: Page, ...files: ReturnType<typeof fileOf>[]) =>
+		page.locator('input[type=file]').setInputFiles(files);
+	const addFiles = async (page: Page, ...files: ReturnType<typeof fileOf>[]) => {
+		await page.getByRole('button', { name: '스택 추가' }).click();
+		await expect(page.getByRole('dialog').getByRole('button', { name: '파일 선택' })).toBeVisible();
+		await pick(page, ...files);
+	};
+	const lockOf = (versions: Record<string, string>) =>
+		JSON.stringify({
+			lockfileVersion: 3,
+			packages: Object.fromEntries(
+				Object.entries(versions).map(([name, version]) => [`node_modules/${name}`, { version }])
+			)
+		});
+	/** 파일을 화면에 끌어다 놓는다. */
+	const drop = async (page: Page, name: string, text: string) => {
+		const transfer = await page.evaluateHandle(
+			([fileName, content]) => {
+				const data = new DataTransfer();
+				data.items.add(new File([content], fileName));
+				return data;
+			},
+			[name, text]
+		);
+		await page.dispatchEvent('main', 'dragover', { dataTransfer: transfer });
+		await expect(page.getByText('놓으면 스택을 추가합니다')).toBeVisible();
+		await page.dispatchEvent('main', 'drop', { dataTransfer: transfer });
+	};
+
+	test('같은 버전은 한 줄로 합치고 다른 버전은 나누며, 고른 버전과 직접 넣은 것은 남는다', async ({
+		page
+	}) => {
+		const next = await load(page, 'npm/next');
+		const [one, other] = next.versions.filter(isAffected);
+		await open(page);
+		await pick(page, fileOf('package.json', manifest({ next: one.version, react: '^19.0.0' })));
+		const picker = page.getByRole('combobox', { name: 'React 버전' });
+		await picker.selectOption({ index: 2 });
+		const chosen = await picker.inputValue();
+
+		await addFiles(page, fileOf('package.json', manifest({ next: one.version, vue: '3.0.0' })));
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByText('파일 1개를 추가했습니다.')).toBeVisible();
+		await expect(rowOf(known(page), 'next')).toHaveCount(1);
+		await expect(rowOf(known(page), 'next')).toContainText('외 1개');
+		await expect(rowOf(known(page), 'Vue')).toContainText('package.json (2)');
+		await expect(picker).toHaveValue(chosen);
+
+		// 화면에 끌어다 놓아도 더한다.
+		await drop(page, 'package.json', manifest({ next: other.version }));
+		await expect(rowOf(known(page), 'next')).toHaveCount(2);
+		await expect(rowOf(known(page), other.version)).toContainText('package.json (3)');
+		await expect(picker).toHaveValue(chosen);
+	});
+
+	test('같은 파일과 읽을 수 없는 파일은 결과를 지우지 않고 알린다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		const file = fileOf('package.json', manifest({ next: version }));
+		await open(page);
+		await pick(page, file);
+		await expect(rowOf(known(page), 'next')).toBeVisible();
+
+		await addFiles(page, file);
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('alert')).toHaveText('이미 넣은 파일입니다.');
+		await pick(page, fileOf('photo.png', 'x'));
+		await expect(dialog.getByRole('alert')).toContainText('읽을 수 있는 파일이 없습니다.');
+		await pick(page, fileOf('package.json', '{'));
+		await expect(dialog.getByRole('alert')).toContainText('형식이 잘못되어 읽지 못했습니다');
+		await page.keyboard.press('Escape');
+
+		await drop(page, 'photo.png', 'x');
+		await expect(page.getByRole('alert')).toContainText('읽을 수 있는 파일이 없습니다.');
+		await expect(known(page).locator('tbody tr')).toHaveCount(1);
+		await expect(page.getByText('읽은 파일 1개')).toBeVisible();
+	});
+
+	test('잠금 파일을 나중에 더하면 버전이 정해지고, 새로 고친 뒤에도 더할 수 있다', async ({
+		page
+	}) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		const range = fileOf('package.json', manifest({ next: `^${version.split('.')[0]}.0.0` }));
+		await open(page);
+		await pick(page, range);
+		await expect(rowOf(unknown(page), 'next')).toBeVisible();
+		await addFiles(page, fileOf('package-lock.json', lockOf({ next: version })));
+		await expect(rowOf(known(page), 'next')).toContainText(version);
+		await expect(unknown(page)).toHaveCount(0);
+
+		await page.reload();
+		await addFiles(page, fileOf('package.json', manifest({ next: version, vue: '3.0.0' })));
+		await expect(rowOf(known(page), 'Vue')).toBeVisible();
+		await expect(rowOf(known(page), 'next')).toHaveCount(1);
+	});
+
+	test('저장소 뒤에 더한 파일의 이름은 누르기 전에 보내지 않고, 공유 링크도 나눠 적는다', async ({
+		page
+	}) => {
+		const osv = await serveOsv(page, {
+			published: ['zz-public@1.0.0', 'zz-mine@2.0.0', 'zz-later@3.0.0']
+		});
+		await serveRepository(page, { 'package.json': manifest({ 'zz-public': '1.0.0' }) });
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		await expect(rowOf(known(page), 'zz-public')).toBeVisible();
+
+		await addFiles(page, fileOf('package.json', manifest({ 'zz-mine': '2.0.0' })));
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+		await expect(rowOf(known(page), 'zz-public')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent.join()).not.toContain('zz-mine');
+		await page.getByRole('button', { name: '공유', exact: true }).click();
+		await expect(page.getByRole('dialog').getByText('#v=')).toContainText(
+			'#v=1&o=npm:zz-public@1.0.0&u=npm:zz-mine@2.0.0~unsupported.2.0.0&n=2'
+		);
+		await page.keyboard.press('Escape');
+
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), 'zz-mine')).toBeVisible();
+
+		// 앞서 누른 것은 나중에 더한 파일에 미치지 않는다.
+		await addFiles(page, fileOf('package.json', manifest({ 'zz-later': '3.0.0' })));
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent.join()).not.toContain('zz-later');
+	});
+
+	test('공유받은 화면에는 파일을 더할 수 없다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await page.goto(`/ko/check#v=1&s=next@${version}&n=1`);
+		await expect(rowOf(known(page), 'next')).toBeVisible();
+		await expect(page.locator('input[type=file]')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: '스택 추가' })).toHaveCount(0);
+	});
+});
+
 test.describe('공유 링크', () => {
 	test('받은 사람은 지금의 데이터로 같은 건수를 보고, 저장소와 파일 이름은 링크에 없다', async ({
 		page

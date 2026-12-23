@@ -1,6 +1,7 @@
 <!-- 스택과 버전을 손으로 넣는 모달. 닫지 않고 여러 개를 이어서 넣을 수 있다. -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import type { PackageData } from '#lib/data/types.ts';
 	import {
 		Button,
@@ -14,6 +15,7 @@
 	import type { StackCatalog, StackProduct } from '#lib/stack/catalog.ts';
 	import { isListed, type ListedRow, type StackReport } from '#lib/stack/report.ts';
 	import { versionsInUse } from '#lib/stack/report.ts';
+	import SupportedFiles from './SupportedFiles.svelte';
 	import { verdictOf } from './text.ts';
 
 	type Props = {
@@ -24,12 +26,33 @@
 		loadProduct: (slug: string) => Promise<PackageData>;
 		/** 입력 화면에서 열었다. 넣은 것이 있으면 닫을 때 결과로 간다. */
 		starting: boolean;
+		/** 결과에 파일을 더한다. 입력 화면에는 파일을 놓는 자리가 따로 있어 주지 않는다. */
+		onfiles?: (files: File[]) => void;
+		/** 화면 위로 파일을 끌고 있다. */
+		over?: boolean;
+		/** 파일을 읽는 중이다. */
+		reading?: boolean;
+		/** 파일을 더하지 못한 까닭. */
+		fileProblem?: string;
 		onadd: (product: StackProduct, version: string, data: PackageData) => void;
 		onremove: (row: ListedRow) => void;
 		onclose: () => void;
 	};
 
-	let { open, catalog, report, loadProduct, starting, onadd, onremove, onclose }: Props = $props();
+	let {
+		open,
+		catalog,
+		report,
+		loadProduct,
+		starting,
+		onfiles,
+		over = false,
+		reading = false,
+		fileProblem,
+		onadd,
+		onremove,
+		onclose
+	}: Props = $props();
 
 	const m = useMessages();
 	const formId = $props.id();
@@ -39,6 +62,11 @@
 	let data = $state.raw<PackageData>();
 	let problem = $state<{ field: 'product' | 'version'; message: string }>();
 	let announcement = $state('');
+
+	let fileInput: HTMLInputElement | undefined;
+	const bindFileInput: Attachment<HTMLInputElement> = (element) => {
+		fileInput = element;
+	};
 
 	let productField = $state<Combobox>();
 	let versionField = $state<Combobox>();
@@ -212,6 +240,33 @@
 		/>
 		{#if advice}<p class="advice">{advice}</p>{/if}
 	</form>
+	{#if onfiles}
+		<div class={['files', { over }]}>
+			<Button onclick={() => fileInput?.click()}>{m.check.drop.choose}</Button>
+			<p>
+				{#if reading}
+					{m.check.loading.lead}
+				{:else if over}
+					{m.check.drop.overResult}
+				{:else}
+					<span class="wide-only">{m.check.drop.title}</span>
+					<SupportedFiles />
+				{/if}
+			</p>
+			{#if fileProblem}<p class="problem" role="alert">{fileProblem}</p>{/if}
+			<input
+				{@attach bindFileInput}
+				type="file"
+				multiple
+				hidden
+				onchange={(event) => {
+					const files = [...(event.currentTarget.files ?? [])];
+					event.currentTarget.value = '';
+					if (files.length) onfiles(files);
+				}}
+			/>
+		</div>
+	{/if}
 	<div class="added" tabindex="-1">
 		<h3>{m.check.adding.added}{#if added.length}{' '}{added.length}{/if}</h3>
 		{#if added.length}
@@ -267,6 +322,40 @@
 		grid-column: 1 / -1;
 		font-size: var(--font-size-md);
 		color: var(--color-text-muted);
+	}
+
+	.files {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		margin: 0 var(--gutter) var(--space-5);
+		padding: var(--space-3);
+		border: 1px dashed var(--color-border-strong);
+		border-radius: var(--radius-md);
+		color: var(--color-text-muted);
+	}
+
+	.files.over {
+		background: var(--color-surface-hover);
+		border-color: transparent;
+		outline: 2px solid var(--color-accent);
+		outline-offset: -1px;
+	}
+
+	.files p {
+		flex: 1 1 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-2);
+	}
+
+	.files .problem {
+		flex: none;
+		width: 100%;
+		color: var(--color-critical-text);
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.added {
@@ -333,6 +422,10 @@
 	}
 
 	@media (max-width: 760px) {
+		.wide-only {
+			display: none;
+		}
+
 		form {
 			grid-template-columns: minmax(0, 1fr);
 		}

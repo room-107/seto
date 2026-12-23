@@ -1,5 +1,6 @@
 import { splitPath } from './parse.ts';
 import { TOOL_FILES } from './supported.ts';
+import type { InputFile } from './types.ts';
 
 /** 읽을 줄 아는 파일의 종류. */
 export type FileKind =
@@ -81,21 +82,24 @@ export function kindOf(path: string): FileKind | undefined {
 	);
 }
 
-/** 버전만 정하는 파일. 무엇을 직접 설치했는지는 옆의 다른 파일이 말한다. */
-const SUPPORTING: ReadonlySet<FileKind> = new Set<FileKind>([
-	'npmLock',
-	'pnpmLock',
-	'yarnLock',
-	'bunLock',
-	'gradleProperties',
-	'pythonLock',
-	'composerLock',
-	'gemfileLock',
-	'cargoLock',
-	'nugetCentral'
+/** 버전만 정하는 파일. 무엇을 직접 설치했는지는 옆의 다른 파일이 말한다. 종류마다 그 다른 파일의 종류다. */
+const SUPPORTED: ReadonlyMap<FileKind, FileKind> = new Map<FileKind, FileKind>([
+	['npmLock', 'packageJson'],
+	['pnpmLock', 'packageJson'],
+	['yarnLock', 'packageJson'],
+	['bunLock', 'packageJson'],
+	['gradleProperties', 'gradle'],
+	['pythonLock', 'pyproject'],
+	['composerLock', 'composerJson'],
+	['gemfileLock', 'gemfile'],
+	['cargoLock', 'cargoToml'],
+	['nugetCentral', 'nugetProject']
 ]);
 
-export const isSupporting = (kind: FileKind): boolean => SUPPORTING.has(kind);
+export const isSupporting = (kind: FileKind): boolean => SUPPORTED.has(kind);
+
+/** 이 파일이 버전을 정해 주는 파일의 종류. */
+export const supportedBy = (kind: FileKind): FileKind | undefined => SUPPORTED.get(kind);
 
 /**
  * 이름이 없는 글(붙여넣기)의 종류를 내용으로 짐작한다. 적힌 표현이 모두 있으면 그 종류고, 위에서부터 먼저 맞는 것을 쓴다.
@@ -131,6 +135,10 @@ const TEXT_KINDS: [RegExp[], FileKind][] = [
 ];
 
 const SNIFFED = 200_000;
+
+/** 이름으로 먼저 알아보고, 모르는 이름이면 내용으로 짐작한다. */
+export const kindOfFile = ({ path, text }: InputFile): FileKind | undefined =>
+	kindOf(path) ?? sniffKind(text);
 
 export function sniffKind(text: string): FileKind | undefined {
 	const head = text.slice(0, SNIFFED).trimStart();

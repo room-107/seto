@@ -284,6 +284,7 @@ export const ko = {
 			title: '또는 파일을 여기에 놓으세요',
 			titleNarrow: '또는 파일을 선택하세요',
 			over: '놓으면 점검합니다',
+			overResult: '놓으면 스택을 추가합니다',
 			files: (names: string) => `${names} 등`,
 			allFiles: '지원 파일 전체 보기',
 			choose: '파일 선택',
@@ -307,6 +308,7 @@ export const ko = {
 			network: 'GitHub에 연결하지 못했습니다. 잠시 뒤에 다시 시도하거나 파일을 넣으세요.',
 			noFiles: '읽을 수 있는 파일이 없습니다. 지원 파일을 확인하세요.',
 			noStack: '파일에 적힌 스택이 없습니다.',
+			same: '이미 넣은 파일입니다.',
 			lockOnly:
 				'잠금 파일만으로는 직접 설치한 라이브러리를 알 수 없습니다. package.json 같은 파일도 함께 넣으세요.',
 			broken: (files: string) => `형식이 잘못되어 읽지 못했습니다: ${files}`,
@@ -424,6 +426,7 @@ export const ko = {
 			listLead: 'OSV에서 바로 확인했습니다. EPSS와 실제 공격 여부는 확인하지 않았습니다.'
 		},
 		notices: {
+			files: (count: number) => `파일 ${count}개를 추가했습니다.`,
 			moved: (name: string, version: string) =>
 				`${name} ${version}의 결과를 위 표에 넣었습니다.`,
 			returned: (name: string) => `${name}: 확인 못 함으로 옮겼습니다.`,

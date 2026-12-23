@@ -285,6 +285,7 @@ export const ja: Messages = {
 			title: 'またはファイルをここにドロップ',
 			titleNarrow: 'またはファイルを選択',
 			over: 'ドロップすると点検します',
+			overResult: 'ドロップするとスタックに追加します',
 			files: (names) => `${names} など`,
 			allFiles: '対応ファイルをすべて見る',
 			choose: 'ファイルを選択',
@@ -308,6 +309,7 @@ export const ja: Messages = {
 				'GitHub に接続できませんでした。しばらくしてからもう一度試すか、ファイルを追加してください。',
 			noFiles: '読み取れるファイルがありません。対応ファイルを確認してください。',
 			noStack: 'ファイルにスタックが書かれていません。',
+			same: 'すでに追加したファイルです。',
 			lockOnly:
 				'ロックファイルだけでは、直接インストールしたライブラリが分かりません。package.json などのファイルも一緒に追加してください。',
 			broken: (files) => `形式が正しくないため読み取れませんでした: ${files}`,
@@ -421,6 +423,7 @@ export const ja: Messages = {
 			listLead: 'OSV で直接確認しました。EPSS と実際の攻撃の有無は確認していません。'
 		},
 		notices: {
+			files: (count) => `ファイル${count}個を追加しました。`,
 			moved: (name, version) => `${name} ${version} の結果を上の表に入れました。`,
 			returned: (name) => `${name}: 「確認できず」に移しました。`,
 			changed: (name, version, verdict) => `${name} ${version}: ${verdict}`

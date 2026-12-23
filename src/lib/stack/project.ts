@@ -1,4 +1,4 @@
-import { isSupporting, kindOf, sniffKind, type FileKind } from './kinds.ts';
+import { isSupporting, kindOfFile, type FileKind } from './kinds.ts';
 import { ancestorsOf, field, parseJson, splitPath, textOf } from './parse.ts';
 import { readCargoToml } from './readers/cargo.ts';
 import { readComposerJson, readComposerLock } from './readers/composer.ts';
@@ -52,7 +52,7 @@ const NODE_LOCKS: [FileKind, (text: string) => NodeLock][] = [
  */
 export function readProject(files: InputFile[]): ProjectResult {
 	const known = files.flatMap((file): Known[] => {
-		const kind = kindOf(file.path) ?? sniffKind(file.text);
+		const kind = kindOfFile(file);
 		return kind ? [{ file, dir: splitPath(file.path).dir, kind }] : [];
 	});
 	const broken = new Set<string>();

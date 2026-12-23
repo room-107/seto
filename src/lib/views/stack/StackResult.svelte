@@ -64,6 +64,10 @@
 		read?: string[];
 		/** 다 읽지 못했을 때 그 사정. */
 		notes?: string[];
+		/** 결과에 파일을 더하지 못한 까닭. */
+		problem?: string;
+		/** 화면 위로 파일을 끌고 있다. */
+		over?: boolean;
 		/** 취약점 데이터를 받지 못한 스택이 있을 때 다시 받는다. */
 		onretry: () => void;
 		/** OSV에서 확인하고 있는 라이브러리 수. */
@@ -89,6 +93,8 @@
 		textsOf,
 		read = [],
 		notes = [],
+		problem,
+		over = false,
 		onretry,
 		pending,
 		onask,
@@ -148,6 +154,10 @@
 	];
 
 	let notice = $state<Notice>();
+
+	/** 결과를 바꾼 쪽에서 한 일을 알린다. */
+	export const announce = (message: string) => notice?.show(message);
+
 	let sharing = $state(false);
 	let listing = $state(false);
 	let openedId = $state('');
@@ -292,6 +302,7 @@
 					</a>
 				</p>
 				{#each notes as note (note)}<p class="note">{note}</p>{/each}
+				{#if problem}<p class="note problem" role="alert">{problem}</p>{/if}
 				{#if unavailable}
 					<p class="note">
 						{m.check.notes.unavailable}
@@ -423,6 +434,7 @@
 	oncopied={() => notice?.show(m.common.copied)}
 />
 <Notice bind:this={notice} />
+{#if over}<p class="over">{m.check.drop.overResult}</p>{/if}
 
 <style>
 	.heading {
@@ -454,6 +466,25 @@
 	.note {
 		margin-top: var(--space-1);
 		color: var(--color-text-secondary);
+	}
+
+	.problem {
+		color: var(--color-critical-text);
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.over {
+		position: fixed;
+		z-index: 30;
+		inset: var(--space-2);
+		display: grid;
+		place-items: center;
+		border-radius: var(--radius-xl);
+		outline: 2px solid var(--color-accent);
+		background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+		font-size: var(--font-size-xl);
+		font-weight: var(--font-weight-bold);
+		pointer-events: none;
 	}
 
 	.share {

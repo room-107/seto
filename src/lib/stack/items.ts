@@ -1,5 +1,6 @@
 import type { StackCatalog } from './catalog.ts';
 import { identify } from './catalog.ts';
+import { libraryKey, libraryOf } from './libraries.ts';
 import { LIMITS } from './limits.ts';
 import type { Declared, Pin, StackSource } from './types.ts';
 
@@ -86,3 +87,44 @@ export function toItems(
 export const slugsOf = (items: StackItem[]): string[] => [
 	...new Set(items.flatMap(({ slug }) => slug ?? []))
 ];
+
+/** 읽어 낸 스택에서 파일에 적혀 있던 것을 되살린다. 파일의 내용이 없어진 뒤에 다른 파일과 다시 묶을 때 쓴다. */
+export const declaredOf = (items: StackItem[]): Declared[] =>
+	items.flatMap(({ origin, source, name, written, pin, files }) =>
+		origin === 'file' && source ? files.map((file) => ({ source, name, written, pin, file })) : []
+	);
+
+const subjectOf = ({ slug, source, name }: StackItem) => (slug ? `=${slug}` : `${source}:${name}`);
+
+/**
+ * 파일을 더해 다시 읽은 스택에 앞서 한 일을 옮긴다. 손으로 넣은 것과 고른 버전은 그대로 두고,
+ * OSV에 보내도 된다고 한 것은 이름과 버전이 같은 것에만 옮긴다. 새 파일의 이름은 다시 물어야 한다.
+ */
+export function carryOver(before: StackItem[], read: StackItem[]): StackItem[] {
+	const allowed = new Set(
+		before.flatMap((item) => {
+			const library = item.send && libraryOf(item);
+			return library ? [libraryKey(library)] : [];
+		})
+	);
+	const picks = new Map<string, StackItem>();
+	for (const item of before.filter(({ origin, picked }) => origin === 'file' && picked)) {
+		const same = read.filter((each) => subjectOf(each) === subjectOf(item));
+		// 잠금 파일을 더해 적힌 버전이 달라졌어도 같은 파일에 적힌 것이면 같은 줄이다.
+		const target =
+			same.find(({ written }) => written === item.written) ??
+			same.find(({ files }) => files.some((file) => item.files.includes(file)));
+		if (target) picks.set(target.id, item);
+	}
+	const files = read.map((item): StackItem => {
+		const library = libraryOf(item);
+		const { picked, addedAt } = picks.get(item.id) ?? {};
+		return {
+			...item,
+			...(picked === undefined ? {} : { picked }),
+			...(addedAt === undefined ? {} : { addedAt }),
+			...(library && allowed.has(libraryKey(library)) ? { send: true } : {})
+		};
+	});
+	return [...files, ...before.filter(({ origin }) => origin === 'hand')];
+}

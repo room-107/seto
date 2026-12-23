@@ -9,7 +9,7 @@
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import type { StackCatalog, StackProduct } from '#lib/stack/catalog.ts';
 	import type { StackClient } from '#lib/stack/client.ts';
-	import type { InputSource, NothingFound } from '#lib/stack/inspect.ts';
+	import type { Inspected, InputSource, NothingFound } from '#lib/stack/inspect.ts';
 	import { slugsOf } from '#lib/stack/items.ts';
 	import { allowSending } from '#lib/stack/libraries.ts';
 	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
@@ -43,10 +43,15 @@
 	const lang = useLocale();
 
 	let session = $state.raw<StackSession | undefined>(browser ? restoreSession() : undefined);
+	/** 결과를 만든 파일의 내용. 파일을 더할 때 함께 다시 읽는다. 저장하지 않아 새로 고치면 없어진다. */
+	let sources: Inspected['sources'] | undefined;
 	let catalog = $state.raw<StackCatalog>();
 	let data = $state.raw<StackData>(new Map());
 	/** 파일을 읽는 중이다. */
 	let reading = $state(false);
+	/** 결과에 더할 파일을 읽는 중이다. */
+	let joining = $state(false);
+	let joinProblem = $state('');
 	/** 결과에 쓸 데이터를 받았다. */
 	let ready = $state(false);
 	let adding = $state(false);
@@ -59,6 +64,7 @@
 	let text = $state('');
 	let pasting = $state(false);
 	let problem = $state.raw<InputProblem>();
+	let result = $state<StackResult>();
 
 	const report = $derived(
 		session && catalog ? buildReport(session.items, data, catalog, libraries.results) : undefined
@@ -109,6 +115,8 @@
 
 	function explain(found: NothingFound, field: InputProblem['field']): string {
 		if (found.kind === 'broken') return m.check.errors.broken(found.files.join(', '));
+		if (found.kind === 'skipped') return m.check.notes.skippedFiles(found.count);
+		if (found.kind === 'ambiguous') return m.check.notes.mixedNames;
 		if (found.kind === 'noFiles' && field === 'text') return m.check.errors.unknownText;
 		return m.check.errors[found.kind];
 	}
@@ -129,11 +137,12 @@
 			]);
 			const inspected = inspect(source, found);
 			if ('kind' in inspected) return explain(inspected, field);
-			await prepare(inspected);
+			await prepare(inspected.session);
 			if (mine !== run) return undefined;
-			session = inspected;
-			saveSession(inspected);
+			({ session, sources } = inspected);
+			saveSession(session);
 			fresh = '';
+			joinProblem = '';
 			await openResult();
 			return undefined;
 		})().catch(() => m.check.errors.data);
@@ -169,11 +178,53 @@
 		});
 	}
 
-	const checkFiles = (files: File[]) =>
-		check('files', async () => {
-			const { readPicked } = await import('#lib/stack/files.ts');
-			return { origin: 'files', ...(await readPicked(files)) };
-		});
+	const readPicked = async (files: File[]): Promise<InputSource> => {
+		const { readPicked: read } = await import('#lib/stack/files.ts');
+		return { origin: 'files', ...(await read(files)) };
+	};
+
+	const checkFiles = (files: File[]) => check('files', () => readPicked(files));
+
+	/** 결과에 파일을 더한다. 더하지 못하면 까닭만 적고 나온 결과는 그대로 둔다. */
+	async function join(read: () => Promise<InputSource>) {
+		if (joining) return;
+		const mine = ++run;
+		joining = true;
+		joinProblem = '';
+		const message = await (async () => {
+			const [source, { extend, sourcesOf }, found] = await Promise.all([
+				read(),
+				import('#lib/stack/inspect.ts'),
+				client.catalog()
+			]);
+			for (;;) {
+				const base = session;
+				if (mine !== run || !base) return undefined;
+				const next = extend(
+					{ session: base, sources: sources ?? sourcesOf(base) },
+					source,
+					found
+				);
+				if ('kind' in next) return explain(next, 'files');
+				const loaded = await client.products(slugsOf(next.session.items));
+				// 데이터를 받는 사이에 버전을 고르거나 스택을 넣었으면 그 결과에 다시 더한다.
+				if (session !== base) continue;
+				if (mine !== run) return undefined;
+				data = loaded;
+				catalog = found;
+				({ session, sources } = next);
+				saveSession(session);
+				fresh = '';
+				adding = false;
+				if (query.kind || query.status) onpatch({ kind: '', status: '' });
+				result?.announce(m.check.notices.files(next.added));
+				void recheck();
+				return undefined;
+			}
+		})().catch(() => m.check.errors.data);
+		joining = false;
+		if (mine === run && message) joinProblem = message;
+	}
 
 	const checkText = () =>
 		check('text', async () => ({
@@ -183,7 +234,7 @@
 			truncated: false
 		}));
 
-	const accepting = $derived(phase === 'input' && !adding && !pasting);
+	const accepting = $derived(phase === 'result' || (phase === 'input' && !adding && !pasting));
 
 	const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
 
@@ -204,15 +255,16 @@
 		const { files, items } = event.dataTransfer;
 		const plain = [...files];
 		const entries = [...items].flatMap((item) => item.webkitGetAsEntry?.() ?? []);
-		void check('files', async () => {
+		const read = async (): Promise<InputSource> => {
 			const { readDropped } = await import('#lib/stack/files.ts');
 			return { origin: 'files', ...(await readDropped(plain, entries)) };
-		});
+		};
+		void (phase === 'result' ? join(read) : check('files', read));
 	}
 
 	const notes = $derived.by(() => {
 		if (!session) return [];
-		const { origin, skipped, truncated, mixedNames, unreadable, dropped } = session;
+		const { origin, skipped, skippedAdded, truncated, mixedNames, unreadable, dropped } = session;
 		return [
 			...(skipped
 				? [
@@ -221,6 +273,7 @@
 							: m.check.notes.skippedFiles(skipped)
 					]
 				: []),
+			...(skippedAdded ? [m.check.notes.skippedFiles(skippedAdded)] : []),
 			...(truncated ? [m.check.notes.truncated] : []),
 			...(mixedNames ? [m.check.notes.mixedNames] : []),
 			...(unreadable.length ? [m.check.notes.unreadable(filesText(unreadable, m, 10))] : []),
@@ -236,7 +289,11 @@
 
 	/** 입력 화면에서 열면 새 목록을 시작한다. 하나라도 넣기 전에는 앞선 결과를 지우지 않는다. */
 	function openAdd() {
-		if (phase === 'input') session = emptySession();
+		if (phase === 'input') {
+			session = emptySession();
+			sources = undefined;
+		}
+		joinProblem = '';
 		adding = true;
 		client.catalog().then(
 			(found) => (catalog = found),
@@ -297,12 +354,15 @@
 	<StackLoading title={m.check.open} lead={m.check.loading.lead} attach={focusTitle} />
 {:else if phase === 'result' && report && session && catalog}
 	<StackResult
+		bind:this={result}
 		title={session.name ?? m.check.result.mine}
 		{report}
 		{data}
 		icons={catalog.icons}
 		read={session.read}
 		{notes}
+		problem={adding ? undefined : joinProblem}
+		over={over && !adding}
 		{query}
 		{onpatch}
 		textsOf={client.texts}
@@ -346,6 +406,10 @@
 	{catalog}
 	{report}
 	starting={phase === 'input'}
+	onfiles={phase === 'result' ? (files) => void join(() => readPicked(files)) : undefined}
+	{over}
+	reading={joining}
+	fileProblem={joinProblem}
 	loadProduct={client.product}
 	onadd={add}
 	onremove={(row) => update(removeItems(session?.items ?? [], row.editable?.ids ?? []))}

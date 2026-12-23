@@ -15,6 +15,8 @@ export type StackSession = {
 	mixedNames: boolean;
 	/** 한도를 넘었거나 받지 못해 읽지 않은 파일 수. */
 	skipped: number;
+	/** 결과에 이어서 더할 때 한도를 넘어 읽지 않은 파일 수. */
+	skippedAdded: number;
 	/** 저장소가 커서 파일 목록을 다 받지 못했다. */
 	truncated: boolean;
 	/** 한도를 넘어 결과에서 뺀 스택 수. */
@@ -28,6 +30,7 @@ export const emptySession = (): StackSession => ({
 	unreadable: [],
 	mixedNames: false,
 	skipped: 0,
+	skippedAdded: 0,
 	truncated: false,
 	dropped: 0
 });

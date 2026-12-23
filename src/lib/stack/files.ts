@@ -8,6 +8,8 @@ const MAX_WALKED = 20_000;
 
 export type LoadedFiles = {
 	files: InputFile[];
+	/** 폴더째 놓았으면 그 이름. 폴더에서 고른 것이 아니면 없다. */
+	folder?: string;
 	/** 이름이 같은 파일이 섞여 있어 쓰지 않은 잠금 파일이 있다. */
 	mixedNames: boolean;
 	/** 한도를 넘어 읽지 않은 파일 수. */
@@ -87,5 +89,6 @@ export async function readDropped(plain: File[], entries: FileSystemEntry[]): Pr
 			text: (await byPath.get(path)?.text()) ?? ''
 		}))
 	);
-	return { files, mixedNames: false, skipped: selection.skipped, truncated };
+	const folder = entries.length === 1 ? entries[0].name : '';
+	return { files, folder, mixedNames: false, skipped: selection.skipped, truncated };
 }

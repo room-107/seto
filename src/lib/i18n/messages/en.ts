@@ -303,6 +303,7 @@ export const en: Messages = {
 			title: 'Or drop files here',
 			titleNarrow: 'Or choose files',
 			over: 'Drop to check',
+			overResult: 'Drop to add to your stack',
 			files: (names) => `${names} and more`,
 			allFiles: 'See all supported files',
 			choose: 'Choose files',
@@ -325,6 +326,7 @@ export const en: Messages = {
 			network: 'Could not connect to GitHub. Try again later or add files instead.',
 			noFiles: 'There are no files SETO can read. See the list of supported files.',
 			noStack: 'The files do not list anything to check.',
+			same: 'This file has already been added.',
 			lockOnly:
 				'A lock file alone does not show which libraries you installed directly. Add a file such as package.json as well.',
 			broken: (files) => `Could not read because the format is invalid: ${files}`,
@@ -443,6 +445,7 @@ export const en: Messages = {
 			listLead: 'Checked directly with OSV. EPSS and known exploitation were not checked.'
 		},
 		notices: {
+			files: (count) => `Added ${count} ${plural(count, 'file', 'files')}.`,
 			moved: (name, version) => `${name} ${version} has been added to the table above.`,
 			returned: (name) => `${name} has been moved to “Could not check”.`,
 			changed: (name, version, verdict) => `${name} ${version}: ${verdict}`

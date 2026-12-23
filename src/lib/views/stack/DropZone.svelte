@@ -2,10 +2,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { Button, Tooltip } from '#lib/design/index.ts';
+	import { Button } from '#lib/design/index.ts';
 	import { useMessages } from '#lib/i18n/index.ts';
-	import { SUPPORTED_FILES } from '#lib/stack/supported.ts';
 	import DropArt from './DropArt.svelte';
+	import SupportedFiles from './SupportedFiles.svelte';
 
 	type Props = {
 		/** 화면 위로 파일을 끌고 있다. */
@@ -46,23 +46,7 @@
 			{m.check.drop.files('docker-compose.yml, Dockerfile, package.json, pom.xml')}
 		</span>
 		<span class="narrow-only">{m.check.drop.files('docker-compose.yml, package.json')}</span>
-		<Tooltip>
-			{#snippet trigger(describedBy)}
-				<button type="button" class="all" aria-describedby={describedBy}>
-					{m.check.drop.allFiles}
-				</button>
-			{/snippet}
-			{#snippet content()}
-				<span class="group">
-					<strong>{m.check.kinds.server}</strong>
-					<span>{SUPPORTED_FILES.server.join(', ')}</span>
-				</span>
-				<span class="group">
-					<strong>{m.check.kinds.library}</strong>
-					<span>{SUPPORTED_FILES.library.join(', ')}</span>
-				</span>
-			{/snippet}
-		</Tooltip>
+		<SupportedFiles />
 	</p>
 	<div class="actions">
 		<Button variant="primary" onclick={() => input?.click()}>{m.check.drop.choose}</Button>
@@ -108,33 +92,8 @@
 		margin-top: var(--space-1-5);
 	}
 
-	.all {
+	.files > :global(.anchor) {
 		margin-left: var(--space-2);
-		font-weight: var(--font-weight-medium);
-		color: var(--color-text-secondary);
-		text-decoration: underline;
-		text-decoration-color: var(--color-border-strong);
-		text-underline-offset: 3px;
-		cursor: help;
-	}
-
-	.all:hover {
-		color: var(--color-text);
-		text-decoration-color: currentColor;
-	}
-
-	.group {
-		display: block;
-		padding-block: var(--space-1);
-	}
-
-	.group strong {
-		display: block;
-		font-weight: var(--font-weight-semibold);
-	}
-
-	.group span {
-		color: var(--color-on-accent-muted);
 	}
 
 	.actions {
@@ -180,13 +139,10 @@
 			display: inline;
 		}
 
-		.files :global(.anchor) {
+		.files > :global(.anchor) {
 			display: flex;
 			justify-content: center;
 			margin-top: var(--space-0-5);
-		}
-
-		.all {
 			margin-left: 0;
 		}
 	}
