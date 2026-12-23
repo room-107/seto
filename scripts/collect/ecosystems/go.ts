@@ -19,6 +19,7 @@ import { targets } from '../../../seto.config.ts';
 import { fetchRecord } from '../cve-list.ts';
 import { osvBacked, type Ecosystem, type Release } from '../ecosystem.ts';
 import { githubReleases } from '../github-releases.ts';
+import { retractedBy } from '../go-retract.ts';
 import { HttpError, request, requestJson } from '../http.ts';
 
 /**
@@ -109,6 +110,24 @@ async function moduleBounds(name: string): Promise<Map<string, Bounds>> {
 }
 
 const INCOMPATIBLE = '+incompatible';
+
+/** 모듈의 가장 높은 정식 태그가 거둬들인 버전인지 묻는 함수. */
+async function retractionsOf(module: string, tags: string[]): Promise<(tag: string) => boolean> {
+	const highest = tags
+		.filter((tag) => !tag.includes(INCOMPATIBLE) && npmScheme.normalize(tag))
+		.filter((tag) => !npmScheme.isPrerelease(tag))
+		.reduce<string | undefined>(
+			(top, tag) => (top && npmScheme.compare(top, tag) >= 0 ? top : tag),
+			undefined
+		);
+	const goMod = highest
+		? await orMissing(async () =>
+				(await request(`${PROXY}/${escapePath(module)}/@v/${highest}.mod`)).text()
+			)
+		: undefined;
+	return retractedBy(goMod ?? '');
+}
+
 const releaseLists = new Map<string, Promise<Release[]>>();
 
 /**
@@ -122,12 +141,19 @@ function moduleReleases(name: string): Promise<Release[]> {
 		list = Promise.all(
 			modulesOf(name).map(async (module) => {
 				const tags = await listTags(module);
+				const retracted = await retractionsOf(module, tags);
 				return Promise.all(
 					tags.map(async (tag) => {
 						const info = await orMissing(() =>
 							requestJson<{ Time: string }>(`${PROXY}/${escapePath(module)}/@v/${tag}.info`)
 						);
-						return info ? { version: tag, released: info.Time.slice(0, 10) } : undefined;
+						return info
+							? {
+									version: tag,
+									released: info.Time.slice(0, 10),
+									...(retracted(tag) ? { withdrawn: true as const } : {})
+								}
+							: undefined;
 					})
 				);
 			})

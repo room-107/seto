@@ -95,9 +95,11 @@ export type VersionEntry = {
 	 * 제조사가 그 뒤에 나온 취약점을 이 계열에 대해 평가하지 않으므로, 표에 없어도 영향받을 수 있다.
 	 */
 	eol?: string | true;
-	/** 같은 계열에서 알려진 취약점이 없고 지원 중인 가장 낮은 상위 정식 버전. */
+	/** 배포자가 쓰지 말라고 거둬들인 버전(npm deprecated, PyPI yanked, Go retract). 권장 버전으로 고르지 않는다. */
+	withdrawn?: true;
+	/** 권장 버전. 같은 계열에서 알려진 취약점이 없는 가장 새로운 상위 정식 버전(judge/safe.ts). */
 	safe?: string;
-	/** 같은 계열에 없을 때, 위 계열에서 가장 가까운 안전한 버전. */
+	/** 같은 계열에 없을 때, 가장 가까운 위 계열에서 같은 방법으로 고른 권장 버전. */
 	saferLine?: string;
 	/**
 	 * 같은 번호로 함께 배포되는 관련 패키지(RelatedPackage.lockstep)에서 이 버전에 걸린 취약점.

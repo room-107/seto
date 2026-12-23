@@ -42,9 +42,15 @@ export type ReadyComparison = {
 	optional?: OptionalComparison;
 };
 
-/** 표의 권장 버전과 같다. 지원이 끝난 버전은 수집할 때 이미 빠져 있다. */
+/** 표의 권장 버전과 같다. 규칙은 수집할 때 적용돼 있다(judge/safe.ts). */
 export function recommendedOf(entry: VersionEntry | undefined): string | undefined {
 	return entry?.safe ?? entry?.saferLine;
+}
+
+/** 그 버전의 선택 모듈에 걸린 취약점 수. 권장 버전을 적는 곳마다 함께 보여준다. */
+export function modulesLeft(data: PackageData, version: string): number {
+	const entry = findEntry(data, version);
+	return entry ? relatedAt(data, entry).length : 0;
 }
 
 function findEntry(data: PackageData, version: string): VersionEntry | undefined {

@@ -114,6 +114,13 @@ export function sortRows(rows: VersionRow[], sort: Sort | undefined): VersionRow
 	return rows.toSorted((a, b) => sign * COMPARATORS[sort.key](a, b));
 }
 
+/**
+ * 계열을 부르는 이름. PHP 8.4처럼 메이저 안의 작은 계열을 따로 지원하는 제품의 계열은 두 자리로 적혀 있다.
+ */
+export function lineUnit(line: string): 'major' | 'line' {
+	return line.includes('.') ? 'line' : 'major';
+}
+
 /** 계열을 최신순으로. 메이저 선택 상자에 쓴다. */
 export function listLines(data: PackageData): string[] {
 	return [...new Set(data.versions.map((entry) => entry.line))];

@@ -107,7 +107,12 @@ export const en: Messages = {
 		empty: 'No versions match.',
 		hints: {
 			cvss: 'Severity score (0–10)',
-			epss: 'Chance of exploitation within 30 days'
+			epss: 'Chance of exploitation within 30 days',
+			safe: {
+				major: () => 'Newest stable version in the same major with no known vulnerabilities',
+				line: (line) =>
+					`Newest stable version in the same release line (such as ${line}) with no known vulnerabilities`
+			}
 		},
 		relatedList: (name, version) => `${name} ${version} optional modules`,
 		relatedOpen: (version, count) =>
@@ -124,8 +129,10 @@ export const en: Messages = {
 		},
 		openVersion: (version, count) =>
 			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in ${version}`,
-		noSafeInLine: 'None in this major',
-		saferLine: 'Next major',
+		noSafeInLine: { major: 'None in this major', line: 'None in this release line' },
+		saferLine: { major: 'Higher major', line: 'Higher release line' },
+		modulesLeft: (count) => `${count} in optional modules`,
+		withModules: (version, count) => `${version} (${count} in optional modules)`,
 		related: {
 			title: 'Related packages',
 			lead: 'These packages have their own versions. Check the version of the package you installed.',
@@ -143,8 +150,10 @@ export const en: Messages = {
 		known: (count) => `${count} known ${plural(count, 'vulnerability', 'vulnerabilities')}`,
 		registered: (count) => `${count} ${plural(count, 'vulnerability', 'vulnerabilities')} on record`,
 		safe: 'Recommended version',
-		noSafeInLine: 'No recommended version in this major',
-		saferLine: 'Next major',
+		noSafeInLine: {
+			major: 'No recommended version in this major',
+			line: 'No recommended version in this release line'
+		},
 		eol: (date) =>
 			`This release line reached end of life on ${date}. Vulnerabilities disclosed after that may not be listed here.`,
 		eolUndated:
@@ -319,6 +328,10 @@ export const en: Messages = {
 				{
 					lead: '“No known vulnerabilities” does not mean safe.',
 					body: 'It means nothing is recorded in public data.'
+				},
+				{
+					lead: 'The recommended version is the newest stable version with no known vulnerabilities.',
+					body: 'It comes from the same major, or from the same release line for products that support each line separately, such as PHP 8.4. If there is none, a nearby higher version is shown. Versions withdrawn by their publisher and versions past end of life are never picked, but end-of-life dates are checked only for languages, databases and servers. If optional modules still have vulnerabilities, the count is shown next to it.'
 				},
 				{
 					lead: 'Only vulnerabilities recorded against the package itself are counted.',

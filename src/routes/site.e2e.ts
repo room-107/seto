@@ -201,18 +201,51 @@ test.describe('한국어 화면', () => {
 		await expect(dialog.locator('.package').first()).toHaveText(mvc);
 	});
 
+	test('권장 버전의 선택 모듈에 취약점이 남아 있으면 표, 목록, 비교에 건수를 적는다', async ({ page }) => {
+		const data: PackageData = await (
+			await page.request.get('/data/maven/spring-framework.json')
+		).json();
+		const mvc = 'org.springframework:spring-webmvc';
+		// 지금 데이터에 그런 권장 버전이 없을 수 있어, 권장 버전의 모듈에 취약점 하나를 걸어 둔다.
+		const current = data.versions.find((entry) => entry.vulns.length && !entry.prerelease && entry.safe);
+		const target = data.versions.find((entry) => entry.version === current?.safe);
+		if (!current || !target) throw new Error('권장 버전이 있는 버전이 없다');
+		target.related = { [mvc]: [0] };
+		await page.route('**/data/maven/spring-framework.json', (route) => route.fulfill({ json: data }));
+
+		await page.goto(`/ko/spring-framework?q=${current.version}`);
+		const row = versionRows(page).filter({ hasText: target.version }).first();
+		await expect(row).toContainText('선택 모듈 취약점 1건');
+		await row.locator('.row-action').click();
+		const named = `${target.version} (선택 모듈 취약점 1건)`;
+		await expect(page.getByRole('dialog')).toContainText(`권장 버전 ${named}`);
+		await page.goto(`/ko/spring-framework?view=compare&from=${current.version}&to=${current.version}`);
+		await expect(page.getByRole('button', { name: `권장 버전 ${named} 고르기` })).toBeVisible();
+	});
+
+	test('메이저 안의 계열을 따로 지원하는 제품은 메이저가 아니라 계열이라고 적는다', async ({ page }) => {
+		await page.goto('/ko/php?major=8.1');
+		await expect(versionRows(page).first()).toContainText('상위 계열');
+		await expect(versionRows(page).first()).not.toContainText('메이저');
+		await page.goto('/ko/next?major=14');
+		await expect(versionRows(page).first()).toContainText('상위 메이저');
+	});
+
 	test('묶인 패키지의 이름으로 검색하면 프레임워크가 나온다', async ({ page }) => {
 		await page.goto('/ko?q=spring-webmvc');
 		await expect(page.locator('a[href$="/ko/spring-framework"]').first()).toBeVisible();
 	});
 
-	test('CVSS와 EPSS 머리의 정보 아이콘에 설명이 뜬다', async ({ page }) => {
+	test('CVSS, EPSS, 권장 버전 머리의 정보 아이콘에 설명이 뜬다', async ({ page }) => {
 		const hint = '30일 안에 공격에 쓰일 확률';
 		await page.goto('/ko/react');
 		await expect(versionRows(page).first()).toBeVisible();
-		await expect(page.locator('thead .info')).toHaveCount(2);
+		await expect(page.locator('thead .info')).toHaveCount(3);
 		await page.getByRole('button', { name: hint }).hover();
 		await expect(page.getByRole('tooltip', { name: hint })).toBeVisible();
+		const rule = '같은 메이저에서 알려진 취약점이 없는 가장 새로운 정식 버전';
+		await page.getByRole('button', { name: rule }).hover();
+		await expect(page.getByRole('tooltip', { name: rule })).toBeVisible();
 		await expect(page.locator('footer')).not.toContainText('행을 누르면');
 	});
 

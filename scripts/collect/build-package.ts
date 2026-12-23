@@ -9,7 +9,7 @@ import { inInterval, isAffected } from '#lib/judge/affected.ts';
 import { mergeBundled } from '#lib/judge/bundled.ts';
 import { endedOn } from '#lib/judge/lifecycle.ts';
 import { isLockstep } from '#lib/judge/lockstep.ts';
-import { findSaferVersions } from '#lib/judge/safe.ts';
+import { withSaferVersions } from '#lib/judge/safe.ts';
 import { highestSeverity } from '#lib/severity.ts';
 import type { Target } from '../../seto.config.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
@@ -257,17 +257,6 @@ export async function buildPackage(
 		vulns: vulnsOf(row),
 		eol: eolOf(row.normalized)
 	}));
-	const safer = findSaferVersions(
-		judged.map((row) => ({
-			version: row.normalized,
-			line: row.line,
-			prerelease: row.prerelease,
-			// 지원이 끝난 계열은 옮겨 갈 버전으로 권하지 않는다.
-			affected: row.vulns.length > 0 || row.eol !== undefined
-		})),
-		scheme
-	);
-	const displayOf = new Map(judged.map((row) => [row.normalized, row.version]));
 
 	// 같은 번호로 함께 배포되는 관련 패키지는 본체의 같은 번호 줄에 그 패키지의 취약점을 따로 단다.
 	const mainStable = new Set(judged.filter((row) => !row.prerelease).map((row) => row.normalized));
@@ -299,8 +288,7 @@ export async function buildPackage(
 			withoutCoveredExact(vulnerability, scheme)
 		)
 	}));
-	const versions: VersionEntry[] = judged.map((row) => {
-		const guide = safer.get(row.normalized);
+	const entries: VersionEntry[] = judged.map((row) => {
 		const relatedFor = relatedOf(row.normalized);
 		return {
 			version: row.version,
@@ -309,11 +297,11 @@ export async function buildPackage(
 			line: row.line,
 			vulns: row.vulns,
 			...(row.eol ? { eol: row.eol } : {}),
-			...(guide?.safe ? { safe: displayOf.get(guide.safe) } : {}),
-			...(guide?.saferLine ? { saferLine: displayOf.get(guide.saferLine) } : {}),
+			...(row.withdrawn ? { withdrawn: true as const } : {}),
 			...(relatedFor ? { related: relatedFor } : {})
 		};
 	});
+	const versions = withSaferVersions(entries, latest.version, scheme);
 
 	const slug = target.slug ?? target.name;
 	const latestVulns = judged.find((row) => row.normalized === latest.normalized)?.vulns ?? [];

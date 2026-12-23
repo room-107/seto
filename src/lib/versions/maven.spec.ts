@@ -63,4 +63,19 @@ describe('mavenScheme', () => {
 	it('숫자로 시작하지 않으면 버린다', () => {
 		expect(mavenScheme.normalize('maven-metadata.xml')).toBeUndefined();
 	});
+
+	it('번호 끝의 실행 환경만 가려내고, 정식이나 보안 표기는 환경으로 보지 않는다', () => {
+		const variant = (version: string) => mavenScheme.variant?.(version);
+		expect(['33.4.0-android', '12.8.1.jre11', '42.2.29.jre7'].map(variant)).toEqual([
+			'android',
+			'jre11',
+			'jre7'
+		]);
+		expect(['5.2.20.RELEASE', '4.1.108.Final', '1.2.83_sec10', '6.2.8'].map(variant)).toEqual([
+			undefined,
+			undefined,
+			undefined,
+			undefined
+		]);
+	});
 });

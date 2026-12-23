@@ -29,6 +29,9 @@ const SHORT_QUALIFIERS: Record<string, string> = { a: 'alpha', b: 'beta', m: 'mi
 
 const PRERELEASE = /^(alpha|beta|milestone|rc|cr|snapshot|pr|pre|preview|dev|ea)$/;
 
+/** 번호 끝에 붙는 실행 환경. `33.4.0-android`, `12.8.1.jre11`, `42.2.29.jre7`. */
+const VARIANT = /[.\-_]((?:jre|jdk|java|jdbc|android|graal)\d*)$/i;
+
 const cache = new Map<string, Token[]>();
 
 function tokenize(version: string): Token[] {
@@ -77,5 +80,6 @@ export const mavenScheme: VersionScheme = {
 	},
 	isPrerelease: (version) =>
 		tokenize(version).some((token) => typeof token === 'string' && PRERELEASE.test(token)),
-	line: (version) => String(tokenize(version)[0])
+	line: (version) => String(tokenize(version)[0]),
+	variant: (version) => VARIANT.exec(version)?.[1].toLowerCase()
 };

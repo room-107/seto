@@ -19,6 +19,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"collect": "node scripts/collect.ts",
+		"recommend": "node scripts/recommend.ts",
 		"verify": "node scripts/verify.ts",
 		"freshness": "node scripts/freshness.ts",
 		"indexnow": "node scripts/indexnow.ts",

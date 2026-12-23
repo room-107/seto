@@ -3,7 +3,7 @@
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { Sort, SortKey } from '#lib/view/query.ts';
 	import type { VersionEntry } from '#lib/data/types.ts';
-	import type { VersionRow } from '#lib/view/versions.ts';
+	import { lineUnit, type VersionRow } from '#lib/view/versions.ts';
 	import { statCells, unassessedCells } from './cells.svelte';
 
 	type Props = {
@@ -16,13 +16,31 @@
 		/** 함께 배포되는 선택 모듈의 취약점 수. 모듈이 배포되지 않은 줄은 건수가 없다. */
 		relatedCount?: (entry: VersionEntry) => number | undefined;
 		onopenRelated?: (version: string) => void;
+		/** 그 버전의 선택 모듈에 걸린 취약점 수. 권장 버전 옆에 적는다. */
+		modulesOf?: (version: string) => number;
 	};
 
-	let { label, rows, sort, scoped = false, onsort, onopen, relatedCount, onopenRelated }: Props = $props();
+	let {
+		label,
+		rows,
+		sort,
+		scoped = false,
+		onsort,
+		onopen,
+		relatedCount,
+		onopenRelated,
+		modulesOf
+	}: Props = $props();
 
 	const m = useMessages();
 	const columns = m.package.columns;
 	const hints = m.package.hints;
+
+	/** 표에 보이는 가장 새로운 계열을 예로 든다. 정렬을 바꿔도 그대로다. */
+	const safeHint = $derived.by(() => {
+		const { line } = rows.reduce((newest, row) => (row.rank < newest.rank ? row : newest)).entry;
+		return hints.safe[lineUnit(line)](line);
+	});
 
 	function directionOf(key: SortKey) {
 		return sort?.key === key ? sort.direction : undefined;
@@ -44,16 +62,19 @@
 {/snippet}
 
 {#snippet safeVersion(entry: VersionEntry)}
+	{const recommended = $derived(entry.safe ?? entry.saferLine)}
+	{const modules = $derived(recommended ? (modulesOf?.(recommended) ?? 0) : 0)}
 	{#if entry.safe}
 		<span class="strong">{entry.safe}</span>
 	{:else}
-		<span class="muted">{m.package.noSafeInLine}</span>
+		<span class="muted">{m.package.noSafeInLine[lineUnit(entry.line)]}</span>
 		{#if entry.saferLine}
 			<span class="subline">
-				{m.package.saferLine} <span class="strong">{entry.saferLine}</span>
+				{m.package.saferLine[lineUnit(entry.line)]} <span class="strong">{entry.saferLine}</span>
 			</span>
 		{/if}
 	{/if}
+	{#if modules}<span class="subline">{m.package.modulesLeft(modules)}</span>{/if}
 {/snippet}
 
 {#snippet versionLabel(version: string)}
@@ -86,7 +107,7 @@
 			<th class="num">Low</th>
 			{@render sortable('cvss', columns.cvss, 'num', hints.cvss)}
 			{@render sortable('epss', columns.epss, 'num', hints.epss)}
-			<th>{columns.safe}</th>
+			<SortHeader label={columns.safe} hint={safeHint} />
 			<th><span class="sr-only">{m.common.open}</span></th>
 		</tr>
 	</thead>

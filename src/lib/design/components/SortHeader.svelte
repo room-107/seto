@@ -10,7 +10,8 @@
 		label: string;
 		/** 이 열로 정렬 중일 때만 준다. */
 		direction?: SortDirection;
-		onsort: () => void;
+		/** 정렬할 수 없는 열이면 주지 않는다. */
+		onsort?: () => void;
 		/** toggle은 내림차순을 켜고 끄기만 한다. */
 		mode?: 'cycle' | 'toggle';
 		/** 주면 머리글 앞에 정보 아이콘을 두고, 올리거나 초점을 주면 이 설명을 띄운다. */
@@ -38,9 +39,13 @@
 <th class={className} aria-sort={direction}>
 	<span class="head">
 		{#if hint}<Tooltip text={hint} trigger={info} />{/if}
-		<button type="button" class="sort" onclick={onsort}>
-			{label}<span class={['icon', { active: direction }]}><Icon name={icon} /></span>
-		</button>
+		{#if onsort}
+			<button type="button" class="sort" onclick={onsort}>
+				{label}<span class={['icon', { active: direction }]}><Icon name={icon} /></span>
+			</button>
+		{:else}
+			{label}
+		{/if}
 	</span>
 </th>
 

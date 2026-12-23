@@ -190,11 +190,11 @@ export const targets: Target[] = [
 		label: 'Angular',
 		slug: 'angular',
 		icon: 'angular',
+		// ng new의 package.json에 들어가는 패키지. 등록된 취약점이 없는 forms와 platform-browser는 적지 않는다.
+		// https://github.com/angular/angular-cli/blob/main/packages/schematics/angular/workspace/files/package.json.template
+		family: ['@angular/common', '@angular/compiler', '@angular/router'],
 		related: [
-			'@angular/common',
-			'@angular/compiler',
 			'@angular/platform-server',
-			'@angular/router',
 			'@angular/service-worker',
 			'@angular/ssr',
 			'@angular/upgrade'
@@ -231,9 +231,10 @@ export const targets: Target[] = [
 		label: 'NestJS',
 		slug: 'nestjs',
 		icon: 'nestjs',
-		family: ['@nestjs/common'],
+		// nest new의 package.json에 들어가는 패키지.
+		// https://github.com/nestjs/typescript-starter/blob/master/package.json
+		family: ['@nestjs/common', '@nestjs/platform-express'],
 		related: [
-			'@nestjs/platform-express',
 			'@nestjs/microservices',
 			'@nestjs/platform-fastify',
 			'@nestjs/devtools-integration'
@@ -279,10 +280,14 @@ export const targets: Target[] = [
 		label: 'Spring Security',
 		slug: 'spring-security',
 		icon: 'springsecurity',
-		family: ['org.springframework.security:spring-security-crypto'],
-		related: [
+		// web과 config는 공식 문서가 최소 구성으로 적고, spring-boot-starter-security도 둘을 같이 설치한다.
+		// https://docs.spring.io/spring-security/reference/getting-spring-security.html
+		family: [
+			'org.springframework.security:spring-security-crypto',
 			'org.springframework.security:spring-security-web',
-			'org.springframework.security:spring-security-config',
+			'org.springframework.security:spring-security-config'
+		],
+		related: [
 			'org.springframework.security:spring-security-oauth2-client',
 			'org.springframework.security:spring-security-oauth2-resource-server'
 		],

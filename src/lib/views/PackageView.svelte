@@ -80,6 +80,15 @@
 		return data && entry.related ? relatedAt(data, entry).length : undefined;
 	}
 
+	/** 표의 줄마다 권장 버전을 찾지 않게 한 번에 세어 둔다. */
+	const moduleCounts = $derived(
+		new Map(
+			data && optional.length
+				? data.versions.map((entry) => [entry.version, relatedAt(data, entry).length] as const)
+				: []
+		)
+	);
+
 	/** 비교 화면. 공유한 주소의 뜻이 데이터가 바뀌어도 그대로이게 권장 버전도 주소에 적는다. */
 	const compareHref = $derived.by(() => {
 		if (!data || data.versions.length < 2) return undefined;
@@ -228,6 +237,7 @@
 					onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
 					relatedCount={optional.length ? optionalCountOf : undefined}
 					onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
+					modulesOf={(version) => moduleCounts.get(version) ?? 0}
 				/>
 			{:else}
 				<EmptyState message={m.package.empty} image={emptySearch}>

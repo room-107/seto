@@ -105,7 +105,11 @@ export const ja: Messages = {
 		empty: '条件に合うバージョンがありません。',
 		hints: {
 			cvss: '深刻度スコア(0〜10)',
-			epss: '30日以内に攻撃に使われる確率'
+			epss: '30日以内に攻撃に使われる確率',
+			safe: {
+				major: () => '同じメジャーで既知の脆弱性がない最も新しい正式版',
+				line: (line) => `同じ系列（例: ${line}）で既知の脆弱性がない最も新しい正式版`
+			}
 		},
 		relatedList: (name, version) => `${name} ${version} のオプションモジュール`,
 		relatedOpen: (version, count) => `${version} のオプションモジュールの脆弱性${count}件を見る`,
@@ -120,8 +124,10 @@ export const ja: Messages = {
 			safe: '推奨バージョン'
 		},
 		openVersion: (version, count) => `${version} の脆弱性${count}件を見る`,
-		noSafeInLine: '同じメジャーにはなし',
-		saferLine: '上位メジャー',
+		noSafeInLine: { major: '同じメジャーにはなし', line: '同じ系列にはなし' },
+		saferLine: { major: '上位メジャー', line: '上位の系列' },
+		modulesLeft: (count) => `オプションモジュールの脆弱性${count}件`,
+		withModules: (version, count) => `${version}（オプションモジュールの脆弱性${count}件）`,
 		related: {
 			title: '関連パッケージ',
 			lead: '独自のバージョンで配布されるパッケージです。インストールしたパッケージのバージョンを確認してください。',
@@ -138,8 +144,10 @@ export const ja: Messages = {
 		known: (count) => `既知の脆弱性${count}件`,
 		registered: (count) => `これまでに登録された脆弱性${count}件`,
 		safe: '推奨バージョン',
-		noSafeInLine: '同じメジャーに推奨バージョンなし',
-		saferLine: '上位メジャー',
+		noSafeInLine: {
+			major: '同じメジャーに推奨バージョンなし',
+			line: '同じ系列に推奨バージョンなし'
+		},
 		eol: (date) =>
 			`この系列は ${date} にサポートが終了しました。それ以降に公開された脆弱性はここにない場合があります。`,
 		eolUndated:
@@ -303,6 +311,10 @@ export const ja: Messages = {
 				{
 					lead: '「既知の脆弱性なし」は安全という意味ではありません。',
 					body: '公開データに登録がないという意味です。'
+				},
+				{
+					lead: '推奨バージョンは、既知の脆弱性がない最も新しい正式版です。',
+					body: '同じメジャーから選び、PHP 8.4 のように系列ごとにサポートする製品は同じ系列から選びます。なければ近い上位のバージョンを示します。配布元が取り下げたバージョンとサポートが終了したバージョンは選びません。ただし、サポート終了日を確認しているのは言語、データベース、サーバーだけです。オプションモジュールに脆弱性が残る場合は件数も表示します。'
 				},
 				{
 					lead: 'そのパッケージに登録された脆弱性だけを数えます。',

@@ -4,7 +4,7 @@ import { requestJson } from '../http.ts';
 
 type Project = {
 	info: { version: string };
-	releases: Record<string, { upload_time: string }[]>;
+	releases: Record<string, { upload_time: string; yanked?: boolean }[]>;
 };
 
 /** PyPI는 대소문자와 구분 기호(- _ .)를 가리지 않는다. PEP 503 */
@@ -23,7 +23,8 @@ export const pypi: Ecosystem = {
 					released: files
 						.map((file) => file.upload_time)
 						.sort()[0]
-						.slice(0, 10)
+						.slice(0, 10),
+					...(files.every((file) => file.yanked) ? { withdrawn: true as const } : {})
 				}))
 		};
 	},

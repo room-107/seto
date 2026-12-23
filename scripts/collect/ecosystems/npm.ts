@@ -5,7 +5,7 @@ import { requestJson } from '../http.ts';
 
 type Packument = {
 	'dist-tags'?: { latest?: string };
-	versions: Record<string, { dependencies?: Record<string, string> }>;
+	versions: Record<string, { dependencies?: Record<string, string>; deprecated?: string | boolean }>;
 	time: Record<string, string>;
 };
 
@@ -21,13 +21,18 @@ export const npm: Ecosystem = {
 		const packument = await requestJson<Packument>(
 			`https://registry.npmjs.org/${name.replace('/', '%2F')}`
 		);
+		const latest = packument['dist-tags']?.latest;
+		const deprecated = (version: string) => Boolean(packument.versions[version]?.deprecated);
+		// 패키지 전체가 중단되면 모든 버전에 표시가 붙는다. 그때는 버전을 가리는 표시가 아니다.
+		const discontinued = latest !== undefined && deprecated(latest);
 		return {
-			latest: packument['dist-tags']?.latest,
+			latest,
 			releases: Object.keys(packument.versions)
 				.filter((version) => packument.time[version])
 				.map((version) => ({
 					version,
 					released: packument.time[version].slice(0, 10),
+					...(deprecated(version) && !discontinued ? { withdrawn: true as const } : {}),
 					pinned: pinnedDependencies(packument.versions[version].dependencies)
 				}))
 		};

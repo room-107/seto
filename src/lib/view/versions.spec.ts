@@ -5,6 +5,7 @@ import {
 	filterRows,
 	hasEol,
 	isIdSearch,
+	lineUnit,
 	listLines,
 	sortRows,
 	sortVulnerabilities,
@@ -197,6 +198,12 @@ describe('sortRows', () => {
 		expect(versions(sortRows(stable, { key: 'cvss', direction: 'descending' })).at(-1)).toBe(
 			'2.0.0'
 		);
+	});
+});
+
+describe('lineUnit', () => {
+	it('두 자리로 적힌 계열은 메이저라고 부르지 않는다', () => {
+		expect(['16', '8.4', '1.27', '26'].map(lineUnit)).toEqual(['major', 'line', 'line', 'major']);
 	});
 });
 

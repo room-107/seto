@@ -11,6 +11,7 @@
 	import {
 		GROUP_KEYS,
 		compareVersions,
+		modulesLeft,
 		recommendedOf,
 		targetAfterChange,
 		verdictOf,
@@ -41,6 +42,8 @@
 	const recommended = $derived(
 		recommendedOf(data.versions.find((entry) => entry.version === comparison.from))
 	);
+
+	const recommendedModules = $derived(recommended ? modulesLeft(data, recommended) : 0);
 
 	// 정식 버전을 먼저 보이고, 프리릴리스는 글자를 쳐서 찾게 뒤에 둔다.
 	const options = $derived.by(() => {
@@ -222,7 +225,11 @@
 			{#if recommended && recommended !== comparison.to}
 				<div class="recommended">
 					<Button variant="text" onclick={() => onpatch({ to: recommended, cve: '', rel: false })}>
-						{m.compare.useRecommended(recommended)}
+						{m.compare.useRecommended(
+							recommendedModules
+								? m.package.withModules(recommended, recommendedModules)
+								: recommended
+						)}
 					</Button>
 				</div>
 			{/if}

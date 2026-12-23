@@ -24,6 +24,21 @@
 </Story>
 
 <Story
+	name="Hint without sort"
+	args={{ label: '권장 버전', hint: '가장 새로운 정식 버전', onsort: undefined }}
+	play={async ({ args, canvas }) => {
+		await expect(canvas.getByRole('columnheader')).toHaveTextContent('권장 버전');
+		await expect(canvas.getAllByRole('button')).toEqual([
+			canvas.getByRole('button', { name: args.hint })
+		]);
+	}}
+>
+	{#snippet template(args)}
+		<table><thead><tr><SortHeader {...args} /></tr></thead></table>
+	{/snippet}
+</Story>
+
+<Story
 	name="With hint"
 	args={{ hint: '심각도 점수(0~10)', direction: 'descending' }}
 	play={async ({ args, canvas, userEvent, canvasElement }) => {

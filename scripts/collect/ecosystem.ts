@@ -9,6 +9,8 @@ import { toVulnerabilities } from './osv-vulnerabilities.ts';
 export type Release = {
 	version: string;
 	released: string;
+	/** 배포자가 쓰지 말라고 거둬들인 버전. 목록에서 아예 빠지는 종류(crates, NuGet, RubyGems)에는 없다. */
+	withdrawn?: true;
 	/** 이 버전을 설치하면 같이 설치되며 버전이 하나로 정해진 의존 패키지. 이름 → 버전. npm만 준다. */
 	pinned?: Record<string, string>;
 };

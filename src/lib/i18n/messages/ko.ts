@@ -104,7 +104,11 @@ export const ko = {
 		empty: '조건에 맞는 버전이 없습니다.',
 		hints: {
 			cvss: '심각도 점수(0~10)',
-			epss: '30일 안에 공격에 쓰일 확률'
+			epss: '30일 안에 공격에 쓰일 확률',
+			safe: {
+				major: () => '같은 메이저에서 알려진 취약점이 없는 가장 새로운 정식 버전',
+				line: (line: string) => `같은 계열(예: ${line})에서 알려진 취약점이 없는 가장 새로운 정식 버전`
+			}
 		},
 		relatedList: (name: string, version: string) => `${name} ${version} 선택 모듈`,
 		relatedOpen: (version: string, count: number) => `${version} 선택 모듈 취약점 ${count}건 보기`,
@@ -119,8 +123,10 @@ export const ko = {
 			safe: '권장 버전'
 		},
 		openVersion: (version: string, count: number) => `${version} 취약점 ${count}건 보기`,
-		noSafeInLine: '같은 메이저에 없음',
-		saferLine: '상위 메이저',
+		noSafeInLine: { major: '같은 메이저에 없음', line: '같은 계열에 없음' },
+		saferLine: { major: '상위 메이저', line: '상위 계열' },
+		modulesLeft: (count: number) => `선택 모듈 취약점 ${count}건`,
+		withModules: (version: string, count: number) => `${version} (선택 모듈 취약점 ${count}건)`,
 		related: {
 			title: '관련 패키지',
 			lead: '별도 버전으로 배포되는 패키지입니다. 설치한 패키지의 버전을 기준으로 확인하세요.',
@@ -137,8 +143,7 @@ export const ko = {
 		known: (count: number) => `알려진 취약점 ${count}건`,
 		registered: (count: number) => `지금까지 등록된 취약점 ${count}건`,
 		safe: '권장 버전',
-		noSafeInLine: '같은 메이저에 권장 버전 없음',
-		saferLine: '상위 메이저',
+		noSafeInLine: { major: '같은 메이저에 권장 버전 없음', line: '같은 계열에 권장 버전 없음' },
 		eol: (date: string) =>
 			`이 계열은 ${date}에 지원이 끝났습니다. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다.`,
 		eolUndated: '이 계열은 지원이 끝났습니다. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다.',
@@ -302,6 +307,10 @@ export const ko = {
 				{
 					lead: '"알려진 취약점 없음"은 안전하다는 뜻이 아닙니다.',
 					body: '공개 데이터에 등록된 항목이 없다는 뜻입니다.'
+				},
+				{
+					lead: '권장 버전은 알려진 취약점이 없는 가장 새로운 정식 버전입니다.',
+					body: '같은 메이저에서 고르고, PHP 8.4처럼 계열마다 따로 지원하는 제품은 같은 계열에서 고릅니다. 없으면 가까운 상위 버전을 알려 줍니다. 배포자가 거둬들인 버전과 지원이 끝난 버전은 고르지 않습니다. 다만 지원 종료일은 언어, 데이터베이스, 서버만 확인합니다. 선택 모듈에 취약점이 남아 있으면 건수를 함께 적습니다.'
 				},
 				{
 					lead: '그 패키지에 등록된 취약점만 셉니다.',
