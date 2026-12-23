@@ -158,7 +158,7 @@
 								onclick={() => choose(option)}
 								onpointermove={() => (active = index)}
 							>
-								<span>{option.value}</span>
+								<span class="text" data-text={option.value}>{option.value}</span>
 								{#if option.note}<span class="note">{option.note}</span>{/if}
 							</li>
 						{/each}
@@ -262,6 +262,19 @@
 	li[aria-selected='true'] {
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-text);
+	}
+
+	/* 고른 항목은 굵어진다. 어느 것을 골라도 목록 너비가 같도록 굵은 글자의 자리를 잡아 둔다. */
+	.text {
+		display: grid;
+	}
+
+	.text::after {
+		content: attr(data-text) / '';
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.note {

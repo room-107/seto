@@ -2,6 +2,7 @@
 	import preview from '#storybook/preview.ts';
 	import { expect, fn } from 'storybook/test';
 	import { FLAGS } from '../flags.ts';
+	import type { IconName } from './Icon.svelte';
 	import Select, { type SelectOption } from './Select.svelte';
 
 	const options: SelectOption[] = [
@@ -21,7 +22,14 @@
 
 <script lang="ts">
 	let major = $state('');
+	let theme = $state('system');
 </script>
+
+{#snippet picker(args: { label: string; options: SelectOption[]; icon?: IconName })}
+	<div class="row end">
+		<Select {...args} value={theme} onchange={(value) => (theme = value)} />
+	</div>
+{/snippet}
 
 {#snippet stateful(args: { label: string; options: SelectOption[]; onchange: (value: string) => void })}
 	<div class="row">
@@ -119,11 +127,47 @@
 	}}
 />
 
+<!-- 어느 항목을 골랐든 목록 너비가 같다. 가장 긴 항목을 고르면 넓어지던 문제가 있었다. -->
+<Story
+	name="Same width for every selection"
+	args={{
+		label: '화면 테마',
+		icon: 'moon',
+		options: [
+			{ value: 'system', label: '시스템 설정' },
+			{ value: 'light', label: '라이트' },
+			{ value: 'dark', label: '다크' }
+		]
+	}}
+	play={async ({ canvas, userEvent, args }) => {
+		const widths: number[] = [];
+		for (const { label } of args.options) {
+			await userEvent.click(canvas.getByRole('combobox'));
+			await userEvent.click(canvas.getByRole('option', { name: label }));
+			await userEvent.click(canvas.getByRole('combobox'));
+			await expect(canvas.getByRole('option', { name: label })).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+			widths.push(canvas.getByRole('listbox').getBoundingClientRect().width);
+			await userEvent.keyboard('{Escape}');
+		}
+		// 굵기에 따라 글자 간격이 0.1px쯤 다르다. 눈에 보이는 차이만 막는다.
+		await expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5);
+	}}
+>
+	{#snippet template(args)}{@render picker(args)}{/snippet}
+</Story>
+
 <style>
 	.row {
 		display: flex;
 		gap: var(--space-3);
 		align-items: flex-start;
 		min-height: 220px;
+	}
+
+	.end {
+		justify-content: flex-end;
 	}
 </style>

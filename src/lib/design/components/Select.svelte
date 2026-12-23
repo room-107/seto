@@ -105,7 +105,10 @@
 </script>
 
 {#snippet optionLabel(option: SelectOption)}
-	{#if option.image}<img class="image" src={option.image} alt="" width="20" height="15" />{/if}{option.label}
+	{#if option.image}<img class="image" src={option.image} alt="" width="20" height="15" />{/if}<span
+		class="text"
+		data-text={option.label}>{option.label}</span
+	>
 {/snippet}
 
 <div class={['select', { 'icon-only': icon }]}>
@@ -155,7 +158,7 @@
 					onpointermove={() => (active = index)}
 				>
 					<span class="label">{@render optionLabel(option)}</span>
-					{#if index === selectedIndex}<Icon name="check" />{/if}
+					<span class="check"><Icon name="check" /></span>
 				</li>
 			{/each}
 		</ul>
@@ -180,7 +183,7 @@
 		white-space: nowrap;
 	}
 
-	.value span {
+	.value > span {
 		grid-area: 1 / 1;
 		visibility: hidden;
 	}
@@ -213,6 +216,28 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+
+	/* 고른 항목은 굵어지고 체크가 붙는다. 어느 것을 골라도 목록 너비가 같도록 모든 줄에 그 자리를 잡아 둔다. */
+	li .text {
+		display: grid;
+	}
+
+	li .text::after {
+		content: attr(data-text) / '';
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.check {
+		display: flex;
+		visibility: hidden;
+	}
+
+	li[aria-selected='true'] .check {
+		visibility: visible;
 	}
 
 	.image {
