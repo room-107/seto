@@ -30,6 +30,8 @@ export type Target = {
 	vendor?: VendorSource[];
 	github?: GithubProduct;
 	db?: DbSource;
+	/** 본체와 같은 번호로 나오며 함께 쓰는 라이브러리의 버전을 정하는 Maven BOM. 의존성 화면이 생긴다. */
+	bom?: string;
 	/**
 	 * 사이트에 내보내지 않는 이유. 검증을 통과하지 못했거나, 버전 목록이 멈췄거나,
 	 * 후속 제품으로 바뀐 대상이다.
@@ -190,7 +192,7 @@ const of = (
 	ecosystem: EcosystemId,
 	role: RoleId,
 	name: string,
-	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related' | 'vendor' | 'github' | 'excluded'> = {}
+	options: Pick<Target, 'slug' | 'icon' | 'label' | 'family' | 'related' | 'vendor' | 'github' | 'bom' | 'excluded'> = {}
 ): Target => ({ ecosystem, role, name, ...options });
 
 const pypi = (role: RoleId, name: string, icon?: string): Target => ({
@@ -359,7 +361,8 @@ export const targets: Target[] = [
 			'org.springframework.boot:spring-boot-buildpack-platform',
 			'org.springframework.boot:spring-boot-maven-plugin'
 		],
-		vendor: SPRING
+		vendor: SPRING,
+		bom: 'org.springframework.boot:spring-boot-dependencies'
 	}),
 	of('maven', 'backend', 'com.fasterxml.jackson.core:jackson-databind', {
 		label: 'Jackson',

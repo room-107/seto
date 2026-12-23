@@ -10,12 +10,15 @@ import path from 'node:path';
 import type { BrandIconData, PackageData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
 import { FEED_RECORDS_FILE, updateRecords, type FeedRecords } from '#lib/feed/records.ts';
 import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
+import { updateBoms } from './collect/bom-files.ts';
 import { buildPackage, described, type SharedSources } from './collect/build-package.ts';
 import { loadCweNames } from './collect/cwe.ts';
 import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
+import { loadPom } from './collect/ecosystems/maven.ts';
 import { loadEpss } from './collect/epss.ts';
 import { findIcon } from './collect/icons.ts';
 import { loadKev } from './collect/kev.ts';
+import { createBomResolver } from './collect/maven-bom.ts';
 import { buildTranslatedFiles } from './translate/build.ts';
 
 const DATA_DIR = path.join(import.meta.dirname, '../static/data');
@@ -61,7 +64,33 @@ async function collect(target: Target, sources: SharedSources) {
 		built.data.vulnerabilities,
 		startedAt
 	);
+	if (target.bom) await collectBoms(target.bom, built.data);
 	return built.summary;
+}
+
+/** 새로 나온 정식 버전의 BOM만 받아 푼다. 실패해도 지난 결과를 그대로 두고 알리기만 한다. */
+async function collectBoms(bom: string, { slug, versions }: PackageData) {
+	const [group, artifact] = bom.split(':');
+	const resolve = createBomResolver(loadPom);
+	const stable = versions.filter(({ prerelease }) => !prerelease).map(({ version }) => version);
+	const warn = (text: string) => console.warn(`::warning::${slug} BOM: ${text}`);
+	try {
+		const { added, failed, incomplete } = await updateBoms(
+			path.join(DATA_DIR, 'boms', slug),
+			stable,
+			async (version) => {
+				const { managed, unresolved } = await resolve({ group, artifact, version });
+				// 본체의 모듈은 의존성이 아니다. 버전은 본체와 같다.
+				for (const name of [...managed.keys()]) if (name.startsWith(`${group}:`)) managed.delete(name);
+				return { managed, unresolved };
+			}
+		);
+		console.log(`${slug} BOM: 새 버전 ${added.length}개`);
+		for (const [version, reason] of failed) warn(`${version}을 받지 못했다. ${reason}`);
+		for (const [version, count] of incomplete) warn(`${version}에서 의존성 ${count}개의 버전을 풀지 못해 뺐다`);
+	} catch (error) {
+		warn(error instanceof Error ? error.message : String(error));
+	}
 }
 
 /**
@@ -79,6 +108,7 @@ function reused(summary: PackageSummary | undefined, target: Target): PackageSum
 		language: _language,
 		icon: _icon,
 		packages: _packages,
+		bom: _bom,
 		...rest
 	} = summary;
 	return { ecosystem, slug, ...described(target), ...rest };

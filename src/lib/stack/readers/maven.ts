@@ -49,7 +49,7 @@ function readPom(file: InputFile): Pom {
 const MAX_LOOKUPS = 10;
 
 /** `${이름}`을 값으로 바꾼다. 모르는 이름이 남으면 그대로 둔다. */
-function expand(text: string, properties: Map<string, string>): string {
+export function expand(text: string, properties: Map<string, string>): string {
 	let result = text;
 	for (let round = 0; round < MAX_LOOKUPS && result.includes('${'); round++) {
 		const next = result.replace(/\$\{([^${}]{1,200})\}/g, (whole, name: string) =>
