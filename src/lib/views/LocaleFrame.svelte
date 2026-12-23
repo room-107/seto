@@ -44,10 +44,10 @@
 	/** 보던 화면과 필터를 그대로 둔 채 언어만 바꾼다. 고른 언어는 다음 방문에도 쓴다. */
 	function switchTo(next: Locale) {
 		saveLocale(next);
-		const { pathname, search } = page.url;
+		const { pathname, search, hash } = page.url;
 		// 언어 주소 밖(없는 주소의 안내 화면)에서는 바꿀 경로가 없으니 그 언어의 첫 화면으로 간다.
 		const inLocale = pathname === `/${locale}` || pathname.startsWith(`/${locale}/`);
-		void goto(inLocale ? `${localizedPath(pathname, locale, next)}${search}` : home(next));
+		void goto(inLocale ? `${localizedPath(pathname, locale, next)}${search}${hash}` : home(next));
 	}
 </script>
 

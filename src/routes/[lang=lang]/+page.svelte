@@ -133,7 +133,9 @@
 		</Panel>
 
 		<Panel fill>
-			<Toolbar title={m.home.packages} count={matches.length} />
+			<Toolbar title={m.home.packages} count={matches.length} inline>
+				<Button href={resolve('/[lang=lang]/check', { lang })}>{m.check.open}</Button>
+			</Toolbar>
 			{#if matches.length}
 				<TableScroll label={m.home.tableLabel}>
 					<thead>

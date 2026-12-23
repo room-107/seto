@@ -150,7 +150,40 @@
 	}}
 />
 
+<Story
+	name="Disabled"
+	args={{ disabled: true }}
+	{template}
+	play={async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole('combobox'));
+		await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument();
+	}}
+/>
+
+<Story
+	name="List wider than the field opens to the left"
+	args={{ align: 'end' }}
+	play={async ({ canvas, userEvent }) => {
+		const input = canvas.getByRole('combobox');
+		await userEvent.click(input);
+		const list = canvas.getByRole('listbox').parentElement!.getBoundingClientRect();
+		const field = input.getBoundingClientRect();
+		await expect(list.width).toBeGreaterThan(field.width);
+		await expect(Math.abs(list.right - field.right)).toBeLessThan(1);
+	}}
+>
+	{#snippet template(args)}
+		<div class="corner"><Combobox {...args} /></div>
+	{/snippet}
+</Story>
+
 <style>
+	.corner {
+		width: 140px;
+		margin-left: auto;
+		min-height: 260px;
+	}
+
 	.frame {
 		max-width: 280px;
 		min-height: 260px;

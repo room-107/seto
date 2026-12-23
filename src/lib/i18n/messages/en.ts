@@ -290,6 +290,173 @@ export const en: Messages = {
 		optionalLead: 'Check only the modules you use. They are not included in the base setup count.',
 		incomparable: (names) => `Not compared because only one of the versions ships them: ${names}`
 	},
+	check: {
+		open: 'Check my stack',
+		title: 'Check my stack · SETO',
+		description:
+			'Check the databases, servers and libraries you run for known vulnerabilities and recommended versions, all at once, from a public GitHub repository or files such as docker-compose.yml, Dockerfile and package.json.',
+		lead: 'Check everything you run for known vulnerabilities at once.',
+		repository: 'Public GitHub repository URL',
+		submit: 'Check',
+		addDirectly: 'Add manually',
+		drop: {
+			title: 'Or drop files here',
+			titleNarrow: 'Or choose files',
+			over: 'Drop to check',
+			files: (names) => `${names} and more`,
+			allFiles: 'See all supported files',
+			choose: 'Choose files',
+			paste: 'Paste'
+		},
+		paste: {
+			label: 'File contents',
+			placeholder: 'Paste the contents of a file',
+			cancel: 'Cancel',
+			source: 'Pasted text'
+		},
+		loading: { label: 'Checking', lead: 'Reading files.' },
+		errors: {
+			emptyAddress: 'Enter a repository URL.',
+			invalidAddress: 'This is not a GitHub repository URL.',
+			missing: 'Repository not found. The URL is wrong or the repository is private.',
+			empty: 'The repository has no files SETO can read.',
+			limit: (time) =>
+				`The GitHub request limit has been reached. Try again ${time ? `after ${time}` : 'later'} or add files instead.`,
+			network: 'Could not connect to GitHub. Try again later or add files instead.',
+			noFiles: 'There are no files SETO can read. See the list of supported files.',
+			noStack: 'The files do not list anything to check.',
+			lockOnly:
+				'A lock file alone does not show which libraries you installed directly. Add a file such as package.json as well.',
+			broken: (files) => `Could not read because the format is invalid: ${files}`,
+			unknownText: 'SETO cannot tell which file this is from. Try adding the file itself.',
+			data: 'Could not load SETO data. Try again later.',
+			link: 'This link cannot be read. The URL was cut off or changed.'
+		},
+		notes: {
+			skippedRepository: (count) =>
+				`${count} ${plural(count, 'file was', 'files were')} not read. For a large repository, use the URL of a subfolder to check it in parts.`,
+			skippedFiles: (count) =>
+				`${count} ${plural(count, 'file was', 'files were')} over the limit and not read.`,
+			truncated: 'There are too many files, so only part of the file list was checked.',
+			mixedNames:
+				'Some files share the same name, so lock files were not used. Drop the whole folder to include them.',
+			unreadable: (files) => `Could not read: ${files}`,
+			dropped: (count) =>
+				`There are too many items, so ${count} ${plural(count, 'was', 'were')} left out.`,
+			unavailable: 'Vulnerability data could not be loaded for some items.',
+			incomplete: 'The link was cut off or changed, so some items could not be read.'
+		},
+		result: {
+			mine: 'My stack',
+			shared: 'Shared result',
+			sharedLead: 'Checked again with the latest data.',
+			units: (count) => String(count),
+			directOnly: 'Counts only the libraries you installed directly.',
+			filesRead: 'Files read',
+			moreFiles: (count) => `and ${count} more`,
+			again: 'New check'
+		},
+		kinds: {
+			label: 'Type',
+			all: 'All types',
+			server: 'Databases & servers',
+			library: 'Libraries'
+		},
+		status: { affected: 'Has vulnerabilities', clean: 'No known vulnerabilities' },
+		add: 'Add',
+		remove: 'Remove',
+		removeItem: (name, version) => `Remove ${name} ${version}`,
+		stack: 'Stack',
+		tableLabel: 'Vulnerabilities in your stack',
+		columns: {
+			version: 'Version in use',
+			written: 'Written version',
+			reason: 'Reason',
+			files: 'Found in'
+		},
+		order: 'Ordered by real attacks, severity and count.',
+		addedByHand: 'Added manually',
+		moduleCount: (count) => `${count} in optional modules`,
+		openVulnerabilities: (name, version, count) =>
+			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in ${name} ${version}`,
+		openModules: (name, version, count) =>
+			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in optional modules of ${name} ${version}`,
+		allVersions: (name) => `All versions of ${name}`,
+		safe: {
+			shortSafe: (version) => `Use ${version}`,
+			shortUpper: (version) => `Higher ${version}`,
+			shortNone: 'None recommended'
+		},
+		picker: {
+			label: (name) => `${name} version`,
+			choose: 'Pick a version',
+			unknown: 'Not sure'
+		},
+		empty: 'Nothing has been added.',
+		noMatch: 'Nothing matches.',
+		clearFilters: 'Clear filters',
+		unknown: {
+			title: 'Could not check',
+			count: (count) => `Could not check ${count}`,
+			lead: 'Not included in the counts above.',
+			leadPick: 'Pick the version you use to add it to the table above.',
+			tableLabel: 'Items that could not be checked',
+			sources: { docker: 'Docker image', runtime: 'Version file' },
+			reasons: {
+				range: () => 'Only a range is written, so the exact version is unknown',
+				series: (head) => (head ? `Could be any ${head}.x version` : 'The exact version is unknown'),
+				floating: (tag = 'latest') => `${tag} is not a fixed version`,
+				missing: () => 'No version is written',
+				managed: () => 'The version is set in a parent POM or BOM',
+				variable: (name) =>
+					name ? `The value of ${name} is unknown` : 'The value of a variable is unknown',
+				digest: () => 'Only a digest is written, so the version is unknown',
+				registry: () => 'Not an image from a public registry',
+				direct: () => 'Installed straight from a repository or URL, so the version is unknown',
+				ambiguous: () => 'The lock file has several versions, so the one in use is unknown',
+				derived: () => 'The image tag is not the version of this product',
+				unlisted: () => 'Not in SETO’s version list',
+				separate: () => 'A related package SETO has no version table for',
+				unsupported: () => 'Not covered by SETO',
+				unavailable: () => 'Vulnerability data could not be loaded'
+			}
+		},
+		notices: {
+			moved: (name, version) => `${name} ${version} has been added to the table above.`,
+			returned: (name) => `${name} has been moved to “Could not check”.`,
+			changed: (name, version, verdict) => `${name} ${version}: ${verdict}`
+		},
+		verdict: {
+			affected: (count) => `${count} ${plural(count, 'vulnerability', 'vulnerabilities')}`,
+			modules: (count) =>
+				`${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in optional modules`
+		},
+		adding: {
+			product: 'Name',
+			productPlaceholder: 'Type a name',
+			noProduct: 'No match.',
+			moreProducts: 'Type a name to find more.',
+			version: 'Version',
+			latest: 'Latest',
+			listed: 'On the list',
+			fills: (written) =>
+				`Written as ${written} under “Could not check”. Pick the matching version to fill in that row.`,
+			another: (versions) =>
+				`${versions} ${versions.includes(',') ? 'are' : 'is'} already on the list. Another version is added separately.`,
+			needProduct: 'Pick a name.',
+			needVersion: 'Pick a version.',
+			duplicate: 'This version is already on the list.',
+			added: 'Added',
+			none: 'Nothing yet.',
+			done: 'View result',
+			submit: 'Add',
+			announce: (name, version, verdict) => `Added ${name} ${version}: ${verdict}`
+		},
+		sharing: {
+			lead: 'Anyone with the link can see this stack and its versions.',
+			copy: 'Copy link'
+		}
+	},
 	feed: {
 		subscribe: 'Subscribe',
 		title: (name) => `New ${name} vulnerabilities · SETO`,

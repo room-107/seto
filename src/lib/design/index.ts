@@ -8,6 +8,7 @@ export { default as Icon, type IconName } from './components/Icon.svelte';
 export { default as IconButton } from './components/IconButton.svelte';
 export { default as Logo } from './components/Logo.svelte';
 export { default as MultiSelect, type MultiSelectOption } from './components/MultiSelect.svelte';
+export { default as Notice } from './components/Notice.svelte';
 export { default as PackageLogo, type BrandIcon } from './components/PackageLogo.svelte';
 export { default as Panel } from './components/Panel.svelte';
 export { default as SearchField } from './components/SearchField.svelte';

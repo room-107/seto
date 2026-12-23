@@ -4,5 +4,5 @@
 	"compilerOptions": {
 		"strict": true
 	},
-	"include": ["src", "scripts", ".storybook", "seto.config.ts", "vite.config.ts", "playwright.config.ts"]
+	"include": ["src", "scripts", ".storybook", "seto.config.ts", "stack.config.ts", "vite.config.ts", "playwright.config.ts"]
 }

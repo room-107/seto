@@ -1,0 +1,73 @@
+import { asset, resolve } from '$app/paths';
+import type { PackageData } from '#lib/data/types.ts';
+import { TRANSLATED_LOCALES, type Locale } from '#lib/i18n/locales.ts';
+import type { TranslatedTexts } from '#lib/view/localize.ts';
+import type { StackCatalog } from './catalog.ts';
+import type { StackData } from './report.ts';
+
+/** 한꺼번에 받는 제품 수. 스택이 수십 개여도 브라우저의 연결을 다 차지하지 않게 한다. */
+const PARALLEL = 8;
+
+async function getJson<T>(url: string): Promise<T> {
+	const response = await fetch(url);
+	if (!response.ok) throw new Error(`${response.status} ${url}`);
+	return response.json() as Promise<T>;
+}
+
+/** 한 번 받은 것은 다시 받지 않는다. 받지 못한 것은 다음에 다시 물어본다. */
+function memoize<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
+	const pending = new Map<string, Promise<T>>();
+	return (key) => {
+		const found = pending.get(key);
+		if (found) return found;
+		const started = load(key);
+		pending.set(key, started);
+		started.catch(() => pending.delete(key));
+		return started;
+	};
+}
+
+export type StackClient = ReturnType<typeof createStackClient>;
+
+/** 점검에 필요한 제품의 데이터만 받는다. 화면 하나가 하나씩 만들어 쓴다. */
+export function createStackClient(locale: Locale) {
+	const catalog = memoize(() => getJson<StackCatalog>(resolve('/stack.json')));
+	const readCatalog = () => catalog('');
+
+	async function pathOf(slug: string): Promise<string> {
+		const { products } = await readCatalog();
+		const product = products.find((candidate) => candidate.slug === slug);
+		if (!product) throw new Error(slug);
+		return `${product.ecosystem}/${product.slug}.json`;
+	}
+
+	const urlOf = (path: string) => asset(`data/${path}` as Parameters<typeof asset>[0]);
+
+	const product = memoize(async (slug) => getJson<PackageData>(urlOf(await pathOf(slug))));
+
+	/** 취약점 제목과 요약의 번역. 없으면 원문을 보여주므로 실패해도 넘어간다. */
+	const texts = memoize(async (slug): Promise<TranslatedTexts> => {
+		if (!TRANSLATED_LOCALES.some((translated) => translated === locale)) return {};
+		try {
+			return await getJson<TranslatedTexts>(urlOf(`i18n/${locale}/${await pathOf(slug)}`));
+		} catch {
+			return {};
+		}
+	});
+
+	async function products(slugs: string[]): Promise<StackData> {
+		const { products: known } = await readCatalog();
+		const listed = new Set(known.map(({ slug }) => slug));
+		const queue = slugs.filter((slug) => listed.has(slug));
+		const data = new Map<string, PackageData | 'failed'>();
+		const work = async () => {
+			for (let slug = queue.shift(); slug !== undefined; slug = queue.shift()) {
+				data.set(slug, await product(slug).catch(() => 'failed' as const));
+			}
+		};
+		await Promise.all(Array.from({ length: PARALLEL }, work));
+		return data;
+	}
+
+	return { catalog: readCatalog, product, products, texts };
+}

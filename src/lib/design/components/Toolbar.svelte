@@ -5,14 +5,16 @@
 	type Props = {
 		title: string;
 		count?: number;
+		/** 좁은 화면에서도 제목과 버튼을 한 줄에 둔다. 버튼이 하나일 때 쓴다. */
+		inline?: boolean;
 		children?: Snippet;
 	};
 
-	let { title, count, children }: Props = $props();
+	let { title, count, inline = false, children }: Props = $props();
 </script>
 
 <div class="toolbar">
-	<div class="title"><SectionTitle {title} {count} /></div>
+	<div class={['title', { inline }]}><SectionTitle {title} {count} /></div>
 	{@render children?.()}
 </div>
 
@@ -30,7 +32,7 @@
 	}
 
 	@media (max-width: 760px) {
-		.title {
+		.title:not(.inline) {
 			flex-basis: 100%;
 		}
 	}

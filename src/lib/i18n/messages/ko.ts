@@ -1,3 +1,6 @@
+/** 버전 뒤에 붙는 조사. 읽는 소리에 받침이 있으면(영, 삼, 육, m, n) '으로'다. */
+const ro = (text: string) => (/[036mn]$/i.test(text) ? '으로' : '로');
+
 /** 한국어 문구. 다른 언어는 이 모양(Messages)을 그대로 채운다. */
 export const ko = {
 	site: {
@@ -267,6 +270,175 @@ export const ko = {
 		},
 		optionalLead: '사용하는 모듈만 확인하세요. 기본 구성 건수에는 넣지 않았습니다.',
 		incomparable: (names: string) => `한쪽 버전에만 배포되어 비교하지 않은 모듈: ${names}`
+	},
+	check: {
+		open: '내 스택 점검',
+		title: '내 스택 점검 · SETO',
+		description:
+			'공개 GitHub 저장소 주소나 docker-compose.yml, Dockerfile, package.json 같은 파일로, 쓰고 있는 데이터베이스와 서버, 라이브러리의 알려진 취약점과 권장 버전을 한 번에 확인합니다.',
+		lead: '쓰고 있는 도구의 취약점을 한 번에 확인합니다.',
+		repository: '공개 GitHub 저장소 주소',
+		submit: '점검',
+		addDirectly: '스택 직접 추가',
+		drop: {
+			title: '또는 파일을 여기에 놓으세요',
+			titleNarrow: '또는 파일을 선택하세요',
+			over: '놓으면 점검합니다',
+			files: (names: string) => `${names} 등`,
+			allFiles: '지원 파일 전체 보기',
+			choose: '파일 선택',
+			paste: '붙여넣기'
+		},
+		paste: {
+			label: '파일 내용',
+			placeholder: '파일 내용을 붙여넣으세요',
+			cancel: '취소',
+			/** "찾은 파일"에 적는, 이름이 없는 파일. */
+			source: '붙여넣은 내용'
+		},
+		loading: { label: '점검하는 중입니다', lead: '파일을 읽는 중입니다.' },
+		errors: {
+			emptyAddress: '저장소 주소를 입력하세요.',
+			invalidAddress: 'GitHub 저장소 주소가 아닙니다.',
+			missing: '저장소를 찾을 수 없습니다. 주소가 틀렸거나 비공개 저장소입니다.',
+			empty: '저장소에 읽을 수 있는 파일이 없습니다.',
+			limit: (time?: string) =>
+				`GitHub 요청 한도를 넘었습니다. ${time ? `${time} 이후에` : '잠시 뒤에'} 다시 시도하거나 파일을 넣으세요.`,
+			network: 'GitHub에 연결하지 못했습니다. 잠시 뒤에 다시 시도하거나 파일을 넣으세요.',
+			noFiles: '읽을 수 있는 파일이 없습니다. 지원 파일을 확인하세요.',
+			noStack: '파일에 적힌 스택이 없습니다.',
+			lockOnly:
+				'잠금 파일만으로는 직접 설치한 라이브러리를 알 수 없습니다. package.json 같은 파일도 함께 넣으세요.',
+			broken: (files: string) => `형식이 잘못되어 읽지 못했습니다: ${files}`,
+			unknownText: '어떤 파일의 내용인지 알 수 없습니다. 파일을 그대로 넣어 보세요.',
+			data: 'SETO 데이터를 불러오지 못했습니다. 잠시 뒤에 다시 시도하세요.',
+			link: '링크를 읽을 수 없습니다. 주소가 잘렸거나 바뀌었습니다.'
+		},
+		notes: {
+			skippedRepository: (count: number) =>
+				`파일 ${count}개는 읽지 않았습니다. 저장소가 크면 하위 폴더 주소를 넣어 나눠 점검하세요.`,
+			skippedFiles: (count: number) => `파일 ${count}개는 한도를 넘어 읽지 않았습니다.`,
+			truncated: '파일이 많아 목록의 일부만 확인했습니다.',
+			mixedNames:
+				'이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다. 폴더째 놓으면 함께 읽습니다.',
+			unreadable: (files: string) => `읽지 못한 파일: ${files}`,
+			dropped: (count: number) => `스택이 많아 ${count}개는 넣지 않았습니다.`,
+			unavailable: '취약점 데이터를 받지 못한 스택이 있습니다.',
+			incomplete: '링크가 잘렸거나 바뀌어 일부 스택을 읽지 못했습니다.'
+		},
+		result: {
+			mine: '내 스택',
+			shared: '공유받은 점검 결과',
+			sharedLead: '최신 데이터로 다시 확인한 결과입니다.',
+			units: (count: number) => `${count}개`,
+			directOnly: '직접 설치한 라이브러리만 셉니다.',
+			filesRead: '읽은 파일',
+			moreFiles: (count: number) => `외 ${count}개`,
+			again: '새로 점검'
+		},
+		kinds: {
+			label: '종류',
+			all: '모든 종류',
+			server: '데이터베이스·서버',
+			library: '라이브러리'
+		},
+		status: { affected: '취약점 있음', clean: '알려진 취약점 없음' },
+		add: '스택 추가',
+		remove: '삭제',
+		removeItem: (name: string, version: string) => `${name} ${version} 삭제`,
+		stack: '스택',
+		tableLabel: '스택별 취약점',
+		columns: {
+			version: '사용 버전',
+			written: '적힌 버전',
+			reason: '이유',
+			files: '찾은 파일'
+		},
+		order: '실제 공격, 심각도, 건수 순으로 놓습니다.',
+		addedByHand: '직접 추가',
+		moduleCount: (count: number) => `선택 모듈 ${count}건`,
+		openVulnerabilities: (name: string, version: string, count: number) =>
+			`${name} ${version} 취약점 ${count}건 보기`,
+		openModules: (name: string, version: string, count: number) =>
+			`${name} ${version} 선택 모듈 취약점 ${count}건 보기`,
+		allVersions: (name: string) => `${name} 모든 버전`,
+		safe: {
+			shortSafe: (version: string) => `권장 ${version}`,
+			shortUpper: (version: string) => `상위 ${version}`,
+			shortNone: '권장 없음'
+		},
+		picker: {
+			label: (name: string) => `${name} 버전`,
+			choose: '버전 고르기',
+			unknown: '모름'
+		},
+		empty: '추가한 스택이 없습니다.',
+		noMatch: '조건에 맞는 스택이 없습니다.',
+		clearFilters: '필터 지우기',
+		unknown: {
+			title: '확인 못 함',
+			count: (count: number) => `확인 못 함 ${count}개`,
+			lead: '위 건수에 넣지 않았습니다.',
+			leadPick: '쓰고 있는 버전을 고르면 위 표에 넣습니다.',
+			tableLabel: '확인하지 못한 스택',
+			sources: { docker: 'Docker 이미지', runtime: '버전 파일' },
+			reasons: {
+				range: () => '범위만 적혀 있어 정확한 버전을 알 수 없음',
+				series: (head?: string) =>
+					head ? `${head}.x 중 어느 버전인지 알 수 없음` : '정확한 버전을 알 수 없음',
+				floating: (tag = 'latest') =>
+					tag === 'latest' ? 'latest는 고정된 버전이 아님' : `${tag} 태그는 고정된 버전이 아님`,
+				missing: () => '버전이 적혀 있지 않음',
+				managed: () => '버전을 상위 POM이나 BOM에서 정해 알 수 없음',
+				variable: (name?: string) =>
+					name ? `변수 ${name}의 값을 알 수 없음` : '변수의 값을 알 수 없음',
+				digest: () => '다이제스트만 적혀 있어 버전을 알 수 없음',
+				registry: () => '공개 레지스트리의 이미지가 아님',
+				direct: () => '저장소나 주소에서 바로 설치해 버전을 알 수 없음',
+				ambiguous: () => '잠금 파일에 버전이 여러 개라 어느 것인지 알 수 없음',
+				derived: () => '이미지 태그가 이 제품의 버전이 아님',
+				unlisted: () => 'SETO의 버전 목록에 없음',
+				separate: () => 'SETO에 버전별 표가 없는 관련 패키지',
+				unsupported: () => 'SETO에 없는 스택',
+				unavailable: () => '취약점 데이터를 받지 못함'
+			}
+		},
+		notices: {
+			moved: (name: string, version: string) =>
+				`${name} ${version}의 결과를 위 표에 넣었습니다.`,
+			returned: (name: string) => `${name}: 확인 못 함으로 옮겼습니다.`,
+			changed: (name: string, version: string, verdict: string) => `${name} ${version}: ${verdict}`
+		},
+		verdict: {
+			affected: (count: number) => `취약점 ${count}건`,
+			modules: (count: number) => `선택 모듈 취약점 ${count}건`
+		},
+		adding: {
+			product: '스택',
+			productPlaceholder: '스택 이름',
+			noProduct: '맞는 스택이 없습니다.',
+			moreProducts: '이름을 입력하면 더 찾을 수 있습니다.',
+			version: '버전',
+			latest: '최신',
+			listed: '목록에 있음',
+			fills: (written: string) =>
+				`확인 못 함에 ${written}${ro(written)} 적혀 있습니다. 맞는 버전을 고르면 그 줄에 채웁니다.`,
+			another: (versions: string) =>
+				`${versions} 버전이 이미 있습니다. 다른 버전은 따로 추가합니다.`,
+			needProduct: '스택을 고르세요.',
+			needVersion: '버전을 고르세요.',
+			duplicate: '이미 목록에 있는 버전입니다.',
+			added: '추가한 스택',
+			none: '아직 없습니다.',
+			done: '결과 보기',
+			submit: '추가',
+			announce: (name: string, version: string, verdict: string) =>
+				`${name} ${version} 추가: ${verdict}`
+		},
+		sharing: {
+			lead: '링크를 아는 사람은 누구나 이 스택과 버전을 볼 수 있습니다.',
+			copy: '링크 복사'
+		}
 	},
 	feed: {
 		subscribe: '구독',

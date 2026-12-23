@@ -1,5 +1,7 @@
 <script module lang="ts">
 	import preview from '#storybook/preview.ts';
+	import { expect } from 'storybook/test';
+	import Button from './Button.svelte';
 	import MultiSelect from './MultiSelect.svelte';
 	import Panel from './Panel.svelte';
 	import SearchField from './SearchField.svelte';
@@ -17,6 +19,26 @@
 <Story name="Title only">
 	{#snippet template(args)}
 		<Panel><Toolbar title={args.title} count={args.count} /></Panel>
+	{/snippet}
+</Story>
+
+<Story
+	name="One button stays beside the title"
+	args={{ title: '패키지', count: 910 }}
+	play={async ({ canvas }) => {
+		const title = canvas.getByRole('heading', { name: /패키지/ }).getBoundingClientRect();
+		const button = canvas.getByRole('link', { name: '내 스택 점검' }).getBoundingClientRect();
+		await expect(button.top).toBeLessThan(title.bottom);
+	}}
+>
+	{#snippet template(args)}
+		<div class="phone">
+			<Panel>
+				<Toolbar title={args.title} count={args.count} inline>
+					<Button href="#check">내 스택 점검</Button>
+				</Toolbar>
+			</Panel>
+		</div>
 	{/snippet}
 </Story>
 
@@ -48,3 +70,9 @@
 		</Panel>
 	{/snippet}
 </Story>
+
+<style>
+	.phone {
+		max-width: 390px;
+	}
+</style>

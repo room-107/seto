@@ -3,12 +3,14 @@
 	import { expect, fn } from 'storybook/test';
 	import Button from './Button.svelte';
 
+	const submitted = fn();
+
 	const { Story } = preview.meta({
 		title: 'Components/Button',
 		component: Button,
 		tags: ['autodocs'],
 		argTypes: {
-			variant: { control: 'inline-radio', options: ['outline', 'text'] },
+			variant: { control: 'inline-radio', options: ['outline', 'primary', 'text', 'quiet'] },
 			href: { control: 'text' },
 			external: { control: 'boolean' }
 		},
@@ -27,6 +29,39 @@
 </Story>
 
 <Story name="Text" args={{ variant: 'text' }}>검색과 필터 지우기</Story>
+
+<Story name="Primary" args={{ variant: 'primary' }}>파일 선택</Story>
+
+<Story
+	name="Quiet"
+	args={{ variant: 'quiet', opensDialog: true }}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByRole('button', { name: '스택 직접 추가' })).toHaveAttribute(
+			'aria-haspopup',
+			'dialog'
+		);
+	}}
+>
+	스택 직접 추가
+</Story>
+
+<Story
+	name="Submit from outside the form"
+	asChild
+	play={async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole('button', { name: '추가' }));
+		await expect(submitted).toHaveBeenCalled();
+	}}
+>
+	<form
+		id="story-form"
+		onsubmit={(event) => {
+			event.preventDefault();
+			submitted();
+		}}
+	></form>
+	<Button variant="primary" type="submit" form="story-form">추가</Button>
+</Story>
 
 <Story
 	name="External link"

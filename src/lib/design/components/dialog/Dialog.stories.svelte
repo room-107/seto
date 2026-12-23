@@ -19,6 +19,8 @@
 	let open = $state(false);
 	let selected = $state<CveRow>();
 	let confirming = $state(false);
+	let adding = $state(false);
+	let added = $state<string[]>([]);
 
 	function close() {
 		open = false;
@@ -126,6 +128,35 @@
 			<Dialog.Footer>
 				<Button onclick={() => (confirming = false)}>지우기</Button>
 				<Button variant="text" onclick={() => (confirming = false)}>취소</Button>
+			</Dialog.Footer>
+		</Dialog.Root>
+	{/snippet}
+</Story>
+
+<Story
+	name="Narrow with a fixed height"
+	play={async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole('button', { name: '스택 추가' }));
+		const dialog = canvas.getByRole('dialog', { name: '스택 추가' });
+		await waitFor(() => expect(dialog).toBeVisible());
+		await expect(dialog.getBoundingClientRect().width).toBeLessThanOrEqual(540);
+		const height = dialog.getBoundingClientRect().height;
+		await userEvent.click(canvas.getByRole('button', { name: '추가' }));
+		await expect(dialog.getBoundingClientRect().height).toBe(height);
+		await userEvent.click(canvas.getByRole('button', { name: '취소' }));
+		await waitFor(() => expect(canvas.queryByRole('dialog')).not.toBeInTheDocument());
+	}}
+>
+	{#snippet template()}
+		<Button onclick={() => (adding = true)}>스택 추가</Button>
+		<Dialog.Root open={adding} narrow tall onclose={() => (adding = false)}>
+			<Dialog.Header><Dialog.Title>스택 추가</Dialog.Title></Dialog.Header>
+			<Dialog.Content>
+				{#each added as version (version)}<p>PostgreSQL {version}</p>{/each}
+			</Dialog.Content>
+			<Dialog.Footer end>
+				<Button onclick={() => (adding = false)}>취소</Button>
+				<Button variant="primary" onclick={() => added.push(`16.${added.length + 1}`)}>추가</Button>
 			</Dialog.Footer>
 		</Dialog.Root>
 	{/snippet}

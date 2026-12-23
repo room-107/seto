@@ -10,9 +10,11 @@
 		label: string;
 		rows?: number;
 		columns?: number;
+		/** 표 머리글 자리. 표가 놓일지 아직 모르면 뺀다. */
+		head?: boolean;
 	};
 
-	let { label, rows = 8, columns = 6 }: Props = $props();
+	let { label, rows = 8, columns = 6, head = true }: Props = $props();
 
 	const WIDTHS = ['72%', '56%', '40%', '64%', '48%', '36%'];
 	const rowIds = $derived(Array.from({ length: rows }, (_, index) => `row-${index}`));
@@ -26,9 +28,11 @@
 	aria-busy="true"
 	style:--columns={columns - 1}
 >
-	<div class="head">
-		{#each columnIds as column (column)}<Skeleton width="48%" height="10px" />{/each}
-	</div>
+	{#if head}
+		<div class="head">
+			{#each columnIds as column (column)}<Skeleton width="48%" height="10px" />{/each}
+		</div>
+	{/if}
 	{#each rowIds as row, rowIndex (row)}
 		<div class="row">
 			{#each columnIds as column, columnIndex (column)}

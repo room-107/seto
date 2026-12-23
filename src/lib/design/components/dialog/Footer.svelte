@@ -2,12 +2,16 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	type Props = { children: Snippet };
+	type Props = {
+		/** 버튼을 오른쪽 끝에 모은다. */
+		end?: boolean;
+		children: Snippet;
+	};
 
-	let { children }: Props = $props();
+	let { end = false, children }: Props = $props();
 </script>
 
-<div class="dialog-footer">
+<div class={['dialog-footer', { end }]}>
 	{@render children()}
 </div>
 
@@ -20,5 +24,9 @@
 		align-items: center;
 		padding: var(--space-3-5) var(--gutter);
 		border-top: 1px solid var(--color-border);
+	}
+
+	.end {
+		justify-content: flex-end;
 	}
 </style>

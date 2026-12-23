@@ -27,6 +27,18 @@
 	{/snippet}
 </Story>
 
+<Story
+	name="Without head"
+	args={{ head: false }}
+	play={async ({ canvas }) => {
+		await expect(canvas.getByRole('status').children).toHaveLength(6);
+	}}
+>
+	{#snippet template(args)}
+		<Panel><SkeletonTable {...args} /></Panel>
+	{/snippet}
+</Story>
+
 <Story name="Single bar" asChild>
 	<Panel><Skeleton width="40%" height="20px" /></Panel>
 </Story>

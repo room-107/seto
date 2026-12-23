@@ -31,9 +31,26 @@
 		moreLabel: string;
 		/** 값이 잘못됐을 때 입력란 아래에 적는 말. */
 		error?: string;
+		disabled?: boolean;
+		/** 목록이 입력란보다 넓을 때 맞추는 쪽. 오른쪽 끝에 놓인 좁은 입력란은 end로 둔다. */
+		align?: 'start' | 'end';
+		/** 모달이 열릴 때 초점을 받는다. */
+		autofocus?: boolean;
 	};
 
-	let { label, options, value, onchange, placeholder, emptyLabel, moreLabel, error }: Props = $props();
+	let {
+		label,
+		options,
+		value,
+		onchange,
+		placeholder,
+		emptyLabel,
+		moreLabel,
+		error,
+		disabled = false,
+		align = 'start',
+		autofocus = false
+	}: Props = $props();
 
 	const id = $props.id();
 
@@ -103,6 +120,21 @@
 		}
 	}
 
+	let input: HTMLInputElement | undefined;
+	const bindInput: Attachment<HTMLInputElement> = (element) => {
+		input = element;
+	};
+
+	export function focus() {
+		input?.focus();
+	}
+
+	/** 초점을 옮기고 목록을 연다. 앞 칸을 고르면 다음 칸으로 이어지는 폼에서 쓴다. */
+	export function openList() {
+		input?.focus();
+		show();
+	}
+
 	const revealActive: Attachment<HTMLElement> = (list) => {
 		list.children[active]?.scrollIntoView({ block: 'nearest' });
 	};
@@ -111,8 +143,12 @@
 <div class="combobox">
 	<label for={id}>{label}</label>
 	<div class="field">
+		<!-- svelte-ignore a11y_autofocus (모달이 열릴 때만 쓴다) -->
 		<input
 			{id}
+			{@attach bindInput}
+			{disabled}
+			{autofocus}
 			type="text"
 			role="combobox"
 			autocomplete="off"
@@ -138,7 +174,7 @@
 		/>
 		<span class="caret"><Icon name="caret" /></span>
 		{#if open}
-			<div class="popover">
+			<div class={['popover', align]}>
 				{#if shown.length}
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions (누르는 동안 입력란이 초점을 잃지 않게 한다) -->
 					<ul
@@ -213,6 +249,11 @@
 		box-shadow: inset 0 0 0 1px var(--color-severity-critical);
 	}
 
+	input:disabled {
+		background: var(--color-surface-sunken);
+		cursor: not-allowed;
+	}
+
 	.caret {
 		position: absolute;
 		right: var(--space-2-5);
@@ -235,8 +276,13 @@
 		box-shadow: var(--shadow-popover);
 	}
 
+	.end {
+		left: auto;
+		right: 0;
+	}
+
 	ul {
-		max-height: 320px;
+		max-height: min(320px, 40dvh);
 		overflow: hidden auto;
 		overscroll-behavior: contain;
 	}

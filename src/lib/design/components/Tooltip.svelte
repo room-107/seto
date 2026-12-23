@@ -10,14 +10,16 @@
 	import type { Attachment } from 'svelte/attachments';
 
 	type Props = {
-		text: string;
+		/** 짧은 설명. 묶음 목록처럼 모양이 있는 설명은 content로 준다. */
+		text?: string;
+		content?: Snippet;
 		/** 감쌀 글자. */
 		children?: Snippet;
 		/** 직접 그리는 트리거. 받은 id를 aria-describedby에 넣는다. */
 		trigger?: Snippet<[describedBy: string]>;
 	};
 
-	let { text, children, trigger }: Props = $props();
+	let { text, content, children, trigger }: Props = $props();
 
 	const id = $props.id();
 	const GAP = 6;
@@ -52,14 +54,25 @@
 	function hide() {
 		if (bubble?.matches(':popover-open')) bubble.hidePopover();
 	}
+
+	/** 손가락은 떼는 순간 벗어난 것으로 친다. 그때 닫으면 읽을 틈이 없어 다른 곳을 누를 때 닫는다. */
+	function leave(event: PointerEvent) {
+		if (event.pointerType !== 'touch') hide();
+	}
+
+	function dismiss(event: PointerEvent) {
+		if (event.pointerType === 'touch' && !anchor?.contains(event.target as Node)) hide();
+	}
 </script>
+
+<svelte:document onpointerdown={dismiss} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions (마우스와 초점 이벤트로 설명을 띄울 뿐, 동작은 없다) -->
 <span
 	class="anchor"
 	{@attach bindAnchor}
 	onpointerenter={show}
-	onpointerleave={hide}
+	onpointerleave={leave}
 	onfocusin={show}
 	onfocusout={hide}
 	onkeydown={(event) => {
@@ -73,7 +86,9 @@
 		<span class="text" tabindex="0" aria-describedby={id}>{@render children?.()}</span>
 	{/if}
 </span>
-<span {id} class="bubble" role="tooltip" popover="manual" {@attach bindBubble}>{text}</span>
+<span {id} class={['bubble', { wide: content }]} role="tooltip" popover="manual" {@attach bindBubble}>
+	{#if content}{@render content()}{:else}{text}{/if}
+</span>
 
 <style>
 	.anchor {
@@ -105,5 +120,9 @@
 		white-space: normal;
 		box-shadow: var(--shadow-dialog);
 		pointer-events: none;
+	}
+
+	.wide {
+		max-width: min(420px, calc(100vw - 16px));
 	}
 </style>

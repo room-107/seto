@@ -15,6 +15,10 @@ describe('seto.config', () => {
 		).toEqual(['System.Text.Json']);
 	});
 
+	it('제품이 아닌 화면의 주소를 쓰지 않는다', () => {
+		expect(targets.map(slugOf).filter((slug) => slug === 'check')).toEqual([]);
+	});
+
 	it('겹치는 이름을 찾는다. 대소문자는 가리지 않는다', () => {
 		expect(
 			findDuplicateSlugs([

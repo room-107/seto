@@ -10,10 +10,14 @@
 	type Props = {
 		open: boolean;
 		onclose: () => void;
+		/** 입력 몇 칸이나 짧은 안내만 담는 좁은 모달. */
+		narrow?: boolean;
+		/** 내용이 늘어도 모달의 높이가 바뀌지 않게 한다. */
+		tall?: boolean;
 		children: Snippet;
 	};
 
-	let { open, onclose, children }: Props = $props();
+	let { open, onclose, narrow = false, tall = false, children }: Props = $props();
 
 	const titleId = $props.id();
 
@@ -27,6 +31,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (키보드는 Esc의 cancel 이벤트로 닫는다) -->
 <dialog
+	class={{ narrow, tall }}
 	aria-labelledby={titleId}
 	{@attach syncOpen}
 	oncancel={(event) => {
@@ -56,6 +61,14 @@
 		box-shadow: var(--shadow-dialog);
 	}
 
+	.narrow {
+		width: min(540px, calc(100vw - 32px));
+	}
+
+	.tall {
+		height: min(560px, calc(100dvh - 48px));
+	}
+
 	dialog[open] {
 		display: flex;
 		flex-direction: column;
@@ -66,12 +79,17 @@
 	}
 
 	@media (max-width: 760px) {
-		dialog {
+		dialog,
+		.narrow {
 			margin: auto 0 0;
 			width: 100vw;
 			max-width: none;
 			max-height: 88dvh;
 			border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+		}
+
+		.tall {
+			height: 88dvh;
 		}
 	}
 

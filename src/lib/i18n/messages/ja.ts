@@ -272,6 +272,169 @@ export const ja: Messages = {
 		optionalLead: '使用しているモジュールだけ確認してください。基本構成の件数には含めていません。',
 		incomparable: (names) => `片方のバージョンにしか配布されていないため比較していないモジュール: ${names}`
 	},
+	check: {
+		open: '自分のスタックを点検',
+		title: '自分のスタックを点検 · SETO',
+		description:
+			'公開 GitHub リポジトリの URL や docker-compose.yml、Dockerfile、package.json などのファイルから、使っているデータベース・サーバー・ライブラリの既知の脆弱性と推奨バージョンをまとめて確認できます。',
+		lead: '使っているツールの脆弱性をまとめて確認します。',
+		repository: '公開 GitHub リポジトリの URL',
+		submit: '点検',
+		addDirectly: '手動で追加',
+		drop: {
+			title: 'またはファイルをここにドロップ',
+			titleNarrow: 'またはファイルを選択',
+			over: 'ドロップすると点検します',
+			files: (names) => `${names} など`,
+			allFiles: '対応ファイルをすべて見る',
+			choose: 'ファイルを選択',
+			paste: '貼り付け'
+		},
+		paste: {
+			label: 'ファイルの内容',
+			placeholder: 'ファイルの内容を貼り付けてください',
+			cancel: 'キャンセル',
+			source: '貼り付けた内容'
+		},
+		loading: { label: '点検しています', lead: 'ファイルを読み込んでいます。' },
+		errors: {
+			emptyAddress: 'リポジトリの URL を入力してください。',
+			invalidAddress: 'GitHub リポジトリの URL ではありません。',
+			missing: 'リポジトリが見つかりません。URL が間違っているか、非公開のリポジトリです。',
+			empty: 'リポジトリに読み取れるファイルがありません。',
+			limit: (time) =>
+				`GitHub のリクエスト上限を超えました。${time ? `${time} 以降に` : 'しばらくしてから'}もう一度試すか、ファイルを追加してください。`,
+			network:
+				'GitHub に接続できませんでした。しばらくしてからもう一度試すか、ファイルを追加してください。',
+			noFiles: '読み取れるファイルがありません。対応ファイルを確認してください。',
+			noStack: 'ファイルにスタックが書かれていません。',
+			lockOnly:
+				'ロックファイルだけでは、直接インストールしたライブラリが分かりません。package.json などのファイルも一緒に追加してください。',
+			broken: (files) => `形式が正しくないため読み取れませんでした: ${files}`,
+			unknownText: 'どのファイルの内容か分かりません。ファイルをそのまま追加してみてください。',
+			data: 'SETO のデータを読み込めませんでした。しばらくしてからもう一度お試しください。',
+			link: 'リンクを読み取れません。URL が途中で切れているか、変更されています。'
+		},
+		notes: {
+			skippedRepository: (count) =>
+				`ファイル${count}個は読み取っていません。大きなリポジトリは、サブフォルダーの URL で分けて点検してください。`,
+			skippedFiles: (count) => `ファイル${count}個は上限を超えたため読み取っていません。`,
+			truncated: 'ファイルが多いため、一覧の一部だけを確認しました。',
+			mixedNames:
+				'同じ名前のファイルがあるため、ロックファイルは使っていません。フォルダーごとドロップすると一緒に読み取ります。',
+			unreadable: (files) => `読み取れなかったファイル: ${files}`,
+			dropped: (count) => `スタックが多いため、${count}個は含めていません。`,
+			unavailable: '脆弱性データを取得できなかったスタックがあります。',
+			incomplete: 'リンクが途中で切れているか変更されているため、一部のスタックを読み取れませんでした。'
+		},
+		result: {
+			mine: '自分のスタック',
+			shared: '共有された点検結果',
+			sharedLead: '最新のデータで確認し直した結果です。',
+			units: (count) => `${count}個`,
+			directOnly: '直接インストールしたライブラリだけを数えます。',
+			filesRead: '読み取ったファイル',
+			moreFiles: (count) => `ほか${count}個`,
+			again: '新しく点検'
+		},
+		kinds: {
+			label: '種類',
+			all: 'すべての種類',
+			server: 'データベース・サーバー',
+			library: 'ライブラリ'
+		},
+		status: { affected: '脆弱性あり', clean: '既知の脆弱性なし' },
+		add: 'スタックを追加',
+		remove: '削除',
+		removeItem: (name, version) => `${name} ${version} を削除`,
+		stack: 'スタック',
+		tableLabel: 'スタック別の脆弱性',
+		columns: {
+			version: '使用バージョン',
+			written: '記載のバージョン',
+			reason: '理由',
+			files: '見つけたファイル'
+		},
+		order: '実際の攻撃、深刻度、件数の順に並べます。',
+		addedByHand: '手動で追加',
+		moduleCount: (count) => `オプションモジュール ${count}件`,
+		openVulnerabilities: (name, version, count) => `${name} ${version} の脆弱性${count}件を見る`,
+		openModules: (name, version, count) =>
+			`${name} ${version} のオプションモジュールの脆弱性${count}件を見る`,
+		allVersions: (name) => `${name} のすべてのバージョン`,
+		safe: {
+			shortSafe: (version) => `推奨 ${version}`,
+			shortUpper: (version) => `上位 ${version}`,
+			shortNone: '推奨なし'
+		},
+		picker: {
+			label: (name) => `${name} のバージョン`,
+			choose: 'バージョンを選ぶ',
+			unknown: '不明'
+		},
+		empty: '追加したスタックがありません。',
+		noMatch: '条件に合うスタックがありません。',
+		clearFilters: 'フィルターをクリア',
+		unknown: {
+			title: '確認できず',
+			count: (count) => `確認できず ${count}個`,
+			lead: '上の件数には含めていません。',
+			leadPick: '使っているバージョンを選ぶと上の表に入ります。',
+			tableLabel: '確認できなかったスタック',
+			sources: { docker: 'Docker イメージ', runtime: 'バージョンファイル' },
+			reasons: {
+				range: () => '範囲だけが書かれていて、正確なバージョンが不明',
+				series: (head) => (head ? `${head}.x のどのバージョンか不明` : '正確なバージョンが不明'),
+				floating: (tag = 'latest') => `${tag} は固定されたバージョンではない`,
+				missing: () => 'バージョンが書かれていない',
+				managed: () => 'バージョンを親 POM や BOM で決めているため不明',
+				variable: (name) => (name ? `変数 ${name} の値が不明` : '変数の値が不明'),
+				digest: () => 'ダイジェストだけが書かれていて、バージョンが不明',
+				registry: () => '公開レジストリのイメージではない',
+				direct: () => 'リポジトリや URL から直接インストールするため、バージョンが不明',
+				ambiguous: () => 'ロックファイルに複数のバージョンがあり、どれか不明',
+				derived: () => 'イメージのタグがこの製品のバージョンではない',
+				unlisted: () => 'SETO のバージョン一覧にない',
+				separate: () => 'SETO にバージョン別の表がない関連パッケージ',
+				unsupported: () => 'SETO にないスタック',
+				unavailable: () => '脆弱性データを取得できなかった'
+			}
+		},
+		notices: {
+			moved: (name, version) => `${name} ${version} の結果を上の表に入れました。`,
+			returned: (name) => `${name}: 「確認できず」に移しました。`,
+			changed: (name, version, verdict) => `${name} ${version}: ${verdict}`
+		},
+		verdict: {
+			affected: (count) => `脆弱性${count}件`,
+			modules: (count) => `オプションモジュールの脆弱性${count}件`
+		},
+		adding: {
+			product: 'スタック',
+			productPlaceholder: 'スタック名',
+			noProduct: '一致するスタックがありません。',
+			moreProducts: '名前を入力するとさらに探せます。',
+			version: 'バージョン',
+			latest: '最新',
+			listed: '一覧にあり',
+			fills: (written) =>
+				`「確認できず」に ${written} と書かれています。合うバージョンを選ぶとその行に入ります。`,
+			another: (versions) =>
+				`${versions} はすでにあります。別のバージョンは別の行として追加します。`,
+			needProduct: 'スタックを選んでください。',
+			needVersion: 'バージョンを選んでください。',
+			duplicate: 'すでに一覧にあるバージョンです。',
+			added: '追加したスタック',
+			none: 'まだありません。',
+			done: '結果を見る',
+			submit: '追加',
+			announce: (name, version, verdict) => `${name} ${version} を追加: ${verdict}`
+		},
+		sharing: {
+			lead: 'リンクを知っている人は誰でも、このスタックとバージョンを見られます。',
+			copy: 'リンクをコピー'
+		}
+	},
 	feed: {
 		subscribe: '購読',
 		title: (name) => `${name} の新しい脆弱性 · SETO`,

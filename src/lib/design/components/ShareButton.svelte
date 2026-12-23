@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import Notice from './Notice.svelte';
 
 	type Props = {
 		label: string;
@@ -19,10 +20,7 @@
 
 	let { label, copiedLabel, title, url = () => location.href, compact = false }: Props = $props();
 
-	const NOTICE_MS = 2000;
-
-	let copied = $state(false);
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let notice = $state<Notice>();
 
 	async function share() {
 		const target = url();
@@ -37,9 +35,7 @@
 			}
 		}
 		await navigator.clipboard.writeText(target);
-		copied = true;
-		clearTimeout(timer);
-		timer = setTimeout(() => (copied = false), NOTICE_MS);
+		notice?.show(copiedLabel);
 	}
 </script>
 
@@ -47,7 +43,7 @@
 	<Icon name="share" />
 	<span class={{ compact }}>{label}</span>
 </button>
-<span class="notice" role="status">{#if copied}{copiedLabel}{/if}</span>
+<Notice bind:this={notice} />
 
 <style>
 	button {
@@ -58,26 +54,5 @@
 		.compact {
 			display: none;
 		}
-	}
-
-	.notice {
-		position: fixed;
-		z-index: 30;
-		left: 50%;
-		bottom: var(--space-6);
-		transform: translateX(-50%);
-		padding: var(--space-2-5) var(--space-4);
-		border-radius: var(--radius-pill);
-		background: var(--color-accent);
-		color: var(--color-on-accent);
-		font-size: var(--font-size-md);
-		font-weight: var(--font-weight-semibold);
-		box-shadow: var(--shadow-dialog);
-		pointer-events: none;
-	}
-
-	/* 화면 읽기 프로그램이 알림을 놓치지 않게, 비어 있을 때도 자리는 두고 보이지만 않게 한다. */
-	.notice:empty {
-		opacity: 0;
 	}
 </style>

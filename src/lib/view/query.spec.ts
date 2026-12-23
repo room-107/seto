@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextSort, patchSearch, readHomeQuery, readPackageQuery } from './query.ts';
+import { nextSort, patchSearch, readCheckQuery, readHomeQuery, readPackageQuery } from './query.ts';
 
 describe('readPackageQuery', () => {
 	it('주소에 없는 값은 기본값이다', () => {
@@ -21,9 +21,11 @@ describe('readPackageQuery', () => {
 	});
 
 	it('비교 화면의 두 버전을 읽고 모르는 화면은 버린다', () => {
-		expect(
-			readPackageQuery(new URLSearchParams('view=compare&from=16.1&to=16.16'))
-		).toMatchObject({ view: 'compare', from: '16.1', to: '16.16' });
+		expect(readPackageQuery(new URLSearchParams('view=compare&from=16.1&to=16.16'))).toMatchObject({
+			view: 'compare',
+			from: '16.1',
+			to: '16.16'
+		});
 		expect(readPackageQuery(new URLSearchParams('view=chart')).view).toBeUndefined();
 	});
 
@@ -85,7 +87,9 @@ describe('patchSearch', () => {
 		expect(patchSearch(empty, { sort: { key: 'epss', direction: 'descending' } })).toBe(
 			'?sort=-epss'
 		);
-		expect(patchSearch(empty, { sort: { key: 'epss', direction: 'ascending' } })).toBe('?sort=epss');
+		expect(patchSearch(empty, { sort: { key: 'epss', direction: 'ascending' } })).toBe(
+			'?sort=epss'
+		);
 	});
 });
 
@@ -102,6 +106,21 @@ describe('nextSort', () => {
 		expect(nextSort({ key: 'total', direction: 'ascending' }, 'cvss')).toEqual({
 			key: 'cvss',
 			direction: 'descending'
+		});
+	});
+});
+
+describe('readCheckQuery', () => {
+	it('결과 화면과 필터를 읽고 모르는 값은 버린다', () => {
+		expect(readCheckQuery(new URLSearchParams('view=result&kind=server&status=affected'))).toEqual({
+			result: true,
+			kind: 'server',
+			status: 'affected'
+		});
+		expect(readCheckQuery(new URLSearchParams('view=x&kind=x&status=x'))).toEqual({
+			result: false,
+			kind: undefined,
+			status: undefined
 		});
 	});
 });
