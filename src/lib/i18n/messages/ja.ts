@@ -219,6 +219,48 @@ export const ja: Messages = {
 			}
 		}
 	},
+	compare: {
+		open: 'バージョン比較',
+		pageTitle: (name, from, to) => `${name} ${from} → ${to} 比較 · SETO`,
+		back: 'バージョン一覧',
+		from: '現在のバージョン',
+		to: '移行先のバージョン',
+		placeholder: 'バージョンを入力',
+		noMatch: '一致するバージョンがありません。',
+		moreOptions: 'バージョンを入力するとさらに探せます。',
+		unknown: '一覧にないバージョンです。',
+		useRecommended: (version) => `推奨バージョン ${version} を選ぶ`,
+		pick: '2つのバージョンを選ぶと、移行で解消される脆弱性を表示します。',
+		noRecommended: '推奨バージョンがありません。移行先のバージョンを選んでください。',
+		currentClean: '現在のバージョンに既知の脆弱性はありません。移行先のバージョンを選んでください。',
+		same: '2つのバージョンが同じです。別のバージョンを選んでください。',
+		single: 'バージョンが1つだけなので比較できません。',
+		downgrade: '移行先のバージョンが現在のバージョンより古いものです。',
+		swap: 'バージョンを入れ替える',
+		prerelease: '移行先のバージョンは正式版ではなくプレリリースです。',
+		verdict: {
+			fixed: (fixed) => `既知の脆弱性${fixed}件が解消されます`,
+			mixed: (fixed, added) => `既知の脆弱性${fixed}件が解消され、${added}件が新たに該当します`,
+			worse: (added) => `既知の脆弱性${added}件が新たに該当します`,
+			unchanged: (remaining) => `解消される脆弱性はなく、${remaining}件がそのまま残ります`,
+			clean: 'どちらのバージョンにも既知の脆弱性はありません',
+			targetUnassessed: '移行先のバージョンはサポートが終了しており、解消されるか判断できません',
+			currentUnassessed: '現在のバージョンはサポートが終了しており、解消される件数は分かりません'
+		},
+		exploitedFixed: (count) => `解消される脆弱性のうち${count}件は実際の攻撃に使われました。`,
+		exploitedLeft: (count) => `移行先には、実際の攻撃に使われた脆弱性${count}件が該当します。`,
+		eol: (version, detail) => `${version}: ${detail}`,
+		counts: '脆弱性の件数',
+		exploited: '悪用あり',
+		groups: {
+			fixed: '解消',
+			missing: '移行先には記録なし',
+			remaining: 'そのまま残る',
+			added: '移行先のみ'
+		},
+		optionalLead: '使用しているモジュールだけ確認してください。基本構成の件数には含めていません。',
+		incomparable: (names) => `片方のバージョンにしか配布されていないため比較していないモジュール: ${names}`
+	},
 	range: {
 		from: (version) => `${version} 以上`,
 		before: (version) => `${version} 未満`,

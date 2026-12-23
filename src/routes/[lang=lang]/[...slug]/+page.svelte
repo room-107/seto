@@ -47,8 +47,17 @@
 	const query = $derived(readPackageQuery(browser ? page.url.searchParams : NO_PARAMS));
 	const loading = $derived(browser ? loadPackage(data.dataPath) : undefined);
 
+	const title = $derived(
+		query.view === 'compare' && query.from && query.to
+			? m.compare.pageTitle(data.summary.name, query.from, query.to)
+			: m.package.title(data.summary.name)
+	);
+
+	const hrefOf = (change: QueryPatch) =>
+		`${page.url.pathname}${patchSearch(page.url.searchParams, change)}`;
+
 	function patch(change: QueryPatch) {
-		void goto(`${page.url.pathname}${patchSearch(page.url.searchParams, change)}`, {
+		void goto(hrefOf(change), {
 			replace: true,
 			reset: false
 		});
@@ -56,7 +65,7 @@
 </script>
 
 <Seo
-	title={m.package.title(data.summary.name)}
+	{title}
 	description={m.package.description(data.summary.name)}
 	structured={{
 		'@type': 'BreadcrumbList',
@@ -74,12 +83,12 @@
 
 {#if loading}
 	{#await loading}
-		<PackageView summary={data.summary} icon={data.icon} {query} onpatch={patch} />
+		<PackageView summary={data.summary} {title} icon={data.icon} {query} onpatch={patch} {hrefOf} />
 	{:then pkg}
-		<PackageView summary={data.summary} icon={data.icon} data={pkg} {query} onpatch={patch} />
+		<PackageView summary={data.summary} {title} icon={data.icon} data={pkg} {query} onpatch={patch} {hrefOf} />
 	{:catch}
-		<PackageView summary={data.summary} icon={data.icon} failed {query} onpatch={patch} />
+		<PackageView summary={data.summary} {title} icon={data.icon} failed {query} onpatch={patch} {hrefOf} />
 	{/await}
 {:else}
-	<PackageView summary={data.summary} icon={data.icon} {query} onpatch={patch} />
+	<PackageView summary={data.summary} {title} icon={data.icon} {query} onpatch={patch} {hrefOf} />
 {/if}

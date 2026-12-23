@@ -224,6 +224,59 @@ export const en: Messages = {
 			}
 		}
 	},
+	compare: {
+		open: 'Compare versions',
+		pageTitle: (name, from, to) => `${name} ${from} → ${to} comparison · SETO`,
+		back: 'All versions',
+		from: 'Current version',
+		to: 'Target version',
+		placeholder: 'Type a version',
+		noMatch: 'No matching version.',
+		moreOptions: 'Type a version to find more.',
+		unknown: 'This version is not on the list.',
+		useRecommended: (version) => `Use recommended version ${version}`,
+		pick: 'Pick two versions to see which vulnerabilities the move fixes.',
+		noRecommended: 'There is no recommended version. Pick a target version yourself.',
+		currentClean: 'The current version has no known vulnerabilities. Pick a target version yourself.',
+		same: 'Both versions are the same. Pick a different one.',
+		single: 'There is only one version, so there is nothing to compare.',
+		downgrade: 'The target version is older than the current version.',
+		swap: 'Swap versions',
+		prerelease: 'The target version is a prerelease, not a stable release.',
+		verdict: {
+			fixed: (fixed) =>
+				fixed === 1 ? 'Fixes 1 known vulnerability' : `Fixes ${fixed} known vulnerabilities`,
+			mixed: (fixed, added) => `Fixes ${fixed} known vulnerabilities and adds ${added}`,
+			worse: (added) =>
+				added === 1 ? 'Adds 1 known vulnerability' : `Adds ${added} known vulnerabilities`,
+			unchanged: (remaining) =>
+				remaining === 1
+					? 'Fixes nothing: 1 known vulnerability remains'
+					: `Fixes nothing: ${remaining} known vulnerabilities remain`,
+			clean: 'Neither version has known vulnerabilities',
+			targetUnassessed: 'The target version is end of life, so fixes cannot be confirmed',
+			currentUnassessed: 'The current version is end of life, so the number of fixes is unknown'
+		},
+		exploitedFixed: (count) =>
+			count === 1
+				? '1 of the fixed vulnerabilities has been exploited in real attacks.'
+				: `${count} of the fixed vulnerabilities have been exploited in real attacks.`,
+		exploitedLeft: (count) =>
+			count === 1
+				? '1 vulnerability exploited in real attacks affects the target version.'
+				: `${count} vulnerabilities exploited in real attacks affect the target version.`,
+		eol: (version, detail) => `${version}: ${detail}`,
+		counts: 'Vulnerability counts',
+		exploited: 'Exploited',
+		groups: {
+			fixed: 'Fixed',
+			missing: 'Not recorded for target',
+			remaining: 'Remaining',
+			added: 'Only in target'
+		},
+		optionalLead: 'Check only the modules you use. They are not included in the base setup count.',
+		incomparable: (names) => `Not compared because only one of the versions ships them: ${names}`
+	},
 	range: {
 		from: (version) => `${version} or later`,
 		before: (version) => `before ${version}`,

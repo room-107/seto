@@ -13,8 +13,18 @@ describe('readPackageQuery', () => {
 			at: '',
 			in: '',
 			rel: false,
-			cve: ''
+			cve: '',
+			view: undefined,
+			from: '',
+			to: ''
 		});
+	});
+
+	it('비교 화면의 두 버전을 읽고 모르는 화면은 버린다', () => {
+		expect(
+			readPackageQuery(new URLSearchParams('view=compare&from=16.1&to=16.16'))
+		).toMatchObject({ view: 'compare', from: '16.1', to: '16.16' });
+		expect(readPackageQuery(new URLSearchParams('view=chart')).view).toBeUndefined();
 	});
 
 	it('필터, 정렬, 모달 상태를 읽는다', () => {

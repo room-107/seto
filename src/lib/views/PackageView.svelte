@@ -39,7 +39,9 @@
 		sortRows,
 		toRows
 	} from '#lib/view/versions.ts';
+	import { recommendedOf } from '#lib/view/compare.ts';
 	import { relatedAt } from '#lib/view/related.ts';
+	import CompareView from './CompareView.svelte';
 	import PackageScope from './PackageScope.svelte';
 	import RelatedTable from './RelatedTable.svelte';
 	import VersionTable from './VersionTable.svelte';
@@ -47,14 +49,18 @@
 
 	type Props = {
 		summary: PackageSummary;
+		/** 공유할 때 붙는 제목. */
+		title: string;
 		icon?: BrandIconRef;
 		data?: PackageData;
 		failed?: boolean;
 		query: PackageQuery;
 		onpatch: (patch: QueryPatch) => void;
+		/** 지금 주소에서 일부만 바꾼 주소. 화면을 옮기는 링크에 쓴다. */
+		hrefOf: (patch: QueryPatch) => string;
 	};
 
-	let { summary, icon, data, failed = false, query, onpatch }: Props = $props();
+	let { summary, title, icon, data, failed = false, query, onpatch, hrefOf }: Props = $props();
 
 	const m = useMessages();
 
@@ -72,6 +78,23 @@
 	function optionalCountOf(entry: VersionEntry): number | undefined {
 		return data && entry.related ? relatedAt(data, entry).length : undefined;
 	}
+
+	/** 비교 화면. 공유한 주소의 뜻이 데이터가 바뀌어도 그대로이게 권장 버전도 주소에 적는다. */
+	const compareHref = $derived.by(() => {
+		if (!data || data.versions.length < 2) return undefined;
+		const { versions } = data;
+		return (from: string) =>
+			hrefOf({
+				view: 'compare',
+				from,
+				to: recommendedOf(versions.find((entry) => entry.version === from)),
+				at: '',
+				in: '',
+				rel: false,
+				cve: ''
+			});
+	});
+	const comparing = $derived(query.view === 'compare');
 
 	const rows = $derived(data ? toRows(data) : []);
 	const filtered = $derived(data ? filterRows(rows, data, query) : []);
@@ -129,18 +152,20 @@
 					compact
 					label={m.common.share}
 					copiedLabel={m.common.copied}
-					title={m.package.title(summary.name)}
+					{title}
 				/>
 			</div>
 		</div>
-		<div class="chips">
-			<SegmentedControl
-				label={scoped ? m.package.scope.baseStatus : m.package.status.label}
-				options={statusOptions}
-				value={query.status ?? ''}
-				onchange={(status) => onpatch({ status })}
-			/>
-		</div>
+		{#if !comparing}
+			<div class="chips">
+				<SegmentedControl
+					label={scoped ? m.package.scope.baseStatus : m.package.status.label}
+					options={statusOptions}
+					value={query.status ?? ''}
+					onchange={(status) => onpatch({ status })}
+				/>
+			</div>
+		{/if}
 	</Panel>
 
 	{#if data && scoped}
@@ -151,70 +176,81 @@
 		<Panel variant="notice" tag="div">{m.package.advisoryScope[summary.advisoryScope]}</Panel>
 	{/if}
 
-	<Panel fill>
-		<Toolbar title={m.package.versions} count={data ? visible.length : undefined}>
-			<SearchField label={m.package.search} value={query.q} oninput={(q) => onpatch({ q })} />
-			<Select
-				label={m.package.major}
-				options={majorOptions}
-				value={query.major}
-				onchange={(major) => onpatch({ major })}
-			/>
-			<MultiSelect
-				label={m.package.show}
-				options={showOptions}
-				values={shown}
-				align="end"
-				onchange={(values) =>
-					onpatch(
-						Object.fromEntries(showOptions.map(({ value }) => [value, values.includes(value)]))
-					)}
-			/>
-		</Toolbar>
-		{#if failed}
-			<EmptyState message={m.package.loadFailed}>
-				<Button variant="text" onclick={() => location.reload()}>{m.package.retry}</Button>
-			</EmptyState>
-		{:else if !data}
-			<SkeletonTable label={m.package.loading} columns={10} />
-		{:else if visible.length}
-			<VersionTable
-				label={m.package.tableLabel(summary.name)}
-				rows={visible}
-				sort={query.sort}
-				{scoped}
-				onsort={(key) => onpatch({ sort: nextSort(query.sort, key) })}
-				onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
-				relatedCount={optional.length ? optionalCountOf : undefined}
-				onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
-			/>
-		{:else}
-			<EmptyState message={m.package.empty} image={emptySearch}>
-				<Button
-					variant="text"
-					onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: true })}
-				>
-					{m.common.reset}
-				</Button>
-			</EmptyState>
-		{/if}
-	</Panel>
-
-	{#if independent.length}
-		<Panel id="related">
-			<SectionTitle title={m.package.related.title} count={independent.length} />
-			<p class="lead">{m.package.related.lead}</p>
-			<RelatedTable
-				related={independent}
-				{icon}
-				onopen={(name) => onpatch({ at: '', in: name, rel: false, cve: '' })}
-			/>
+	{#if data && comparing}
+		<CompareView
+			{summary}
+			{data}
+			{query}
+			{onpatch}
+			backHref={hrefOf({ view: undefined, from: '', to: '', rel: false, cve: '' })}
+		/>
+	{:else}
+		<Panel fill>
+			<Toolbar title={m.package.versions} count={data ? visible.length : undefined}>
+				<SearchField label={m.package.search} value={query.q} oninput={(q) => onpatch({ q })} />
+				<Select
+					label={m.package.major}
+					options={majorOptions}
+					value={query.major}
+					onchange={(major) => onpatch({ major })}
+				/>
+				<MultiSelect
+					label={m.package.show}
+					options={showOptions}
+					values={shown}
+					align="end"
+					onchange={(values) =>
+						onpatch(
+							Object.fromEntries(showOptions.map(({ value }) => [value, values.includes(value)]))
+						)}
+				/>
+				{#if compareHref}<Button href={compareHref('')}>{m.compare.open}</Button>{/if}
+			</Toolbar>
+			{#if failed}
+				<EmptyState message={m.package.loadFailed}>
+					<Button variant="text" onclick={() => location.reload()}>{m.package.retry}</Button>
+				</EmptyState>
+			{:else if !data}
+				<SkeletonTable label={m.package.loading} columns={10} />
+			{:else if visible.length}
+				<VersionTable
+					label={m.package.tableLabel(summary.name)}
+					rows={visible}
+					sort={query.sort}
+					{scoped}
+					onsort={(key) => onpatch({ sort: nextSort(query.sort, key) })}
+					onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
+					relatedCount={optional.length ? optionalCountOf : undefined}
+					onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
+				/>
+			{:else}
+				<EmptyState message={m.package.empty} image={emptySearch}>
+					<Button
+						variant="text"
+						onclick={() => onpatch({ q: '', major: '', status: '', pre: false, eol: true })}
+					>
+						{m.common.reset}
+					</Button>
+				</EmptyState>
+			{/if}
 		</Panel>
+
+		{#if independent.length}
+			<Panel id="related">
+				<SectionTitle title={m.package.related.title} count={independent.length} />
+				<p class="lead">{m.package.related.lead}</p>
+				<RelatedTable
+					related={independent}
+					{icon}
+					onopen={(name) => onpatch({ at: '', in: name, rel: false, cve: '' })}
+				/>
+			</Panel>
+		{/if}
 	{/if}
 </main>
 
-{#if data}
-	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} />
+{#if data && !comparing}
+	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} {compareHref} />
 {/if}
 
 <style>

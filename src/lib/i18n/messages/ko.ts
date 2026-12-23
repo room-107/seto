@@ -217,6 +217,49 @@ export const ko = {
 			}
 		}
 	},
+	compare: {
+		open: '버전 비교',
+		pageTitle: (name: string, from: string, to: string) => `${name} ${from} → ${to} 비교 · SETO`,
+		back: '버전 목록',
+		from: '지금 버전',
+		to: '옮길 버전',
+		placeholder: '버전 입력',
+		noMatch: '맞는 버전이 없습니다.',
+		moreOptions: '버전을 입력하면 더 찾을 수 있습니다.',
+		unknown: '목록에 없는 버전입니다.',
+		useRecommended: (version: string) => `권장 버전 ${version} 고르기`,
+		pick: '두 버전을 고르면 옮겼을 때 해결되는 취약점을 보여줍니다.',
+		noRecommended: '권장 버전이 없습니다. 옮길 버전을 직접 고르세요.',
+		currentClean: '지금 버전에는 알려진 취약점이 없습니다. 옮길 버전을 직접 고르세요.',
+		same: '두 버전이 같습니다. 다른 버전을 고르세요.',
+		single: '버전이 하나뿐이라 비교할 수 없습니다.',
+		downgrade: '옮길 버전이 지금 버전보다 낮습니다.',
+		swap: '두 버전 바꾸기',
+		prerelease: '옮길 버전은 정식 버전이 아닌 프리릴리스입니다.',
+		verdict: {
+			fixed: (fixed: number) => `알려진 취약점 ${fixed}건이 해결됩니다`,
+			mixed: (fixed: number, added: number) =>
+				`알려진 취약점 ${fixed}건이 해결되고 ${added}건이 새로 걸립니다`,
+			worse: (added: number) => `알려진 취약점 ${added}건이 새로 걸립니다`,
+			unchanged: (remaining: number) => `해결되는 취약점 없이 ${remaining}건이 그대로 남습니다`,
+			clean: '두 버전 모두 알려진 취약점이 없습니다',
+			targetUnassessed: '옮길 버전은 지원이 끝나 해결되는지 알 수 없습니다',
+			currentUnassessed: '지금 버전은 지원이 끝나 몇 건이 해결되는지 알 수 없습니다'
+		},
+		exploitedFixed: (count: number) => `해결되는 취약점 가운데 ${count}건은 실제 공격에 쓰였습니다.`,
+		exploitedLeft: (count: number) => `옮길 버전에는 실제 공격에 쓰인 취약점 ${count}건이 걸립니다.`,
+		eol: (version: string, detail: string) => `${version}: ${detail}`,
+		counts: '취약점 건수',
+		exploited: '실제 공격',
+		groups: {
+			fixed: '해결',
+			missing: '옮길 버전에는 기록 없음',
+			remaining: '그대로 남음',
+			added: '옮길 버전에만 있음'
+		},
+		optionalLead: '사용하는 모듈만 확인하세요. 기본 구성 건수에는 넣지 않았습니다.',
+		incomparable: (names: string) => `한쪽 버전에만 배포되어 비교하지 않은 모듈: ${names}`
+	},
 	range: {
 		from: (version: string) => `${version} 이상`,
 		before: (version: string) => `${version} 미만`,

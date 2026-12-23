@@ -8,6 +8,7 @@
 		chevronRight: { size: 16, stroke: 1.6, paths: ['m6 3.5 4.5 4.5L6 12.5'] },
 		chevronLeft: { size: 18, stroke: 1.7, paths: ['M11 4 6 9l5 5'] },
 		chevronDown: { size: 12, stroke: 1.4, paths: ['m3.5 5 2.5 2.5L8.5 5'] },
+		arrowRight: { size: 16, stroke: 1.6, paths: ['M3 8h10', 'm9 4 4 4-4 4'] },
 		caret: { size: 16, stroke: 1.6, paths: ['m4 6 4 4 4-4'] },
 		check: { size: 16, stroke: 1.8, paths: ['m3.5 8.5 3 3 6-6.5'] },
 		globe: {
