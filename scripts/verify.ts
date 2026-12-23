@@ -126,9 +126,11 @@ for (const target of targets) {
 			)
 		);
 		// 제조사 공지에는 있지만 CVE 공식 기록이 아직 공개되지 않은 취약점은 표에 넣을 수 없다. 예외로 센다.
+		// .NET의 릴리스 메타데이터는 SDK와 NuGet 패키지만의 CVE도 섞어 적는다. 이것도 예외로 센다.
 		if (target.ecosystem === 'db') {
 			for (const id of notInTable.filter((candidate) => !expected.includes(candidate))) {
-				if (!(await isPublishedCve(id))) expected.push(id);
+				const outside = () => ecosystem.outOfScope?.(target.name, id, entry.version);
+				if (!(await isPublishedCve(id)) || (await outside())) expected.push(id);
 			}
 		}
 		const missing = notInTable.filter((id) => !expected.includes(id));
@@ -159,7 +161,7 @@ for (const target of targets) {
 		} else if (expected.length) {
 			exceptions++;
 			console.log(
-				`예외 ${key} ${entry.version}: 알려진 상한, Go 경로 차이, 공개 전 CVE 기록 또는 공지 목록에 아직 없음 [${expected}]`
+				`예외 ${key} ${entry.version}: 알려진 상한, Go 경로 차이, 공개 전 CVE 기록, 대상이 아닌 번호 또는 공지 목록에 아직 없음 [${expected}]`
 			);
 		} else {
 			console.log(`일치 ${key} ${entry.version}: ${entry.vulns.length}건`);

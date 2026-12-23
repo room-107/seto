@@ -54,3 +54,9 @@ export async function request(url: string, init: RequestInit = {}): Promise<Resp
 export async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 	return (await request(url, init)).json() as Promise<T>;
 }
+
+export const githubHeaders = {
+	accept: 'application/vnd.github+json',
+	// 토큰 없이는 한 시간에 60번까지다. 자동 갱신에서는 저장소 토큰을 넣는다.
+	...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
+};

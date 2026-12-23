@@ -1,9 +1,12 @@
 import { inInterval } from '#lib/judge/affected.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
 import { compareWithoutBuild } from '#lib/versions/jdk.ts';
+import { cvesFixedAfter, namesNoRuntimeVersion, type DotnetRelease } from '#lib/judge/dotnet.ts';
 import { pep440Scheme } from '#lib/versions/pep440.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
-import { request } from './http.ts';
+import { fetchRecord } from './cve-list.ts';
+import { githubHeaders, request, requestJson } from './http.ts';
+import { searchNvd } from './nvd.ts';
 import { isNodeAffected, loadNodeCore } from './node-core.ts';
 import { loadOracleJava } from './oracle-java.ts';
 import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
@@ -117,12 +120,6 @@ type GithubAdvisory = {
 	vulnerabilities:
 		| { package: { name: string | null } | null; vulnerable_version_range: string | null }[]
 		| null;
-};
-
-const githubHeaders = {
-	accept: 'application/vnd.github+json',
-	// 토큰 없이는 한 시간에 60번까지다. 자동 갱신에서는 저장소 토큰을 넣는다.
-	...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
 };
 
 const repositoryAdvisories = new Map<string, Promise<GithubAdvisory[]>>();
@@ -295,8 +292,62 @@ const java: Reader = async (version, scheme) =>
 			return bound !== undefined && compareWithoutBuild(version, bound) <= 0;
 		})
 		.map(({ id }) => id);
+const DOTNET_INDEX =
+	'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json';
+
+let dotnetChannels: Promise<{ version: string; releases: DotnetRelease[] }[]> | undefined;
+
+async function loadDotnetChannels() {
+	const index = await requestJson<{
+		'releases-index': { 'channel-version': string; 'releases.json': string }[];
+	}>(DOTNET_INDEX);
+	return Promise.all(
+		index['releases-index'].map(async (channel) => ({
+			version: channel['channel-version'],
+			releases: (await requestJson<{ releases: DotnetRelease[] }>(channel['releases.json']))
+				.releases
+		}))
+	);
+}
+
+/**
+ * .NET 릴리스 메타데이터는 릴리스마다 그 릴리스가 고친 CVE를 적는다. 버전 X는 같은 계열에서
+ * X보다 뒤에 나온 릴리스가 고친 CVE에 걸린다. CVE 기록의 범위와 따로 만드는 목록이라 서로 맞춰 볼 수 있다.
+ */
+const dotnet: Reader = async (version, scheme) => {
+	dotnetChannels ??= loadDotnetChannels();
+	const channel = (await dotnetChannels).find(
+		(item) => scheme.line(item.version) === scheme.line(version)
+	);
+	const ids = channel && cvesFixedAfter(channel.releases, version);
+	if (!ids) throw new Error(`.NET ${version}: 릴리스 메타데이터에 없는 버전이다`);
+	return ids;
+};
+
+/**
+ * 릴리스 하나에 런타임, SDK, NuGet 패키지가 같이 나가고 cve-list에는 셋이 섞여 있다. 제조사의
+ * CVE 기록이 그 계열의 런타임 버전을 적지 않은 번호는 런타임 표의 대상이 아니다. 다른 기관이 낸 번호
+ * (MessagePack 같은 외부 패키지)는 NVD도 .NET으로 보지 않을 때만 대상이 아니다.
+ */
+export async function isOutsideAdvisoryScope(
+	name: string,
+	id: string,
+	line: string,
+	scheme: VersionScheme
+): Promise<boolean> {
+	if (name !== '.NET') return false;
+	const record = await fetchRecord(id);
+	if (!record || !namesNoRuntimeVersion(record.containers.cna.affected ?? [], line, scheme)) return false;
+	if (record.cveMetadata.assignerShortName === 'microsoft') return true;
+	const [nvd] = await searchNvd({ cveId: id });
+	const matches = (nvd?.configurations ?? [])
+		.flatMap((configuration) => configuration.nodes)
+		.flatMap((node) => node.cpeMatch ?? []);
+	return !matches.some((match) => /:microsoft:(\.net|\.net_core|asp\.net_core):/.test(match.criteria));
+}
 
 const READERS: Record<string, Reader> = {
+	'.NET': dotnet,
 	PostgreSQL: postgresql,
 	nginx,
 	MySQL: mysql,
@@ -319,6 +370,14 @@ export async function knownVendorIds(name: string): Promise<Set<string> | undefi
 	if (name === 'Rust') return rustIds;
 	// JDK에 같이 든 라이브러리(libpng, Little CMS)의 취약점은 Oracle이 번호를 내지 않아 Oracle 기록에 없다.
 	if (name === 'Java') return new Set((await loadOracleJava()).map(({ id }) => id));
+	if (name === '.NET' && dotnetChannels) {
+		return new Set(
+			(await dotnetChannels)
+				.flatMap(({ releases }) => releases)
+				.flatMap((release) => release['cve-list'] ?? [])
+				.map((item) => item['cve-id'].trim())
+		);
+	}
 	return undefined;
 }
 

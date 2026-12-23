@@ -28,8 +28,8 @@ export type Target = {
 /**
  * 데이터베이스·서버를 수집하는 방법.
  * - releases: endoflife.date release-data의 제품 이름
- * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터 첫 자리다.
- *   JDK는 버전 표기부터 달라서(8u432-b06, 17.0.13+11) jdk로 따로 읽는다
+ * - series: 버전 계열을 나누는 자리. PostgreSQL은 10부터 첫 자리, 그 전은 두 자리다. Node.js는 1부터,
+ *   .NET은 5부터 첫 자리다. JDK는 버전 표기부터 달라서(8u432-b06, 17.0.13+11) jdk로 따로 읽는다
  * - cpes: NVD에서 CVE 번호를 찾을 때 쓰는 CPE(제조사:제품)
  * - cnas: 그 제품의 CVE를 내는 기관. keyword가 있으면 그 말이 든 것만 찾는다
  * - products: CVE 기록의 affected에서 이 제품으로 볼 이름
@@ -37,7 +37,17 @@ export type Target = {
  */
 export type DbSource = {
 	releases: string;
-	series: 'major' | 'minor' | 'postgresql' | 'nodejs' | 'jdk';
+	series: 'major' | 'minor' | 'postgresql' | 'nodejs' | 'jdk' | 'dotnet';
+	/**
+	 * CVE 기록의 제품 이름 뒤에 계열과 설치 위치가 붙는 제품(`.NET 8.0 installed on Linux`).
+	 * products에는 앞부분만 적는다.
+	 */
+	versionedProducts?: boolean;
+	/**
+	 * CVE 기록이 빠뜨린 계열을 채우는 보안 공지 저장소. 이슈의 패키지 표를 읽는다.
+	 * 대조에 쓰는 출처와는 달라야 한다.
+	 */
+	announcements?: string;
 	/** 영향 범위의 경계를 시험판(3.14.0a1)으로 적는 제품. 시험판 표시를 떼고 읽는다. */
 	prereleaseBounds?: boolean;
 	/**
@@ -423,6 +433,31 @@ export const targets: Target[] = [
 		role: 'runtime',
 		icon: 'go',
 		related: ['toolchain']
+	},
+
+	{
+		ecosystem: 'db',
+		name: '.NET',
+		slug: 'dotnet',
+		role: 'runtime',
+		language: 'csharp',
+		icon: 'dotnet',
+		db: {
+			releases: 'dotnet',
+			series: 'dotnet',
+			versionedProducts: true,
+			announcements: 'dotnet/announcements',
+			cpes: ['microsoft:.net', 'microsoft:.net_core', 'microsoft:asp.net_core'],
+			// 새 CVE는 NVD가 CPE를 붙이기 전이라 설명의 낱말로도 찾는다. 낱말은 통째로만 맞아
+			// `.NET`이 `ASP.NET`을 찾지 못하고, QUIC과 Visual Studio만 적은 설명도 있다.
+			cnas: ['.NET', 'ASP.NET', 'QUIC', 'Visual Studio'].map((keyword) => ({
+				source: 'secure@microsoft.com',
+				keyword
+			})),
+			products: ['.NET', '.NET Core', 'ASP.NET Core'],
+			advisoryHost: 'msrc.microsoft.com',
+			advisories: 'https://github.com/dotnet/announcements/issues?q=label%3ASecurity'
+		}
 	},
 
 	// 모바일 프레임워크. 취약점은 대부분 OS나 앱에 등록돼서 프레임워크에 걸린 건수는 적다.
