@@ -40,6 +40,10 @@
 </Dialog.Root>
 
 <style>
+	p {
+		color: var(--color-text);
+	}
+
 	.link {
 		max-height: 150px;
 		margin-top: var(--space-3);

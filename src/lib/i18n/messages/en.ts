@@ -369,7 +369,7 @@ export const en: Messages = {
 		stack: 'Stack',
 		tableLabel: 'Vulnerabilities in your stack',
 		columns: {
-			version: 'Version in use',
+			version: 'In use',
 			written: 'Written version',
 			reason: 'Reason',
 			files: 'Found in'
@@ -385,7 +385,7 @@ export const en: Messages = {
 		safe: {
 			shortSafe: (version) => `Use ${version}`,
 			shortUpper: (version) => `Higher ${version}`,
-			shortNone: 'None recommended'
+			shortNone: 'No upgrade'
 		},
 		picker: {
 			label: (name) => `${name} version`,
