@@ -1,0 +1,1 @@
+{"GO-2025-3540":{"title":"go-redis における、接続確立中の `CLIENT SETINFO` タイムアウト時の応答順序の乱れの可能性","summary":"github.com/redis/go-redis で、接続確立中に CLIENT SETINFO がタイムアウトすると、応答の順序が乱れる可能性があります。"}}

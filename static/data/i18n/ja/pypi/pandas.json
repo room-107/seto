@@ -1,0 +1,1 @@
+{"PYSEC-2020-73":{"title":"DISPUTED pandas 1.0.3 以前における、reduce が os.system を呼び出す場合の read_pickle() 関数に渡された信頼できないファイルのデシリアライズとコマンド実行","summary":"DISPUTED pandas 1.0.3 以前では、reduce が os.system を呼び出す場合、read_pickle() 関数に渡された信頼できないファイルをデシリアライズしてコマンドを実行する可能性があります。注: read_pickle() 関数は安全でないと文書化されており、安全な方法で使うのはユーザーの責任であるため、第三者はこの問題に異議を唱えています。"}}

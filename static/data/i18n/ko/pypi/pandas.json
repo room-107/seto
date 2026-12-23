@@ -1,0 +1,1 @@
+{"PYSEC-2020-73":{"title":"DISPUTED reduce가 os.system을 호출하는 경우 read_pickle() 함수에 전달된 신뢰할 수 없는 파일의 역직렬화와 명령 실행(pandas 1.0.3 이하)","summary":"DISPUTED pandas 1.0.3 이하는 reduce가 os.system을 호출하면 read_pickle() 함수에 전달된 신뢰할 수 없는 파일을 역직렬화하고 명령을 실행할 수 있습니다. 참고: 제3자는 이 문제에 이의를 제기합니다. read_pickle() 함수는 안전하지 않다고 문서화되어 있으며 함수를 안전하게 사용할 책임은 사용자에게 있기 때문입니다."}}
