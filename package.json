@@ -15,7 +15,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"preview:pages": "pnpm dlx wrangler@4 d1 migrations apply seto-shares --local && pnpm dlx wrangler@4 pages dev build --port 4174",
+		"preview:pages": "pnpm dlx wrangler@4 d1 migrations apply seto-share --local && pnpm dlx wrangler@4 pages dev build --port 4174",
 		"prepare": "husky && (svelte-kit sync || echo '')",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",

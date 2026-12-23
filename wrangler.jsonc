@@ -6,12 +6,12 @@
 	"name": "seto-no2",
 	"compatibility_date": "2026-12-17",
 	"pages_build_output_dir": "./build",
-	// 짧은 공유 링크를 두는 곳. 표는 배포 전에 `pnpm dlx wrangler@4 d1 migrations apply seto-shares --remote`로 만든다.
+	// 짧은 공유 링크를 두는 곳. 표는 배포 전에 `pnpm dlx wrangler@4 d1 migrations apply seto-share --remote`로 만든다.
 	"d1_databases": [
 		{
 			"binding": "SHARES",
-			"database_name": "seto-shares",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_name": "seto-share",
+			"database_id": "3c4fd332-9921-4c13-bf8b-90c986970bc8",
 			"migrations_dir": "migrations"
 		}
 	]
