@@ -97,7 +97,8 @@
 
 	/** 전부 친 값은 목록에서 고르지 않고 벗어나도 받는다. */
 	function leave() {
-		const needle = keyOf(typed ?? '');
+		if (!typed) return close();
+		const needle = keyOf(typed);
 		const [first] = matches;
 		if (needle && first && keyOf(first.value) === needle) choose(first);
 		else close();
