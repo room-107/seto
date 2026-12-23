@@ -30,7 +30,11 @@ function pickSupportedVersions(data: PackageData): VersionEntry[] {
 }
 
 function pickVersions(data: PackageData): VersionEntry[] {
-	if (data.ecosystem === 'db') return pickSupportedVersions(data);
+	if (data.ecosystem === 'db') {
+		// Rust처럼 지원 계열이 하나뿐이고 대조 출처가 옛 버전도 적는 제품은 전부 확인한다.
+		const all = targets.some((target) => target.name === data.name && target.db?.verifyAllVersions);
+		return all ? data.versions : pickSupportedVersions(data);
+	}
 	const stable = data.versions.filter((entry) => !entry.prerelease);
 	if (!stable.length) return [];
 	const mostAffected = stable.reduce((top, entry) =>
