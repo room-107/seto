@@ -6,6 +6,7 @@ import { mavenScheme } from './maven.ts';
 import { npmScheme } from './npm.ts';
 import { nugetScheme } from './nuget.ts';
 import { pep440Scheme } from './pep440.ts';
+import { releaseScheme } from './release.ts';
 import type { VersionScheme } from './scheme.ts';
 
 export const SCHEMES: Partial<Record<EcosystemId, VersionScheme>> = {
@@ -16,7 +17,8 @@ export const SCHEMES: Partial<Record<EcosystemId, VersionScheme>> = {
 	db: jdkScheme,
 	packagist: composerScheme,
 	rubygems: gemScheme,
-	go: npmScheme,
+	// 시맨틱 버전에 Grafana의 +security-01 표기를 더 읽는다.
+	go: releaseScheme,
 	crates: npmScheme,
 	nuget: nugetScheme
 };

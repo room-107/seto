@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '#lib/i18n/index.ts';
+import { SCHEMES } from '#lib/versions/index.ts';
 import { npmScheme } from '#lib/versions/npm.ts';
 import { describeRanges } from './intervals.ts';
 
@@ -91,5 +92,12 @@ describe('describeRanges', () => {
 			text
 		);
 		expect(lines.map((line) => line.patch)).toEqual(['11.1.4', '12.3.5', '15.2.3']);
+	});
+
+	it('취약점만 고친 Grafana 릴리스를 원래 버전과 구분한다', () => {
+		const intervals = [{ introduced: '12.0.0', fixed: '12.0.2+security-01' }];
+		const at = (version: string) => describeRanges({ intervals }, SCHEMES.go, text, version)[0].current;
+		expect(at('v12.0.2')).toBe(true);
+		expect(at('v12.0.2+security-01')).toBe(false);
 	});
 });
