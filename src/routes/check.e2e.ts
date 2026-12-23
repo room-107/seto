@@ -1,0 +1,364 @@
+import { expect, test, type Page, type Request } from '@playwright/test';
+import type { PackageData, VersionEntry } from '#lib/data/types.ts';
+
+// 건수와 버전 목록은 수집할 때마다 달라진다. 지금 데이터에서 버전을 찾아 쓴다.
+async function load(page: Page, path: string): Promise<PackageData> {
+	return (await page.request.get(`/data/${path}.json`)).json();
+}
+
+function find(data: PackageData, matches: (entry: VersionEntry) => boolean): VersionEntry {
+	const entry = data.versions.find(matches);
+	if (!entry) throw new Error(`${data.slug}: 조건에 맞는 버전이 없다`);
+	return entry;
+}
+
+const isAffected = (entry: VersionEntry) =>
+	!entry.prerelease && !entry.eol && entry.vulns.length > 0;
+
+const CORS = { 'access-control-allow-origin': '*' };
+
+/** GitHub 대신 답한다. 저장소 하나에 이 파일들이 있는 것처럼 한다. */
+async function serveRepository(page: Page, files: Record<string, string>) {
+	await page.route('https://api.github.com/**', (route) =>
+		route.fulfill({
+			headers: CORS,
+			json: {
+				truncated: false,
+				tree: Object.entries(files).map(([path, text]) => ({
+					path,
+					type: 'blob',
+					size: text.length
+				}))
+			}
+		})
+	);
+	await page.route('https://raw.githubusercontent.com/**', (route) => {
+		const path = Object.keys(files).find((name) => route.request().url().endsWith(`/${name}`));
+		return route.fulfill({ headers: CORS, body: files[path ?? ''] });
+	});
+}
+
+const answerWith = (page: Page, status: number, headers: Record<string, string> = {}) =>
+	page.route('https://api.github.com/**', (route) =>
+		route.fulfill({
+			status,
+			headers: {
+				...CORS,
+				'access-control-expose-headers': Object.keys(headers).join(','),
+				...headers
+			},
+			json: {}
+		})
+	);
+
+/** 스크립트가 다 붙은 입력 화면을 연다. */
+const open = (page: Page) => page.goto('/ko/check', { waitUntil: 'networkidle' });
+
+async function checkAddress(page: Page, address: string) {
+	await page.getByRole('textbox', { name: '공개 GitHub 저장소 주소' }).fill(address);
+	await page.getByRole('button', { name: '점검', exact: true }).click();
+}
+
+const fileOf = (name: string, text: string) => ({
+	name,
+	mimeType: 'text/plain',
+	buffer: Buffer.from(text)
+});
+
+const known = (page: Page) => page.getByRole('region', { name: /스택별 취약점/ });
+const unknown = (page: Page) => page.getByRole('region', { name: /확인하지 못한 스택/ });
+const rowOf = (table: ReturnType<typeof known>, name: string) =>
+	table.getByRole('row').filter({ hasText: name });
+
+const manifest = (dependencies: Record<string, string>) => JSON.stringify({ dependencies });
+
+test.describe('내 스택 점검', () => {
+	test('저장소의 라이브러리와 데이터베이스를 제품 화면과 같은 건수로 보여준다', async ({ page }) => {
+		const [next, postgres] = [await load(page, 'npm/next'), await load(page, 'db/postgresql')];
+		const [web, db] = [find(next, isAffected), find(postgres, isAffected)];
+		await serveRepository(page, {
+			'package.json': manifest({ next: web.version }),
+			'infra/docker-compose.yml': `services:\n  db:\n    image: postgres:${db.version}-alpine\n`
+		});
+
+		await page.goto('/ko');
+		await page.getByRole('link', { name: '내 스택 점검' }).click();
+		await checkAddress(page, 'https://github.com/example/shop');
+
+		await expect(page.getByRole('heading', { name: 'example/shop' })).toBeFocused();
+		await expect(page).toHaveURL(/\/ko\/check\?view=result$/);
+		for (const [data, entry] of [
+			[next, web],
+			[postgres, db]
+		] as const) {
+			const row = rowOf(known(page), data.name);
+			await expect(row).toContainText(entry.version);
+			await expect(row.locator('td').nth(4)).toHaveText(String(entry.vulns.length));
+			await row.getByRole('button', { name: /취약점 .*보기/ }).click();
+			await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(entry.vulns.length);
+			await page.keyboard.press('Escape');
+			await page.goto(`/ko/${data.slug}?q=${entry.version}`);
+			await expect(
+				page.getByRole('button', {
+					name: `${entry.version} 취약점 ${entry.vulns.length}건 보기`,
+					exact: true
+				})
+			).toBeVisible();
+			await page.goBack();
+		}
+	});
+
+	test('필요한 제품의 데이터만 받고, 넣은 파일의 내용은 어디로도 보내지 않는다', async ({ page }) => {
+		const version = find(await load(page, 'npm/next'), isAffected).version;
+		const requests: Request[] = [];
+		await open(page);
+		page.on('request', (request) => requests.push(request));
+		await page.locator('input[type=file]').setInputFiles([
+			fileOf('package.json', manifest({ next: version, 'in-house-secret-lib': '1.0.0' })),
+			fileOf('Dockerfile', 'FROM registry.example.internal/secret-team/app:1.0\n')
+		]);
+		await expect(known(page)).toContainText('next');
+
+		const sent = requests.map((request) => `${request.url()} ${request.postData() ?? ''}`);
+		expect(sent.filter((text) => /secret|internal/.test(text))).toEqual([]);
+		expect(requests.filter((request) => request.method() !== 'GET')).toEqual([]);
+		expect(new Set(requests.map((request) => new URL(request.url()).origin))).toEqual(
+			new Set([new URL(page.url()).origin])
+		);
+		const data = sent.filter((text) => /\/data\/(?!i18n)/.test(text));
+		expect(data).toHaveLength(1);
+		expect(data[0]).toContain('/data/npm/next.json');
+	});
+
+	test('버전을 하나로 정할 수 없으면 까닭을 적고, 고르면 그 결과를 위 표에 넣는다', async ({ page }) => {
+		const postgres = await load(page, 'db/postgresql');
+		const { version, line, vulns } = find(postgres, isAffected);
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([
+			fileOf('compose.yaml', `services:\n  db:\n    image: postgres:${line}\n`),
+			fileOf('package.json', manifest({ 'no-such-library-in-seto': '1.0.0' }))
+		]);
+
+		await expect(page.getByText('확인 못 함 2개')).toBeVisible();
+		await expect(rowOf(unknown(page), 'PostgreSQL')).toContainText(
+			`${line}.x 중 어느 버전인지 알 수 없음`
+		);
+		await expect(rowOf(unknown(page), 'no-such-library-in-seto')).toContainText(
+			'SETO에 없는 스택'
+		);
+		await expect(known(page)).toHaveCount(0);
+
+		await page.getByRole('combobox', { name: 'PostgreSQL 버전' }).selectOption(version);
+		await expect(rowOf(known(page), 'PostgreSQL').locator('td').nth(4)).toHaveText(
+			String(vulns.length)
+		);
+		await expect(unknown(page)).not.toContainText('PostgreSQL');
+		await expect(page.getByRole('status').filter({ hasText: '위 표에 넣었습니다' })).toBeVisible();
+
+		await page.reload();
+		await expect(rowOf(known(page), 'PostgreSQL')).toBeVisible();
+	});
+
+	test('지원이 끝난 버전은 취약점이 없다고 적지 않고, 제품 화면에서 그 버전이 보이게 연다', async ({
+		page
+	}) => {
+		const node = await load(page, 'db/nodejs');
+		const { version } = find(
+			node,
+			(entry) => Boolean(entry.eol) && !entry.prerelease && !entry.vulns.length
+		);
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([fileOf('.nvmrc', version)]);
+
+		const row = rowOf(known(page), node.name);
+		await expect(row).toContainText('지원 종료');
+		await expect(row).not.toContainText('알려진 취약점 없음');
+		await expect(page.getByRole('button', { name: /^알려진 취약점 없음/ })).toBeDisabled();
+		await row.getByRole('link').click();
+		await expect(page).toHaveURL(/\/ko\/nodejs\?eol=1$/);
+	});
+
+	test('폴더에서 고른 같은 이름의 파일은 잠금 파일을 쓰지 않고 그렇게 적는다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		const file = fileOf('package.json', manifest({ next: version }));
+		await open(page);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([file, file, fileOf('package-lock.json', '{"lockfileVersion":3}')]);
+		await expect(page.getByText('이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다.')).toBeVisible();
+	});
+});
+
+test.describe('점검하지 못할 때', () => {
+	test('스크립트가 늦게 와도 그사이 친 주소와 초점이 남는다', async ({ page }) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route('**/_app/**/*.js', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await answerWith(page, 404);
+		await page.goto('/ko/check', { waitUntil: 'commit' });
+		const field = page.getByRole('textbox', { name: '공개 GitHub 저장소 주소' });
+		await field.fill('https://github.com/example/private');
+		release();
+		await page.waitForLoadState('networkidle');
+		await expect(field).toBeFocused();
+		await field.press('Enter');
+		await expect(page.getByRole('alert')).toContainText('비공개 저장소입니다.');
+	});
+
+	test('주소가 틀리면 까닭을 적고 주소 칸으로 돌아간다', async ({ page }) => {
+		await answerWith(page, 404);
+		await open(page);
+		const field = page.getByRole('textbox', { name: '공개 GitHub 저장소 주소' });
+		for (const [address, message] of [
+			['', '저장소 주소를 입력하세요.'],
+			['https://gitlab.com/example/shop', 'GitHub 저장소 주소가 아닙니다.'],
+			['https://github.com/example/private', '비공개 저장소입니다.']
+		]) {
+			await checkAddress(page, address);
+			await expect(page.getByRole('alert')).toContainText(message);
+			await expect(field).toBeFocused();
+			await expect(field).toHaveValue(address);
+		}
+	});
+
+	test('요청 한도를 넘으면 언제부터 되는지 알린다', async ({ page }) => {
+		await answerWith(page, 403, {
+			'x-ratelimit-remaining': '0',
+			'x-ratelimit-reset': String(Date.parse('2030-01-01T12:34:00') / 1000)
+		});
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		await expect(page.getByRole('alert')).toContainText('12:34 이후에');
+	});
+
+	test('데이터를 받지 못한 제품은 판정하지 않고, 다시 시도하면 채운다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await open(page);
+		await page.route('**/data/npm/next.json', (route) => route.abort());
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([fileOf('package.json', manifest({ next: version }))]);
+		await expect(rowOf(unknown(page), 'next')).toContainText('취약점 데이터를 받지 못함');
+		await expect(known(page)).toHaveCount(0);
+
+		await page.unroute('**/data/npm/next.json');
+		await page.getByRole('button', { name: '다시 시도' }).click();
+		await expect(rowOf(known(page), 'next')).toContainText(version);
+	});
+});
+
+test.describe('직접 추가', () => {
+	test('키보드만으로 넣고, 결과를 열고, 지운다', async ({ page }) => {
+		const { version } = find(await load(page, 'db/postgresql'), isAffected);
+		await open(page);
+		await page.getByRole('button', { name: '스택 직접 추가' }).press('Enter');
+		const product = page.getByRole('combobox', { name: '스택', exact: true });
+		await expect(product).toBeFocused();
+		await page.keyboard.type('PostgreSQL');
+		await expect(page.getByRole('option', { name: /^PostgreSQL/ })).toBeVisible();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('combobox', { name: '버전', exact: true })).toBeFocused();
+		await expect(page.getByRole('option').first()).toBeVisible();
+		await page.keyboard.type(version);
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await expect(product).toBeFocused();
+		await expect(page.getByRole('dialog')).toContainText(`PostgreSQL ${version}`);
+
+		await page.getByRole('button', { name: '결과 보기' }).press('Enter');
+		await expect(page.getByRole('heading', { name: '내 스택' })).toBeFocused();
+		await expect(rowOf(known(page), 'PostgreSQL')).toBeVisible();
+
+		await page
+			.getByRole('button', { name: `PostgreSQL ${version} 삭제` })
+			.first()
+			.press('Enter');
+		await expect(page.getByText('추가한 스택이 없습니다.')).toBeVisible();
+		await expect(page.getByRole('button', { name: '스택 추가' })).toBeFocused();
+	});
+
+	test('목록에 있는 버전은 두 번 넣지 못한다', async ({ page }) => {
+		const { version } = find(await load(page, 'db/postgresql'), isAffected);
+		await open(page);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([fileOf('compose.yaml', `services: {db: {image: "postgres:${version}"}}`)]);
+		await page.getByRole('button', { name: '스택 추가' }).click();
+		await page.keyboard.type('PostgreSQL');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('option').first()).toBeVisible();
+		await page.keyboard.type(version);
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('dialog')).toContainText('이미 목록에 있는 버전입니다.');
+	});
+});
+
+test.describe('공유 링크', () => {
+	test('받은 사람은 지금의 데이터로 같은 건수를 보고, 저장소와 파일 이름은 링크에 없다', async ({
+		page
+	}) => {
+		const next = await load(page, 'npm/next');
+		const { version, vulns } = find(next, isAffected);
+		await serveRepository(page, {
+			'apps/storefront/package.json': manifest({ next: version, react: '^19.0.0' })
+		});
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		await page.getByRole('button', { name: '공유' }).click();
+		const link = await page.getByRole('dialog').getByText('#v=').innerText();
+		expect(link).toContain(`#v=1&s=next@${version}`);
+		expect(link).not.toMatch(/example|shop|storefront|package\.json/);
+
+		const { pathname, hash } = new URL(link);
+		await page.goto('about:blank');
+		await page.goto(pathname + hash);
+		await expect(page.getByRole('heading', { name: '공유받은 점검 결과' })).toBeVisible();
+		await expect(rowOf(known(page), 'next').locator('td').nth(4)).toHaveText(
+			String(vulns.length)
+		);
+		await expect(rowOf(unknown(page), 'React')).toContainText('범위만 적혀 있어');
+		await expect(page.getByRole('button', { name: '스택 추가' })).toHaveCount(0);
+	});
+
+	test('잘렸거나 모르는 형식이면 읽은 만큼만 보여주거나 읽을 수 없다고 적는다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await page.goto(`/ko/check#v=1&s=next@${version},postgresql@1`);
+		await expect(page.getByText('일부 스택을 읽지 못했습니다.')).toBeVisible();
+		await expect(rowOf(known(page), 'next')).toBeVisible();
+
+		for (const hash of ['#v=9&s=next@1.0.0&n=1', '#v=1&s=%E0%A4%A', '#v=1']) {
+			await page.goto('about:blank');
+			await page.goto(`/ko/check${hash}`);
+			await expect(page.getByRole('alert')).toContainText('링크를 읽을 수 없습니다.');
+		}
+	});
+
+	test('링크에 든 글은 화면의 태그가 되지 않는다', async ({ page }) => {
+		const name = encodeURIComponent('<img src=x onerror=alert(1)>');
+		await page.goto(`/ko/check#v=1&s=next@${name},${name}@1&u=npm:${name}@1~unsupported&n=3`);
+		await expect(rowOf(unknown(page), 'next')).toContainText('<img src=x onerror=alert(1)>');
+		await expect(unknown(page).getByRole('row')).toHaveCount(2);
+		await expect(page.locator('img[src="x"]')).toHaveCount(0);
+	});
+});
+
+test('세 언어의 화면이 있고 사이트맵에 들어 있다', async ({ page }) => {
+	const sitemap = await (await page.request.get('/sitemap.xml')).text();
+	for (const [locale, title] of [
+		['ko', '내 스택 점검'],
+		['en', 'Check my stack'],
+		['ja', '自分のスタックを点検']
+	]) {
+		expect(sitemap).toContain(`/${locale}/check<`);
+		await page.goto(`/${locale}/check`);
+		await expect(page).toHaveTitle(new RegExp(title));
+		await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+			'href',
+			new RegExp(`/${locale}/check$`)
+		);
+	}
+});
