@@ -69,6 +69,7 @@
 		aspect-ratio: 640 / 185;
 		object-fit: cover;
 		object-position: center 44%;
+		filter: var(--filter-illustration);
 	}
 
 	h1 {

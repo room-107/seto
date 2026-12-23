@@ -1,6 +1,7 @@
 <!-- 한 언어의 화면 틀. 이 아래의 컴포넌트는 이 언어의 문구를 쓴다. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -15,6 +16,7 @@
 		type Locale
 	} from '#lib/i18n/index.ts';
 	import { localizedPath } from '#lib/i18n/paths.ts';
+	import { chooseTheme, currentTheme, THEMES, type Theme } from '#lib/theme.ts';
 	import NoticeDialog from './NoticeDialog.svelte';
 	import SiteFooter from './SiteFooter.svelte';
 
@@ -34,6 +36,8 @@
 
 	/** 언어 목록에 붙이는 국기. 영어는 미국 국기를 쓴다. */
 	const FLAG_OF: Record<Locale, FlagCode> = { ko: 'kr', en: 'us', ja: 'jp' };
+
+	let theme = $state<Theme>(browser ? currentTheme() : 'system');
 
 	const home = (lang: Locale) => resolve('/[lang=lang]', { lang });
 
@@ -58,6 +62,16 @@
 			<a class="brand" href={home(locale)}><Logo />SETO</a>
 			<div class="actions">
 				<NoticeDialog />
+				<Select
+					icon="moon"
+					label={m.site.theme}
+					options={THEMES.map((value) => ({ value, label: m.site.themes[value] }))}
+					value={theme}
+					onchange={(next) => {
+						theme = next;
+						chooseTheme(next);
+					}}
+				/>
 				<Select
 				icon="globe"
 				label={m.site.language}

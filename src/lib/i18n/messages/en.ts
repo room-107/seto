@@ -8,6 +8,8 @@ export const en: Messages = {
 		description:
 			'The vulnerabilities (CVEs), severity and recommended version for each version of a popular tech stack.',
 		language: 'Display language',
+		theme: 'Color theme',
+		themes: { system: 'System', light: 'Light', dark: 'Dark' },
 		ogImageAlt: 'SETO logo: a box with a green top'
 	},
 	common: {

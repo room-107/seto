@@ -5,6 +5,8 @@ export const ko = {
 		description:
 			'자주 사용하는 기술 스택의 버전마다 걸리는 취약점(CVE)과 심각도, 권장 버전을 표로 확인합니다.',
 		language: '화면 언어',
+		theme: '화면 테마',
+		themes: { system: '시스템 설정', light: '라이트', dark: '다크' },
 		ogImageAlt: 'SETO 로고: 초록 윗면의 상자'
 	},
 	common: {

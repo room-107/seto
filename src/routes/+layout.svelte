@@ -10,7 +10,6 @@
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-	<meta name="theme-color" content="#fafafa" />
 	{#each Object.entries(SITE_VERIFICATIONS) as [name, content] (name)}
 		<meta {name} {content} />
 	{/each}

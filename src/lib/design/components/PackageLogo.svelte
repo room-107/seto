@@ -23,9 +23,8 @@
 
 {#if icon}
 	<span
-		class={['logo', size]}
+		class={['logo', 'brand', size, { 'dark-glyph': icon.darkGlyph }]}
 		style:background="#{icon.hex}"
-		style:color={icon.darkGlyph ? '#14171c' : '#fff'}
 		aria-hidden="true"
 	>
 		<svg viewBox="0 0 24 24" fill="currentColor">
@@ -44,6 +43,16 @@
 		border-radius: var(--radius-md);
 		display: grid;
 		place-items: center;
+	}
+
+	/* 바탕과 색이 비슷한 타일도 모양이 보이게 한다. */
+	.brand {
+		color: var(--color-on-brand);
+		box-shadow: var(--shadow-tile);
+	}
+
+	.dark-glyph {
+		color: var(--color-on-brand-light);
 	}
 
 	.fallback {

@@ -30,7 +30,7 @@
 		"build-storybook": "storybook build",
 		"test": "vitest --run",
 		"test:unit": "vitest --run --project unit",
-		"test:stories": "vitest --run --project storybook",
+		"test:stories": "vitest --run --project 'storybook-*'",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {

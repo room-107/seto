@@ -1,9 +1,10 @@
 /*
  * 디자인 토큰. 값의 기준은 승인된 시안이다.
  * 좁은 화면 기준은 760px이다. CSS 변수는 미디어 쿼리 조건에 쓸 수 없어서 숫자를 그대로 적는다.
+ * 테마에 따라 달라지는 색은 light-dark(라이트, 다크)로 적는다. 어느 쪽을 쓸지는 color-scheme이 정한다.
  */
 :root {
-	color-scheme: light;
+	color-scheme: light dark;
 
 	/* 색: 기본 */
 	--color-white: #fff;
@@ -20,32 +21,38 @@
 	--color-brand: #17b26a;
 
 	/* 색: 쓰임 */
-	--color-bg: var(--color-gray-25);
-	--color-surface: var(--color-white);
-	--color-surface-hover: var(--color-gray-25);
-	--color-surface-sunken: var(--color-gray-100);
-	--color-text: var(--color-gray-900);
-	--color-text-secondary: var(--color-gray-700);
-	--color-text-muted: var(--color-gray-600);
-	--color-text-subtle: var(--color-gray-500);
-	--color-text-faint: var(--color-gray-400);
-	--color-border: var(--color-gray-200);
-	--color-border-strong: var(--color-gray-300);
-	--color-accent: var(--color-ink);
-	--color-on-accent: var(--color-white);
-	--color-on-accent-muted: #b9bcc4;
-	--color-highlight: #fffaeb;
-	--color-backdrop: #0a0d1299;
+	--color-bg: light-dark(var(--color-gray-25), var(--color-ink));
+	--color-surface: light-dark(var(--color-white), #181b21);
+	--color-surface-hover: light-dark(var(--color-gray-25), #1f232b);
+	--color-surface-sunken: light-dark(var(--color-gray-100), #262b34);
+	--color-surface-footer: light-dark(var(--color-gray-100), #0a0b0e);
+	--color-text: light-dark(var(--color-gray-900), #eceef2);
+	--color-text-secondary: light-dark(var(--color-gray-700), #c8ccd4);
+	--color-text-muted: light-dark(var(--color-gray-600), #a9aeb9);
+	--color-text-subtle: light-dark(var(--color-gray-500), #989eaa);
+	--color-text-faint: light-dark(var(--color-gray-400), #888f9b);
+	--color-border: light-dark(var(--color-gray-200), #2d323b);
+	--color-border-strong: light-dark(var(--color-gray-300), #717784);
+	--color-accent: light-dark(var(--color-ink), #eceef2);
+	--color-on-accent: light-dark(var(--color-white), var(--color-ink));
+	--color-on-accent-muted: light-dark(#b9bcc4, var(--color-gray-600));
+	--color-highlight: light-dark(#fffaeb, #2e2611);
+	--color-backdrop: light-dark(#0a0d1299, #000000b3);
+	--color-logo-sides: light-dark(var(--color-ink), var(--color-white));
+
+	/* 색: 제품 로고. 타일 색은 브랜드마다 정해져 있어 그 위의 글리프도 테마와 상관없이 같다. */
+	--color-on-brand: var(--color-white);
+	--color-on-brand-light: #14171c;
 
 	/* 색: 심각도 */
-	--color-severity-critical: #c01048;
-	--color-severity-high: #ef6820;
+	--color-severity-critical: light-dark(#c01048, #f0527c);
+	--color-severity-high: light-dark(#ef6820, #f97b3a);
 	--color-severity-moderate: #eaaa08;
-	--color-severity-low: #2e90fa;
+	--color-severity-low: light-dark(#2e90fa, #53a5fb);
 	--color-severity-unknown: #a4a7ae;
-	--color-critical-surface: #fff1f3;
-	--color-critical-text: #a11043;
-	--color-critical-border: #fecdd6;
+	--color-critical-surface: light-dark(#fff1f3, #3a1522);
+	--color-critical-text: light-dark(#a11043, #ffa6bb);
+	--color-critical-border: light-dark(#fecdd6, #7a2f49);
 
 	/* 글자 */
 	/* 글꼴 파일은 화면 언어마다 다르다(fonts.ts). 언어가 정해지지 않은 곳은 한국어용을 쓴다. */
@@ -92,13 +99,25 @@
 	--radius-2xl: 20px;
 	--radius-pill: 99px;
 
-	/* 그림자 */
+	/* 그림자. 어두운 바탕에서는 그림자가 보이지 않으므로 떠 있는 판과 조작 요소를 테두리로 구분한다. */
 	--shadow-xs: 0 1px 2px #0a0d120d;
-	--shadow-panel: 0 0 0 1px #0a0d1208, var(--shadow-xs);
+	--shadow-panel: 0 0 0 1px light-dark(#0a0d1208, var(--color-border)), var(--shadow-xs);
 	--shadow-control: inset 0 0 0 1px var(--color-border-strong), var(--shadow-xs);
-	--shadow-sticky: 1px 0 0 var(--color-border), 10px 0 14px -8px #0a0d1229;
-	--shadow-dialog: 0 24px 48px -12px #0a0d1240;
-	--shadow-popover: 0 0 0 1px var(--color-border), 0 12px 24px -8px #0a0d1229;
+	--shadow-badge: inset 0 0 0 1px light-dark(var(--color-border-strong), #424854), var(--shadow-xs);
+	--shadow-chip: inset 0 0 0 1px light-dark(var(--color-border), var(--color-border-strong));
+	--shadow-field: inset 0 0 0 1px light-dark(transparent, var(--color-border-strong));
+	--shadow-tile: inset 0 0 0 1px light-dark(transparent, #ffffff33);
+	--shadow-sticky:
+		1px 0 0 var(--color-border), 10px 0 14px -8px light-dark(#0a0d1229, #000000b3);
+	--shadow-dialog:
+		0 0 0 1px light-dark(transparent, var(--color-border)),
+		0 24px 48px -12px light-dark(#0a0d1240, #000000b3);
+	--shadow-popover:
+		0 0 0 1px light-dark(var(--color-border), var(--color-border-strong)),
+		0 12px 24px -8px light-dark(#0a0d1229, #000000b3);
+
+	/* 먹색으로 그린 그림(404, 검색 결과 없음). 다크에서는 밝기만 뒤집고 초록은 남긴다. */
+	--filter-illustration: none;
 
 	/* 움직임 */
 	--motion-enter: 0.2s ease-out;
@@ -135,5 +154,29 @@
 		/* iOS가 입력란을 확대하지 않는 가장 작은 크기 */
 		--font-size-input: 16px;
 		--font-size-h1: var(--font-size-3xl);
+	}
+}
+
+/* 테마를 직접 고르면 기기 설정보다 먼저다. 고르지 않으면 data-theme이 없다. */
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--filter-illustration: invert(1) hue-rotate(180deg);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		--filter-illustration: invert(1) hue-rotate(180deg);
+	}
+}
+
+/* 종이에는 바탕색이 인쇄되지 않아 밝은 글자가 보이지 않는다. */
+@media print {
+	:root:root {
+		color-scheme: light;
+		--filter-illustration: none;
 	}
 }

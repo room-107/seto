@@ -53,6 +53,7 @@
 		border-radius: var(--radius-md);
 		padding: 0 var(--space-3) 0 36px;
 		background: var(--color-surface-sunken);
+		box-shadow: var(--shadow-field);
 		font-size: var(--font-size-input);
 	}
 

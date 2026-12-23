@@ -6,6 +6,19 @@ import '#lib/design/index.css';
 
 export default definePreview({
 	addons: [addonA11y(), addonDocs()],
+	globalTypes: {
+		theme: {
+			description: 'Color theme',
+			toolbar: { title: 'Theme', icon: 'mirror', items: ['light', 'dark'], dynamicTitle: true }
+		}
+	},
+	initialGlobals: { theme: import.meta.env.STORY_THEME ?? 'light' },
+	decorators: [
+		(story, { globals }) => {
+			document.documentElement.dataset.theme = globals.theme;
+			return story();
+		}
+	],
 	parameters: {
 		a11y: { test: 'error' },
 		viewport: {

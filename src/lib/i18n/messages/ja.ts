@@ -6,6 +6,8 @@ export const ja: Messages = {
 		description:
 			'よく使う技術スタックの各バージョンに該当する脆弱性(CVE)と深刻度、推奨バージョンを表で確認できます。',
 		language: '表示言語',
+		theme: '表示テーマ',
+		themes: { system: 'システム設定', light: 'ライト', dark: 'ダーク' },
 		ogImageAlt: 'SETO のロゴ: 上面が緑の箱'
 	},
 	common: {

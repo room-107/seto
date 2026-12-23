@@ -43,7 +43,7 @@
 		padding: 0 var(--space-3-5);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);
-		box-shadow: inset 0 0 0 1px var(--color-border);
+		box-shadow: var(--shadow-chip);
 		color: var(--color-text);
 		font-weight: var(--font-weight-semibold);
 		font-size: var(--font-size-control);

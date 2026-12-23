@@ -24,7 +24,7 @@
 		padding: 0 9px;
 		border-radius: var(--radius-xs);
 		background: var(--color-surface);
-		box-shadow: var(--shadow-control);
+		box-shadow: var(--shadow-badge);
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-text-secondary);

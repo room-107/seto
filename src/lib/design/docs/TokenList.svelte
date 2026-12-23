@@ -129,7 +129,7 @@
 	}
 
 	.box {
-		background: var(--color-gray-200);
+		background: var(--color-border);
 	}
 
 	.plain {

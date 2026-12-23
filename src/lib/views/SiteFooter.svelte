@@ -41,7 +41,7 @@
 		padding-block: var(--space-5);
 		border-top: 1px solid var(--color-border);
 		/* 본문 바탕보다 한 단계 어둡게 해서 본문과 구분한다. 글자는 그만큼 진하게 한다. */
-		background: var(--color-surface-sunken);
+		background: var(--color-surface-footer);
 		font-size: var(--font-size-sm);
 		color: var(--color-text-muted);
 	}

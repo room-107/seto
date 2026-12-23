@@ -38,6 +38,7 @@
 		width: min(280px, 70%);
 		height: auto;
 		margin-bottom: var(--space-4);
+		filter: var(--filter-illustration);
 	}
 
 	p {

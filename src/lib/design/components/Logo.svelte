@@ -20,6 +20,6 @@
 	}
 
 	.sides {
-		fill: var(--color-ink);
+		fill: var(--color-logo-sides);
 	}
 </style>
