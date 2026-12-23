@@ -35,8 +35,8 @@ describe('stack.config', () => {
 		const ecosystems = new Map(targets.map((target) => [slugOf(target), target.ecosystem]));
 		for (const [ecosystem, names] of Object.entries(packageAliases)) {
 			for (const [name, slug] of Object.entries(names)) {
-				// 톰캣은 데이터베이스·서버로 싣는다. Maven 묶음과 번호가 같다.
-				const expected = slug === 'tomcat' ? 'db' : ecosystem;
+				// 톰캣과 Kafka는 데이터베이스·서버로 싣는다. Maven 묶음과 번호가 같다.
+				const expected = slug === 'tomcat' || slug === 'kafka' ? 'db' : ecosystem;
 				expect([name, ecosystems.get(slug)]).toEqual([name, expected]);
 			}
 		}

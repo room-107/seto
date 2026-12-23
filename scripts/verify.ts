@@ -86,6 +86,7 @@ const only = at < 0 ? undefined : new Set(process.argv[at + 1]?.split(','));
 let mismatches = 0;
 let exceptions = 0;
 let checked = 0;
+let skipped = 0;
 let unreviewed = 0;
 let relatedChecked = 0;
 let relatedMismatches = 0;
@@ -97,6 +98,16 @@ for (const target of targets) {
 	const ecosystem = ECOSYSTEMS[target.ecosystem];
 	if (!ecosystem) continue;
 	const data = JSON.parse(await readFile(path.join(DATA_DIR, `${key}.json`), 'utf8')) as PackageData;
+	// 제조사 사이트가 답하지 않으면 수집도 멈춰 기존 데이터가 남는다. 그 제품만 건너뛰어 나머지의 갱신을 막지 않는다.
+	if (target.db?.statements) {
+		try {
+			await ecosystem.queryAffectedIds(target.name, data.versions[0].version);
+		} catch (error) {
+			skipped++;
+			console.log(`::warning::${key}: 제조사 자료를 읽지 못해 대조하지 않았습니다 (${error})`);
+			continue;
+		}
+	}
 	const indexOfId = new Map<string, number>();
 	data.vulnerabilities.forEach((vulnerability, index) => {
 		for (const id of [vulnerability.id, vulnerability.sourceId, ...vulnerability.aliases]) {
@@ -251,5 +262,6 @@ console.log(`버전 ${checked}개 확인, 불일치 ${mismatches}개, 알려진 
 console.log(
 	`함께 배포되는 관련 패키지 ${relatedChecked}건 확인, 불일치 ${relatedMismatches}건, 알려진 상한 예외 ${relatedExceptions}건`
 );
+if (skipped) console.log(`제조사 자료를 읽지 못해 대조하지 않은 제품 ${skipped}개`);
 if (unreviewed) console.log(`출처에 없어 대조하지 않은 취약점 ${unreviewed}건(CVE 기록과 제조사 공지에서 보충)`);
 if (mismatches || relatedMismatches) process.exitCode = 1;

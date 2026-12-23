@@ -57,6 +57,7 @@ export const packageAliases: Partial<Record<StackSource, Record<string, string>>
 		'org.apache.tomcat.embed:tomcat-embed-core': 'tomcat',
 		'org.apache.tomcat:tomcat-catalina': 'tomcat',
 		'org.apache.kafka:kafka_2.12': 'kafka',
+		'org.apache.kafka:kafka_2.13': 'kafka',
 		'org.apache.spark:spark-core_2.12': 'spark-core',
 		'org.apache.spark:spark-sql_2.12': 'spark-core',
 		'org.apache.spark:spark-sql_2.13': 'spark-core'
@@ -139,7 +140,10 @@ const officialImages: Record<string, string> = {
 	jetty: 'jetty',
 	flink: 'flink-runtime',
 	spark: 'spark-core',
-	docker: 'docker'
+	docker: 'docker',
+	mongo: 'mongodb',
+	elasticsearch: 'elasticsearch',
+	rabbitmq: 'rabbitmq'
 };
 
 /** Bitnami가 다시 묶은 이미지. 태그 앞부분이 원래 제품의 버전이다. */
@@ -188,6 +192,8 @@ export const images: Record<string, string> = {
 	'mcr.microsoft.com/dotnet/aspnet': 'dotnet',
 	'mcr.microsoft.com/dotnet/runtime': 'dotnet',
 	'apache/kafka': 'kafka',
+	'apache/kafka-native': 'kafka',
+	'docker.elastic.co/elasticsearch/elasticsearch': 'elasticsearch',
 	'apache/airflow': 'apache-airflow',
 	'apache/superset': 'apache-superset',
 	'apache/spark': 'spark-core',
