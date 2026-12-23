@@ -67,6 +67,8 @@ const fileOf = (name: string, text: string) => ({
 
 const known = (page: Page) => page.getByRole('region', { name: /스택별 취약점/ });
 const unknown = (page: Page) => page.getByRole('region', { name: /확인하지 못한 스택/ });
+/** 표 아래에 접어 둔, 등록되지 않은 스택의 줄. */
+const folded = (page: Page) => page.locator('#unknown').getByRole('button', { name: /^아직 등록되지 않은 스택/ });
 const rowOf = (table: ReturnType<typeof known>, name: string) =>
 	table.getByRole('row').filter({ hasText: name });
 
@@ -139,12 +141,10 @@ test.describe('내 스택 점검', () => {
 			fileOf('package.json', manifest({ 'no-such-library-in-seto': '1.0.0' }))
 		]);
 
-		await expect(page.getByText('확인 못 함 2개')).toBeVisible();
+		await expect(page.getByRole('button', { name: '확인 못 함 1개' })).toBeVisible();
+		await expect(unknown(page).locator('tbody tr')).toHaveCount(1);
 		await expect(rowOf(unknown(page), 'PostgreSQL')).toContainText(
 			`${line}.x 중 어느 버전인지 알 수 없음`
-		);
-		await expect(rowOf(unknown(page), 'no-such-library-in-seto')).toContainText(
-			'SETO에 없는 스택'
 		);
 		await expect(known(page)).toHaveCount(0);
 
@@ -152,11 +152,52 @@ test.describe('내 스택 점검', () => {
 		await expect(rowOf(known(page), 'PostgreSQL').locator('td').nth(4)).toHaveText(
 			String(vulns.length)
 		);
-		await expect(unknown(page)).not.toContainText('PostgreSQL');
+		// 남은 것은 등록되지 않은 스택뿐이라 표가 없어진다.
+		await expect(unknown(page)).toHaveCount(0);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+		await expect(folded(page)).toBeFocused();
 		await expect(page.getByRole('status').filter({ hasText: '위 표에 넣었습니다' })).toBeVisible();
 
 		await page.reload();
 		await expect(rowOf(known(page), 'PostgreSQL')).toBeVisible();
+	});
+
+	test('등록되지 않은 스택은 표에서 빼고 한 줄로 접어, 누르면 전체 목록을 보여준다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([
+			fileOf('package.json', manifest({ next: version, 'zz-none': '^2.0.0', 'aa-none': '1.0.0' })),
+			fileOf('Dockerfile', 'FROM example/unknown-image:3\n')
+		]);
+		await expect(known(page)).toContainText('next');
+		await expect(unknown(page)).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /^확인 못 함/ })).toHaveCount(0);
+
+		// 위쪽 요약과 표 아래에서 같은 목록을 연다.
+		const buttons = page.getByRole('button', { name: '아직 등록되지 않은 스택 3개' });
+		await expect(buttons).toHaveCount(2);
+		await folded(page).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('heading')).toHaveText('아직 등록되지 않은 스택 3개');
+		const rows = dialog.locator('tbody tr');
+		await expect(rows).toHaveCount(3);
+		await expect(rows.nth(0)).toContainText('aa-none');
+		await expect(rows.nth(0)).toContainText('1.0.0');
+		await expect(rows.nth(0)).toContainText('package.json');
+		await expect(rows.nth(1)).toContainText('Docker 이미지');
+		await expect(rows.nth(2)).toContainText('^2.0.0');
+		await page.keyboard.press('Escape');
+		await expect(folded(page)).toBeFocused();
+	});
+
+	test('모두 등록된 스택이면 접은 줄이 없다', async ({ page }) => {
+		const { version } = find(await load(page, 'npm/next'), isAffected);
+		await open(page);
+		await page
+			.locator('input[type=file]')
+			.setInputFiles([fileOf('package.json', manifest({ next: version }))]);
+		await expect(known(page)).toContainText('next');
+		await expect(page.getByText('아직 등록되지 않은 스택')).toHaveCount(0);
 	});
 
 	test('지원이 끝난 버전은 취약점이 없다고 적지 않고, 제품 화면에서 그 버전이 보이게 연다', async ({
@@ -304,7 +345,11 @@ test.describe('공유 링크', () => {
 		const next = await load(page, 'npm/next');
 		const { version, vulns } = find(next, isAffected);
 		await serveRepository(page, {
-			'apps/storefront/package.json': manifest({ next: version, react: '^19.0.0' })
+			'apps/storefront/package.json': manifest({
+				next: version,
+				react: '^19.0.0',
+				'no-such-library-in-seto': '1.0.0'
+			})
 		});
 		await open(page);
 		await checkAddress(page, 'github.com/example/shop');
@@ -321,6 +366,10 @@ test.describe('공유 링크', () => {
 			String(vulns.length)
 		);
 		await expect(rowOf(unknown(page), 'React')).toContainText('범위만 적혀 있어');
+		await folded(page).click();
+		await expect(page.getByRole('dialog').locator('tbody tr')).toHaveText(/no-such-library-in-seto/);
+		await expect(page.getByRole('dialog').getByText('찾은 파일')).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await expect(page.getByRole('button', { name: '스택 추가' })).toHaveCount(0);
 	});
 

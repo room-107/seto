@@ -140,7 +140,7 @@ describe('toItems', () => {
 		]);
 	});
 
-	it('한도를 넘으면 SETO에 없는 스택부터 빼고 수를 알린다', () => {
+	it('한도를 넘으면 등록되지 않은 스택부터 빼고 수를 알린다', () => {
 		const many = Array.from({ length: 600 }, (_, index) =>
 			declared('npm', `other-${index}`, '1.0.0')
 		);
@@ -206,8 +206,9 @@ describe('buildReport', () => {
 	});
 
 	it('버전을 정할 수 없으면 판정하지 않고 까닭을 적는다', () => {
-		const { rows, unknown } = reportOf(
+		const { rows, unknown, unregistered } = reportOf(
 			declared('npm', 'nothing', '1.0.0'),
+			declared('npm', '@a/none', '^1.0.0', { kind: 'open', reason: 'range' }),
 			declared('docker', 'store', '16'),
 			declared('docker', 'store', 'latest'),
 			declared('docker', 'geo/store', '16-3.4'),
@@ -224,8 +225,12 @@ describe('buildReport', () => {
 			['STORE', 'derived', 3],
 			['KIT', 'range', 2],
 			['KIT', 'unlisted', 3],
-			['nothing', 'unsupported', undefined],
 			['inside.example.com/store', 'registry', undefined]
+		]);
+		// 등록되지 않은 스택은 고를 것이 없어 따로 센다.
+		expect(unregistered).toMatchObject([
+			{ name: '@a/none', written: '^1.0.0', files: ['a'] },
+			{ name: 'nothing', written: '1.0.0', files: ['a'] }
 		]);
 	});
 
@@ -268,7 +273,8 @@ describe('공유 링크', () => {
 		declared('docker', 'store', '16-alpine', undefined, 'secret/compose.yml'),
 		declared('npm', '@scope/other', '^1.0.0 || ~2', { kind: 'open', reason: 'range' }),
 		declared('npm', 'kit-server', '3.0.0'),
-		declared('npm', 'kit', 'latest', { kind: 'open', reason: 'floating', detail: 'latest' })
+		declared('npm', 'kit', 'latest', { kind: 'open', reason: 'floating', detail: 'latest' }),
+		declared('docker', 'grafana/loki', '3.0.0')
 	];
 
 	it('받는 쪽에서 같은 결과가 나오고 파일 이름은 들어가지 않는다', () => {
@@ -279,14 +285,16 @@ describe('공유 링크', () => {
 		expect(shared?.incomplete).toBe(false);
 		const again = buildReport(shared?.items ?? [], data, catalog);
 		expect(names(again)).toEqual(names(report));
-		const plain = ({ unknown }: typeof report) =>
-			unknown.map(({ name, reason, detail, written, candidates }) => ({
+		const plain = ({ unknown, unregistered }: typeof report) => ({
+			unknown: unknown.map(({ name, reason, detail, written, candidates }) => ({
 				name,
 				reason,
 				detail,
 				written,
 				candidates
-			}));
+			})),
+			unregistered: unregistered.map(({ name, source, written }) => ({ name, source, written }))
+		});
 		expect(plain(again)).toEqual(plain(report));
 	});
 
@@ -323,9 +331,10 @@ describe('공유 링크', () => {
 
 	it('없는 제품과 없는 버전은 확인 못 함이 된다', () => {
 		const shared = decodeShare('#v=1&s=gone@1.0.0,kit@99.0.0&n=2', catalog);
-		const { rows, unknown } = buildReport(shared?.items ?? [], data, catalog);
+		const { rows, unknown, unregistered } = buildReport(shared?.items ?? [], data, catalog);
 		expect(rows).toEqual([]);
-		expect(unknown.map(({ reason }) => reason)).toEqual(['unlisted', 'unsupported']);
+		expect(unknown.map(({ reason }) => reason)).toEqual(['unlisted']);
+		expect(unregistered).toMatchObject([{ name: 'gone', written: '1.0.0' }]);
 	});
 
 	it.each([

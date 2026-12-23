@@ -28,7 +28,6 @@
 	import {
 		findPackages,
 		languageOfPackage,
-		nameParts,
 		sortPackages,
 		type PackageMatch
 	} from '#lib/view/packages.ts';
@@ -41,6 +40,7 @@
 		type QueryPatch
 	} from '#lib/view/query.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
+	import { breakable } from '#lib/views/cells.svelte';
 	import Seo from '#lib/views/Seo.svelte';
 	import type { PageProps } from './$types';
 
@@ -192,10 +192,6 @@
 	{#if id}<span class="language">{' · '}{LANGUAGES[id]}</span>{/if}
 {/snippet}
 
-{#snippet name(text: string)}
-	{#each nameParts(text) as part (part.at)}{#if part.at}<wbr />{/if}{part.text}{/each}
-{/snippet}
-
 {#snippet version(text: string)}
 	{const at = $derived(text.indexOf('+'))}
 	{#if at > 0}{text.slice(0, at)}<wbr />{text.slice(at)}{:else}{text}{/if}
@@ -207,7 +203,7 @@
 			<div class="package">
 				<PackageLogo icon={match.summary.icon ? data.icons[match.summary.icon] : undefined} />
 				<div>
-					<a href={packageHref(match)}>{@render name(match.summary.name)}</a>
+					<a href={packageHref(match)}>{@render breakable(match.summary.name)}</a>
 					<span class="subline">
 						{#if match.matchedIds.length}
 							{match.matchedIds.slice(0, MAX_MATCHED_IDS).join(', ')}

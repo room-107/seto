@@ -3,11 +3,10 @@
 	import { resolve } from '$app/paths';
 	import { TableScroll, type BrandIcon } from '#lib/design/index.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
-	import { REGISTRY_NAMES } from '#lib/registries.ts';
 	import type { UnknownRow } from '#lib/stack/report.ts';
 	import { patchSearch } from '#lib/view/query.ts';
 	import StackName from './StackName.svelte';
-	import { filesText } from './text.ts';
+	import { filesText, sourceText } from './text.ts';
 	import VersionPicker from './VersionPicker.svelte';
 
 	type Props = {
@@ -24,12 +23,6 @@
 	const lang = useLocale();
 
 	const pickable = $derived(Boolean(onpick) && rows.some(({ candidates }) => candidates?.length));
-
-	function sourceOf({ source }: UnknownRow): string {
-		if (!source) return '';
-		if (source === 'docker' || source === 'runtime') return m.check.unknown.sources[source];
-		return REGISTRY_NAMES[source] ?? source;
-	}
 </script>
 
 <TableScroll label={m.check.unknown.tableLabel}>
@@ -58,7 +51,7 @@
 							{row.name}
 						{/if}
 						{#snippet detail()}
-							{row.product ? m.roles[row.product.role] : sourceOf(row)}
+							{row.product ? m.roles[row.product.role] : sourceText(row.source, m)}
 						{/snippet}
 					</StackName>
 				</td>

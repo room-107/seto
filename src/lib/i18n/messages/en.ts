@@ -393,6 +393,7 @@ export const en: Messages = {
 			unknown: 'Not sure'
 		},
 		empty: 'Nothing has been added.',
+		nothingChecked: 'Nothing could be checked for vulnerabilities.',
 		noMatch: 'Nothing matches.',
 		clearFilters: 'Clear filters',
 		unknown: {
@@ -417,9 +418,13 @@ export const en: Messages = {
 				derived: () => 'The image tag is not the version of this product',
 				unlisted: () => 'Not in SETO’s version list',
 				separate: () => 'A related package SETO has no version table for',
-				unsupported: () => 'Not covered by SETO',
 				unavailable: () => 'Vulnerability data could not be loaded'
 			}
+		},
+		unregistered: {
+			title: 'Stacks not listed yet',
+			count: (count) => `${count} ${plural(count, 'stack', 'stacks')} not listed yet`,
+			lead: 'SETO does not list these yet, so they were not checked for vulnerabilities or included in the counts.'
 		},
 		notices: {
 			moved: (name, version) => `${name} ${version} has been added to the table above.`,

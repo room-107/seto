@@ -373,6 +373,7 @@ export const ko = {
 			unknown: '모름'
 		},
 		empty: '추가한 스택이 없습니다.',
+		nothingChecked: '취약점을 확인한 스택이 없습니다.',
 		noMatch: '조건에 맞는 스택이 없습니다.',
 		clearFilters: '필터 지우기',
 		unknown: {
@@ -399,9 +400,13 @@ export const ko = {
 				derived: () => '이미지 태그가 이 제품의 버전이 아님',
 				unlisted: () => 'SETO의 버전 목록에 없음',
 				separate: () => 'SETO에 버전별 표가 없는 관련 패키지',
-				unsupported: () => 'SETO에 없는 스택',
 				unavailable: () => '취약점 데이터를 받지 못함'
 			}
+		},
+		unregistered: {
+			title: '아직 등록되지 않은 스택',
+			count: (count: number) => `아직 등록되지 않은 스택 ${count}개`,
+			lead: 'SETO에 등록되지 않아 취약점을 확인하지 못했습니다. 건수에도 넣지 않았습니다.'
 		},
 		notices: {
 			moved: (name: string, version: string) =>

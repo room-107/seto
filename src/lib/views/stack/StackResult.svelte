@@ -47,6 +47,7 @@
 	import StackTable from './StackTable.svelte';
 	import { filesText, verdictOf } from './text.ts';
 	import UnknownTable from './UnknownTable.svelte';
+	import UnregisteredDialog from './UnregisteredDialog.svelte';
 
 	type Props = {
 		title: string;
@@ -120,6 +121,7 @@
 
 	let notice = $state<Notice>();
 	let sharing = $state(false);
+	let listing = $state(false);
 	let openedId = $state('');
 	const opened = $derived(report.rows.find(({ ids }) => ids.includes(openedId)));
 	const openedData = $derived.by(() => {
@@ -180,7 +182,9 @@
 		await tick();
 		const panel = find('#unknown');
 		if (panel && bottom !== undefined) scrollBy(0, panel.getBoundingClientRect().bottom - bottom);
-		focusAt(find('#unknown select') ?? find('#unknown-title') ?? find('h1'));
+		focusAt(
+			find('#unknown select') ?? find('#unknown-title') ?? find('#unknown button') ?? find('h1')
+		);
 		notice?.show(m.check.notices.moved(row.name, version));
 	}
 
@@ -197,6 +201,14 @@
 		focusAt(find('#unknown-title'));
 	}
 </script>
+
+{#snippet unregistered()}
+	{#if report.unregistered.length}
+		<Button variant="text" opensDialog onclick={() => (listing = true)}>
+			{m.check.unregistered.count(report.unregistered.length)}
+		</Button>
+	{/if}
+{/snippet}
 
 {#snippet units(label: string, value: number)}{label} <b>{m.check.result.units(value)}</b>{/snippet}
 
@@ -222,6 +234,7 @@
 							{m.check.unknown.count(report.unknown.length)}
 						</Button>
 					{/if}
+					{@render unregistered()}
 					{#if read.length}
 						<Tooltip>
 							{@render units(m.check.result.filesRead, read.length)}
@@ -293,25 +306,34 @@
 				</Button>
 			</EmptyState>
 		{:else}
-			<EmptyState message={m.check.empty} />
+			<EmptyState
+				message={report.unknown.length || report.unregistered.length
+					? m.check.nothingChecked
+					: m.check.empty}
+			/>
 		{/if}
 	</Panel>
 
-	{#if report.unknown.length}
+	{#if report.unknown.length || report.unregistered.length}
 		<Panel id="unknown">
-			<div id="unknown-title" tabindex="-1">
-				<SectionTitle title={m.check.unknown.title} count={report.unknown.length} />
-			</div>
-			<p class="lead">
-				{m.check.unknown.lead}
-				{#if canPick}{m.check.unknown.leadPick}{/if}
-			</p>
-			<UnknownTable
-				rows={report.unknown}
-				{icons}
-				{usedBy}
-				onpick={actions && fillVersion}
-			/>
+			{#if report.unknown.length}
+				<div id="unknown-title" tabindex="-1">
+					<SectionTitle title={m.check.unknown.title} count={report.unknown.length} />
+				</div>
+				<p class="lead">
+					{m.check.unknown.lead}
+					{#if canPick}{m.check.unknown.leadPick}{/if}
+				</p>
+				<UnknownTable
+					rows={report.unknown}
+					{icons}
+					{usedBy}
+					onpick={actions && fillVersion}
+				/>
+			{/if}
+			{#if report.unregistered.length}
+				<div class={['folded', { alone: !report.unknown.length }]}>{@render unregistered()}</div>
+			{/if}
 		</Panel>
 	{/if}
 </div>
@@ -321,6 +343,11 @@
 	data={openedData}
 	{textsOf}
 	onclose={() => (openedId = '')}
+/>
+<UnregisteredDialog
+	open={listing}
+	rows={report.unregistered}
+	onclose={() => (listing = false)}
 />
 <ShareDialog
 	open={sharing}
@@ -370,9 +397,13 @@
 	}
 
 	/* 표가 판의 바닥까지 닿는다. */
-	.result :global(.table-scroll) {
+	.result :global(.table-scroll:last-child) {
 		margin-bottom: calc(-1 * var(--panel-padding-block));
 		border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+	}
+
+	.folded:not(.alone) {
+		margin-top: var(--space-4);
 	}
 
 	.lead {

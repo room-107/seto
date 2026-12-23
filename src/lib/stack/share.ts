@@ -10,7 +10,7 @@ import { OPEN_REASONS, type OpenReason, type Pin, type StackSource } from './typ
  * `v=1&s=next@15.1.2,postgresql@16.1&u=redis@7.2~series&n=3`
  * - v: 형식의 판. 모양을 바꾸면 올리고, 옛 판은 계속 읽는다
  * - s: 제품과 버전. 받는 사람은 그때의 데이터로 다시 확인한다
- * - u: 확인하지 못한 스택. `~` 뒤는 까닭, SETO에 없는 것은 앞에 `npm:`처럼 출처를 붙인다
+ * - u: 확인하지 못한 스택. `~` 뒤는 까닭, 등록되지 않은 것은 `unsupported`고 앞에 `npm:`처럼 출처를 붙인다
  * - n: s와 u의 개수. 맨 끝에 있어 메신저가 링크를 자르면 없어진다
  */
 const VERSION = '1';
@@ -47,7 +47,11 @@ const isWithheld = ({ product, reason, name }: UnknownRow) =>
 	!product &&
 	(reason === 'registry' || reason === 'direct' || reason === 'variable' || !NAME.test(name));
 
-export function encodeShare({ rows, unknown }: StackReport): string {
+const UNREGISTERED = 'unsupported';
+
+const readable = (written: string) => encode(WRITTEN.test(written) ? written : '-');
+
+export function encodeShare({ rows, unknown, unregistered }: StackReport): string {
 	const known = rows.map(
 		({ product, entry }) => `${encode(product.slug)}@${encode(entry.version)}`
 	);
@@ -57,16 +61,22 @@ export function encodeShare({ rows, unknown }: StackReport): string {
 			// 표가 없는 관련 패키지는 제품 이름만으로는 무엇인지 알 수 없어 패키지 이름을 적는다.
 			const subject =
 				product && reason !== 'separate' ? product.slug : `${source ?? 'npm'}:${name}`;
-			const shown = reason === 'direct' || !WRITTEN.test(written) ? '-' : written;
 			const why =
 				detail !== undefined && DETAIL.test(detail) ? `${reason}.${encode(detail)}` : reason;
-			return `${encode(subject)}@${encode(shown)}~${why}`;
+			return `${encode(subject)}@${reason === 'direct' ? '-' : readable(written)}~${why}`;
 		});
+	const others = unregistered
+		.filter(({ name }) => NAME.test(name))
+		.map(
+			({ source, name, written }) =>
+				`${encode(`${source ?? 'npm'}:${name}`)}@${readable(written)}~${UNREGISTERED}`
+		);
+	const unchecked = [...open, ...others];
 	return [
 		`v=${VERSION}`,
 		...(known.length ? [`s=${known.join(',')}`] : []),
-		...(open.length ? [`u=${open.join(',')}`] : []),
-		`n=${known.length + open.length}`
+		...(unchecked.length ? [`u=${unchecked.join(',')}`] : []),
+		`n=${known.length + unchecked.length}`
 	].join('&');
 }
 
@@ -109,7 +119,9 @@ const RETRIED: ReadonlySet<OpenReason> = new Set<OpenReason>(['series', 'floatin
 function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem | undefined {
 	const [body, why = ''] = text.split('~');
 	const [reasonText, ...rest] = why.split('.');
-	const reason = OPEN_REASONS.find((known) => known === reasonText);
+	// 등록되지 않은 것은 정확한 버전을 모르는 것으로만 읽는다.
+	const reason =
+		reasonText === UNREGISTERED ? 'series' : OPEN_REASONS.find((known) => known === reasonText);
 	const detail = rest.length ? decode(rest.join('.')) : undefined;
 	const [subject, written] = split(body);
 	if (!reason || !subject || !written || !NAME.test(subject) || !WRITTEN.test(written))
@@ -118,9 +130,10 @@ function readUnknown(text: string, id: string, catalog: StackCatalog): StackItem
 	const colon = subject.indexOf(':');
 	const source = colon > 0 ? subject.slice(0, colon) : '';
 	// 버전이 적혀 있던 것은 그사이 목록에 생겼을 수 있어 다시 찾아본다.
-	const pin: Pin = RETRIED.has(reason)
-		? { kind: 'tag', tag: written }
-		: { kind: 'open', reason, ...(detail === undefined ? {} : { detail }) };
+	const pin: Pin =
+		RETRIED.has(reason) && reasonText !== UNREGISTERED
+			? { kind: 'tag', tag: written }
+			: { kind: 'open', reason, ...(detail === undefined ? {} : { detail }) };
 	const base = { id, origin: 'file' as const, written, pin, files: [] };
 	if (!isSource(source)) return { ...base, name: subject, slug: subject };
 	const name = subject.slice(colon + 1);

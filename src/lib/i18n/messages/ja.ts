@@ -373,6 +373,7 @@ export const ja: Messages = {
 			unknown: '不明'
 		},
 		empty: '追加したスタックがありません。',
+		nothingChecked: '脆弱性を確認できたスタックがありません。',
 		noMatch: '条件に合うスタックがありません。',
 		clearFilters: 'フィルターをクリア',
 		unknown: {
@@ -396,9 +397,13 @@ export const ja: Messages = {
 				derived: () => 'イメージのタグがこの製品のバージョンではない',
 				unlisted: () => 'SETO のバージョン一覧にない',
 				separate: () => 'SETO にバージョン別の表がない関連パッケージ',
-				unsupported: () => 'SETO にないスタック',
 				unavailable: () => '脆弱性データを取得できなかった'
 			}
+		},
+		unregistered: {
+			title: 'まだ登録されていないスタック',
+			count: (count) => `まだ登録されていないスタック ${count}個`,
+			lead: 'SETO に登録されていないため、脆弱性を確認できませんでした。件数にも含めていません。'
 		},
 		notices: {
 			moved: (name, version) => `${name} ${version} の結果を上の表に入れました。`,

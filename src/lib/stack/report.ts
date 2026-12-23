@@ -2,6 +2,7 @@ import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.t
 import type { RoleId } from '#lib/roles.ts';
 import { SEVERITY_LEVELS } from '#lib/severity.ts';
 import { modulesLeft, recommendedOf } from '#lib/view/compare.ts';
+import { byName } from '#lib/view/packages.ts';
 import { relatedAt, type RelatedHit } from '#lib/view/related.ts';
 import { summarize, type VulnerabilityStats } from '#lib/view/versions.ts';
 import type { StackCatalog, StackProduct } from './catalog.ts';
@@ -42,7 +43,15 @@ export type UnknownRow = Open & {
 	files: string[];
 };
 
-export type StackReport = { rows: StackRow[]; unknown: UnknownRow[] };
+/** 아직 등록되지 않은 스택. 버전을 알아도 취약점을 확인할 데이터가 없다. */
+export type UnregisteredRow = Pick<UnknownRow, 'ids' | 'name' | 'source' | 'written' | 'files'>;
+
+export type StackReport = {
+	rows: StackRow[];
+	unknown: UnknownRow[];
+	/** 이름의 알파벳순. */
+	unregistered: UnregisteredRow[];
+};
 
 const SERVER_ROLES: ReadonlySet<RoleId> = new Set<RoleId>(['database', 'infra', 'runtime']);
 
@@ -132,19 +141,19 @@ function mergeUnknown(a: UnknownRow, b: UnknownRow): UnknownRow {
 
 const isPickable = (row: UnknownRow) => Boolean(row.candidates?.length);
 
-/** 공개된 이름이 아니라 SETO에 없는 것인지도 알 수 없다. */
+/** 공개된 이름이 아니라 등록된 스택인지도 알 수 없다. */
 const isNameless = (item: StackItem): item is StackItem & { pin: Extract<Pin, { kind: 'open' }> } =>
 	item.pin.kind === 'open' &&
 	(item.pin.reason === 'registry' ||
 		item.pin.reason === 'direct' ||
 		(item.pin.reason === 'variable' && item.name.includes('$')));
 
-/** 항목 하나를 판정한다. 버전이 하나로 정해지지 않으면 까닭과 함께 돌려준다. */
+/** 항목 하나를 판정한다. 버전이 하나로 정해지지 않으면 까닭과 함께, 등록되지 않은 스택이면 undefined를 돌려준다. */
 function judge(
 	item: StackItem,
 	product: StackProduct | undefined,
 	data: StackData
-): StackRow | UnknownRow {
+): StackRow | UnknownRow | undefined {
 	const unknown = (open: Open & Pick<UnknownRow, 'candidates' | 'eol'>): UnknownRow => ({
 		ids: [item.id],
 		name: product && !item.member ? product.name : item.name,
@@ -154,9 +163,7 @@ function judge(
 		files: item.files,
 		...open
 	});
-	if (!product) {
-		return unknown(isNameless(item) ? item.pin : { reason: 'unsupported' });
-	}
+	if (!product) return isNameless(item) ? unknown(item.pin) : undefined;
 	if (item.member) return unknown({ reason: 'separate' });
 	const found = data.get(product.slug);
 	if (!found || found === 'failed') return unknown({ reason: 'unavailable' });
@@ -194,10 +201,14 @@ export function buildReport(
 	const products = new Map(catalog.products.map((product) => [product.slug, product]));
 	const rows = new Map<string, StackRow>();
 	const unknown = new Map<string, UnknownRow>();
+	const unregistered: UnregisteredRow[] = [];
 
 	for (const item of items) {
 		const judged = judge(item, item.slug ? products.get(item.slug) : undefined, data);
-		if ('entry' in judged) {
+		if (!judged) {
+			const { id, name, source, written, files } = item;
+			unregistered.push({ ids: [id], name, ...(source ? { source } : {}), written, files });
+		} else if ('entry' in judged) {
 			const key = `${judged.product.slug}\n${judged.entry.version}`;
 			const same = rows.get(key);
 			rows.set(key, same ? mergeRows(same, judged) : judged);
@@ -212,7 +223,12 @@ export function buildReport(
 	return {
 		rows: [...rows.values()].toSorted(compareRows),
 		// 버전만 고르면 확인할 수 있는 것을 앞에 둔다.
-		unknown: [...unknown.values()].toSorted((a, b) => Number(isPickable(b)) - Number(isPickable(a)))
+		unknown: [...unknown.values()].toSorted(
+			(a, b) => Number(isPickable(b)) - Number(isPickable(a))
+		),
+		unregistered: unregistered.toSorted((a, b) =>
+			byName({ name: a.name, slug: a.ids[0] }, { name: b.name, slug: b.ids[0] })
+		)
 	};
 }
 

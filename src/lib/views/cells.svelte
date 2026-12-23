@@ -1,11 +1,17 @@
-<!-- 표의 숫자 칸. 0과 빈 값은 흐리게 적는다. -->
+<!-- 여러 표가 같이 쓰는 칸. 숫자는 0과 빈 값을 흐리게 적는다. -->
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
 	import { formatCvss, formatEpss } from '#lib/format.ts';
+	import { nameParts } from '#lib/view/packages.ts';
 	import type { VulnerabilityStats } from '#lib/view/versions.ts';
 
-	export { count, cvss, epss, statCells, unassessedCells };
+	export { breakable, count, cvss, epss, statCells, unassessedCells };
 </script>
+
+<!-- 긴 패키지 이름. 단어 가운데가 아니라 구분자 뒤에서 줄을 바꾼다. -->
+{#snippet breakable(name: string)}
+	{#each nameParts(name) as part (part.at)}{#if part.at}<wbr />{/if}{part.text}{/each}
+{/snippet}
 
 {#snippet count(value: number)}
 	{#if value}{value}{:else}<span class="faint">0</span>{/if}

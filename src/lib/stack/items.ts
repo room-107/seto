@@ -69,7 +69,7 @@ export function toItems(
 	);
 	// 본체가 같은 버전으로 있으면 그 줄의 기본 구성이나 선택 모듈에 이미 들어 있다.
 	const kept = all.filter((item) => !item.member || !present.has(`${item.slug}\n${item.written}`));
-	// 한도를 넘으면 SETO에 없는 스택부터 뺀다.
+	// 한도를 넘으면 등록되지 않은 스택부터 뺀다.
 	const ordered =
 		kept.length > LIMITS.items ? kept.toSorted((a, b) => Number(!a.slug) - Number(!b.slug)) : kept;
 	return {

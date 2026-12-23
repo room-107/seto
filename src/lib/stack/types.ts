@@ -31,8 +31,6 @@ export const OPEN_REASONS = [
 	'unlisted',
 	/** 본체와 따로 쓰는 패키지라 버전별 표가 없다. */
 	'separate',
-	/** SETO에 없는 스택이다. */
-	'unsupported',
 	/** 취약점 데이터를 받지 못했다. */
 	'unavailable'
 ] as const;
