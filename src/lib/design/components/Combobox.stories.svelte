@@ -77,6 +77,41 @@
 />
 
 <Story
+	name="Exact match first"
+	args={{
+		options: ['16.16', '16.10', '16.1', '1.20', '1.2', 'v1.2.0-rc.1', 'v11.2.0', 'v1.2.0'].map(
+			(value) => ({ value })
+		)
+	}}
+	{template}
+	play={async ({ canvas, userEvent, args }) => {
+		const input = canvas.getByRole('combobox');
+		const shown = () => canvas.getAllByRole('option').map((option) => option.textContent?.trim());
+
+		await userEvent.type(input, '16.1');
+		await expect(shown()).toEqual(['16.1', '16.16', '16.10']);
+		await userEvent.keyboard('{Enter}');
+		await expect(args.onchange).toHaveBeenLastCalledWith('16.1');
+
+		await userEvent.clear(input);
+		await userEvent.type(input, '1.2{Enter}');
+		await expect(args.onchange).toHaveBeenLastCalledWith('1.2');
+
+		// 앞의 v는 적어도 되고 빼도 된다.
+		await userEvent.clear(input);
+		await userEvent.type(input, '1.2.0');
+		await expect(shown()).toEqual(['v1.2.0', 'v1.2.0-rc.1', 'v11.2.0']);
+		await userEvent.keyboard('{Enter}');
+		await expect(args.onchange).toHaveBeenLastCalledWith('v1.2.0');
+
+		await userEvent.clear(input);
+		await userEvent.type(input, 'v16.10');
+		await userEvent.tab();
+		await expect(args.onchange).toHaveBeenLastCalledWith('16.10');
+	}}
+/>
+
+<Story
 	name="No match returns to the picked value"
 	{template}
 	play={async ({ canvas, userEvent, args }) => {

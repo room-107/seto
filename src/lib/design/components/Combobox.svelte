@@ -42,12 +42,19 @@
 	/** 치고 있는 글자. 치기 전에는 없고, 그동안 입력란에는 고른 값이 보인다. */
 	let typed = $state<string>();
 
+	/** 견줄 때 쓰는 글자. 버전 앞의 v는 적은 쪽과 적지 않은 쪽을 같게 본다. */
+	const keyOf = (text: string) => text.trim().toLowerCase().replace(/^v(?=\d|$)/, '');
+
+	/** 전부 친 값이 맨 앞에 와서 Enter로 골라진다. 16.1을 치면 16.16보다 16.1이 먼저다. */
 	const matches = $derived.by(() => {
-		const needle = typed?.trim().toLowerCase();
+		const needle = keyOf(typed ?? '');
 		if (!needle) return options;
-		const starts = options.filter((option) => option.value.toLowerCase().startsWith(needle));
-		const contains = options.filter((option) => option.value.toLowerCase().indexOf(needle) > 0);
-		return [...starts, ...contains];
+		const at = options.map((option) => ({ option, key: keyOf(option.value) }));
+		return [
+			...at.filter(({ key }) => key === needle),
+			...at.filter(({ key }) => key !== needle && key.startsWith(needle)),
+			...at.filter(({ key }) => key.indexOf(needle) > 0)
+		].map(({ option }) => option);
 	});
 	const shown = $derived(matches.slice(0, MAX_SHOWN));
 
@@ -73,8 +80,9 @@
 
 	/** 전부 친 값은 목록에서 고르지 않고 벗어나도 받는다. */
 	function leave() {
-		const exact = options.find((option) => option.value === typed?.trim());
-		if (exact) choose(exact);
+		const needle = keyOf(typed ?? '');
+		const [first] = matches;
+		if (needle && first && keyOf(first.value) === needle) choose(first);
 		else close();
 	}
 
