@@ -1,6 +1,7 @@
 export { default as Button } from './components/Button.svelte';
 export { default as Checkbox } from './components/Checkbox.svelte';
 export { default as Combobox, type ComboboxOption } from './components/Combobox.svelte';
+export { default as CopyField } from './components/CopyField.svelte';
 export { Dialog } from './components/dialog/index.ts';
 export { default as EmptyState } from './components/EmptyState.svelte';
 export { default as Icon, type IconName } from './components/Icon.svelte';

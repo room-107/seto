@@ -1,3 +1,5 @@
+import type { Locale } from '#lib/i18n/locales.ts';
+
 /** 배포된 주소. 검색엔진에 알리는 절대 주소(canonical, hreflang)에 쓴다. 도메인을 바꾸면 여기만 고친다. */
 export const SITE_ORIGIN = 'https://seto-no2.pages.dev';
 
@@ -14,3 +16,12 @@ export const INDEXNOW_KEY = '179d674adfeeb4da0aaa6cd95d321d62';
 export const SITE_VERIFICATIONS: Record<string, string> = {
 	'google-site-verification': 'jM5aNsLqb5_xvN0QDNlzFOPjIGAE65JuwymdZk4MXQk'
 };
+
+/** 스코프의 @처럼 배포 서버가 바꿔 적는 글자를 미리 바꿔, 구독 앱이 리다이렉트를 거치지 않게 한다. */
+const slugPath = (slug: string) => slug.split('/').map(encodeURIComponent).join('/');
+
+export const packageUrl = (locale: Locale, slug: string) =>
+	`${SITE_ORIGIN}/${locale}/${slugPath(slug)}`;
+
+/** 새 취약점 RSS 피드의 주소. */
+export const feedUrl = (locale: Locale, slug: string) => `${packageUrl(locale, slug)}/feed.xml`;

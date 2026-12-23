@@ -25,7 +25,7 @@ describe('seto.config', () => {
 	});
 
 	// 종류 이름과 같은 주소(/ko/go)가 생기면 `/ko/go/*` 규칙이 그 페이지의 데이터 파일을 가로챈다.
-	it('옛 주소 리다이렉트가 패키지 페이지와 그 데이터 파일을 가로채지 않는다', () => {
+	it('옛 주소 리다이렉트가 패키지 페이지와 그 데이터 파일, 피드를 가로채지 않는다', () => {
 		const sources = readFileSync(new URL('../../static/_redirects', import.meta.url), 'utf8')
 			.split('\n')
 			.map((line) => line.trim())
@@ -36,7 +36,11 @@ describe('seto.config', () => {
 				source.endsWith('/*') ? path.startsWith(source.slice(0, -1)) : source === path
 			);
 		const paths = LOCALES.flatMap((lang) =>
-			targets.map(slugOf).flatMap((slug) => [`/${lang}/${slug}`, `/${lang}/${slug}/__data.json`])
+			targets.map(slugOf).flatMap((slug) => [
+				`/${lang}/${slug}`,
+				`/${lang}/${slug}/__data.json`,
+				`/${lang}/${slug}/feed.xml`
+			])
 		);
 		expect(paths.filter(caught)).toEqual([]);
 	});

@@ -8,6 +8,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BrandIconData, PackageData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
+import { FEED_RECORDS_FILE, updateRecords, type FeedRecords } from '#lib/feed/records.ts';
 import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
 import { buildPackage, described, type SharedSources } from './collect/build-package.ts';
 import { loadCweNames } from './collect/cwe.ts';
@@ -19,6 +20,7 @@ import { buildTranslatedFiles } from './translate/build.ts';
 
 const DATA_DIR = path.join(import.meta.dirname, '../static/data');
 const INDEX_FILE = path.join(DATA_DIR, 'index.json');
+const FEED_FILE = path.join(DATA_DIR, FEED_RECORDS_FILE);
 
 const keyOf = (item: { ecosystem: string; slug?: string; name: string }) =>
 	`${item.ecosystem}/${item.slug ?? item.name}`;
@@ -48,9 +50,17 @@ async function collect(target: Target, sources: SharedSources) {
 	const ecosystem = ECOSYSTEMS[target.ecosystem];
 	if (!ecosystem) throw new Error(`${target.ecosystem} 수집 모듈이 없다`);
 	const file = path.join(DATA_DIR, `${keyOf(target)}.json`);
-	const built = await buildPackage(target, ecosystem, sources, await readPackage(file));
+	const previous = await readPackage(file);
+	const built = await buildPackage(target, ecosystem, sources, previous);
 	await mkdir(path.dirname(file), { recursive: true });
 	await writeFile(file, JSON.stringify(built.data));
+	const { slug } = built.summary;
+	feedRecords[slug] = updateRecords(
+		previous?.vulnerabilities,
+		feedRecords[slug] ?? {},
+		built.data.vulnerabilities,
+		startedAt
+	);
 	return built.summary;
 }
 
@@ -80,6 +90,9 @@ const fileLike = findFileLikeSlugs(targets);
 if (fileLike.length) throw new Error(`주소 이름이 파일처럼 보인다: ${fileLike.join(', ')}`);
 
 const only = parseOnly(process.argv);
+/** 새로 나타난 취약점에 적는 시각. 한 번의 수집에서 나온 것은 모두 같다. */
+const startedAt = new Date().toISOString();
+const feedRecords = JSON.parse(await readFile(FEED_FILE, 'utf8')) as FeedRecords;
 const previous = new Map((await readIndex()).packages.map((summary) => [keyOf(summary), summary]));
 const [epss, kev, cweNames] = await Promise.all([loadEpss(), loadKev(), loadCweNames()]);
 const sources: SharedSources = { epss, kev, cweNames };
@@ -117,6 +130,18 @@ await mkdir(DATA_DIR, { recursive: true });
 await writeFile(
 	INDEX_FILE,
 	JSON.stringify({ updatedAt: new Date().toISOString(), packages, icons } satisfies SiteIndex)
+);
+
+// 공개 대상의 기록만, 목록 순서대로 남긴다.
+await writeFile(
+	FEED_FILE,
+	JSON.stringify(
+		Object.fromEntries(
+			packages
+				.map(({ slug }) => [slug, feedRecords[slug] ?? {}] as const)
+				.filter(([, records]) => Object.keys(records).length)
+		)
+	)
 );
 
 // 원문이 바뀐 항목의 옛 번역이 화면에 남지 않게, 화면용 번역 파일을 지금 데이터에 맞춰 다시 만든다.

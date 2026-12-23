@@ -277,6 +277,19 @@ export const en: Messages = {
 		optionalLead: 'Check only the modules you use. They are not included in the base setup count.',
 		incomparable: (names) => `Not compared because only one of the versions ships them: ${names}`
 	},
+	feed: {
+		subscribe: 'Subscribe',
+		title: (name) => `New ${name} vulnerabilities · SETO`,
+		description: (name) => `Newly recorded vulnerabilities in ${name}.`,
+		baseOnly: 'Vulnerabilities in optional modules and related packages are not included.',
+		heading: (name) => `Subscribe to new ${name} vulnerabilities`,
+		lead: 'Get new vulnerabilities by RSS as they are recorded. No login needed, updated once a day.',
+		address: 'Address for your RSS reader',
+		slack: 'Command to paste into a Slack channel',
+		copy: 'Copy',
+		copied: 'Copied',
+		view: 'Open feed'
+	},
 	range: {
 		from: (version) => `${version} or later`,
 		before: (version) => `before ${version}`,

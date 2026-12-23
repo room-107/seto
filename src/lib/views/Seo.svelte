@@ -20,9 +20,11 @@
 		description: string;
 		/** 구조화 데이터(schema.org). 검색 결과에 사이트 이름과 위치를 알린다. */
 		structured?: Record<string, unknown>;
+		/** 이 화면의 RSS 피드. 구독 앱이 화면 주소만으로 찾는다. */
+		feed?: { title: string; url: string };
 	};
 
-	let { title, description, structured }: Props = $props();
+	let { title, description, structured, feed }: Props = $props();
 
 	const locale = useLocale();
 	const m = useMessages();
@@ -46,6 +48,9 @@
 	{/each}
 	<link rel="alternate" hreflang="x-default" href={urlOf(FALLBACK_LOCALE)} />
 
+	{#if feed}
+		<link rel="alternate" type="application/rss+xml" title={feed.title} href={feed.url} />
+	{/if}
 	{#if jsonLd}
 		<!-- eslint-disable-next-line svelte/no-at-html-tags (직접 만든 JSON이고 꺾쇠를 바꿔 적었다) -->
 		{@html `<script type="application/ld+json">${jsonLd}</script>`}

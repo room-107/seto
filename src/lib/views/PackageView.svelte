@@ -44,6 +44,7 @@
 	import CompareView from './CompareView.svelte';
 	import PackageScope from './PackageScope.svelte';
 	import RelatedTable from './RelatedTable.svelte';
+	import SubscribeButton from './SubscribeButton.svelte';
 	import VersionTable from './VersionTable.svelte';
 	import VulnerabilityDialog from './VulnerabilityDialog.svelte';
 
@@ -147,7 +148,12 @@
 					</a>
 				</p>
 			</div>
-			<div class="share">
+			<div class="actions">
+				<SubscribeButton
+					name={summary.name}
+					slug={summary.slug}
+					baseOnly={summary.related.count > 0}
+				/>
 				<ShareButton
 					compact
 					label={m.common.share}
@@ -260,7 +266,9 @@
 		gap: var(--space-4);
 	}
 
-	.share {
+	.actions {
+		display: flex;
+		gap: var(--space-2);
 		margin-left: auto;
 		align-self: flex-start;
 	}

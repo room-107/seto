@@ -260,6 +260,19 @@ export const ko = {
 		optionalLead: '사용하는 모듈만 확인하세요. 기본 구성 건수에는 넣지 않았습니다.',
 		incomparable: (names: string) => `한쪽 버전에만 배포되어 비교하지 않은 모듈: ${names}`
 	},
+	feed: {
+		subscribe: '구독',
+		title: (name: string) => `${name} 새 취약점 · SETO`,
+		description: (name: string) => `${name}에 새로 등록된 취약점입니다.`,
+		baseOnly: '선택 모듈과 관련 패키지의 취약점은 넣지 않습니다.',
+		heading: (name: string) => `${name} 새 취약점 구독`,
+		lead: '새 취약점이 등록되면 RSS로 알려줍니다. 로그인은 필요 없고 하루에 한 번 갱신합니다.',
+		address: 'RSS 구독 앱에 넣을 주소',
+		slack: 'Slack 채널에 붙여 넣을 명령',
+		copy: '복사',
+		copied: '복사됨',
+		view: '피드 열기'
+	},
 	range: {
 		from: (version: string) => `${version} 이상`,
 		before: (version: string) => `${version} 미만`,

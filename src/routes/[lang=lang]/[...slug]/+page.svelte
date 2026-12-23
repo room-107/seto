@@ -6,7 +6,7 @@
 	import type { PackageData } from '#lib/data/types.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { TRANSLATED_LOCALES } from '#lib/i18n/locales.ts';
-	import { SITE_ORIGIN } from '#lib/site.ts';
+	import { SITE_ORIGIN, feedUrl } from '#lib/site.ts';
 	import { localize, type TranslatedTexts } from '#lib/view/localize.ts';
 	import { patchSearch, readPackageQuery, type QueryPatch } from '#lib/view/query.ts';
 	import PackageView from '#lib/views/PackageView.svelte';
@@ -67,6 +67,7 @@
 <Seo
 	{title}
 	description={m.package.description(data.summary.name)}
+	feed={{ title: m.feed.title(data.summary.name), url: feedUrl(lang, data.summary.slug) }}
 	structured={{
 		'@type': 'BreadcrumbList',
 		itemListElement: [
