@@ -16,4 +16,12 @@ describe('static/_redirects', () => {
 			expect(LOCALES as readonly string[], source).toContain(first);
 		}
 	});
+
+	// 별표 규칙보다 뒤에 적은 것은 모두 별표 규칙으로 세고, 100개를 넘으면 조용히 버린다.
+	it('Cloudflare가 버리는 규칙이 없다', () => {
+		const firstSplat = rules.findIndex((source) => source.includes('*'));
+		expect(rules.slice(firstSplat).filter((source) => !source.includes('*'))).toEqual([]);
+		expect(rules.length - firstSplat).toBeLessThanOrEqual(100);
+		expect(firstSplat).toBeLessThanOrEqual(2000);
+	});
 });
