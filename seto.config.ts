@@ -32,7 +32,7 @@ export type Target = {
  * - cpes: NVD에서 CVE 번호를 찾을 때 쓰는 CPE(제조사:제품)
  * - cnas: 그 제품의 CVE를 내는 기관. keyword가 있으면 그 말이 든 것만 찾는다
  * - products: CVE 기록의 affected에서 이 제품으로 볼 이름
- * - advisoryHost: 제조사 공지로 볼 참고 링크의 호스트
+ * - advisoryHost: 제조사 공지로 볼 참고 링크의 호스트. `/`를 넣으면 그 경로 아래의 링크만 본다
  */
 export type DbSource = {
 	releases: string;
@@ -44,6 +44,17 @@ export type DbSource = {
 	 * 기본 라이브러리의 취약점이 그 라이브러리 이름으로만 올라 있어서 각자의 취약점 목록을 쓴다.
 	 */
 	feed?: 'nodejs-core' | 'ruby-advisory-db';
+	/** CVE 기록의 affected에 이 이름이 있고 products는 없으면 다른 제품의 취약점이라 뺀다. */
+	otherProducts?: string[];
+	/**
+	 * 제조사가 보안 공지를 올리는 GitHub 저장소. CVE 기록에 제조사 값이 없으면 공지의 범위를 쓴다.
+	 * 패키지 이름이 products에 든 공지만 본다.
+	 */
+	repository?: string;
+	/** 시작이 없는 NVD 범위에 RustSec이 적은 시작 버전을 넣는다. */
+	introducedFrom?: 'rustsec';
+	/** 대조 출처가 지원 종료 계열도 적어서 모든 버전을 확인한다. */
+	verifyAllVersions?: boolean;
 	cpes: string[];
 	cnas: { source: string; keyword?: string }[];
 	products: string[];
@@ -300,6 +311,30 @@ export const targets: Target[] = [
 			products: ['PHP'],
 			advisoryHost: 'github.com',
 			advisories: 'https://github.com/php/php-src/security/advisories'
+		}
+	},
+
+	{
+		ecosystem: 'db',
+		name: 'Rust',
+		slug: 'rust',
+		role: 'runtime',
+		language: 'rust',
+		icon: 'rust',
+		db: {
+			releases: 'rust',
+			series: 'minor',
+			cpes: ['rust-lang:rust'],
+			// Rust 프로젝트가 낸 CVE는 NVD에 CPE가 안 붙은 것이 있어 발행 기관으로도 찾는다.
+			cnas: [{ source: '986d4109-89ea-491f-99fd-a8e4803919bd' }],
+			products: ['Rust', 'std', 'rustc', 'rustdoc'],
+			// 컴파일러와 표준 라이브러리만 본다. NVD는 cargo의 취약점 일부에도 Rust CPE를 붙인다.
+			otherProducts: ['cargo'],
+			repository: 'rust-lang/rust',
+			introducedFrom: 'rustsec',
+			verifyAllVersions: true,
+			advisoryHost: 'github.com/rust-lang/rust/security/advisories',
+			advisories: 'https://github.com/rust-lang/rust/security/advisories'
 		}
 	},
 

@@ -5,6 +5,7 @@ import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { request } from './http.ts';
 import { isNodeAffected, loadNodeCore } from './node-core.ts';
 import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
+import { loadRustsecAdvisories } from './rustsec.ts';
 
 /**
  * 제조사 보안 공지가 그 버전에 해당한다고 적은 CVE. 수집한 표를 검증하는 데만 쓴다.
@@ -109,8 +110,11 @@ const mysql: Reader = async (version, scheme) => {
 
 type GithubAdvisory = {
 	cve_id: string | null;
+	html_url: string;
 	withdrawn_at: string | null;
-	vulnerabilities: { vulnerable_version_range: string | null }[] | null;
+	vulnerabilities:
+		| { package: { name: string | null } | null; vulnerable_version_range: string | null }[]
+		| null;
 };
 
 const githubHeaders = {
@@ -122,7 +126,7 @@ const githubHeaders = {
 const repositoryAdvisories = new Map<string, Promise<GithubAdvisory[]>>();
 
 /** 저장소가 GitHub에 올린 보안 공지 전부. */
-function loadRepositoryAdvisories(repository: string): Promise<GithubAdvisory[]> {
+export function loadRepositoryAdvisories(repository: string): Promise<GithubAdvisory[]> {
 	let loading = repositoryAdvisories.get(repository);
 	if (!loading) {
 		loading = (async () => {
@@ -179,6 +183,30 @@ const ruby: Reader = async (version, scheme) => [
 			.map((advisory) => advisory.id)
 	)
 ];
+
+let rustIds: Set<string> | undefined;
+
+/**
+ * Rust는 RustSec(옛 항목)과 rust-lang/rust의 GitHub 보안 공지(새 항목)를 합쳐 본다. 표의 상한은 CVE
+ * 기록과 NVD에서 오므로 따로 확인된다. 시작 버전은 표도 RustSec에서 가져와 독립된 확인이 아니다.
+ * cargo 항목은 대상이 아니라 뺀다.
+ */
+const rust: Reader = async (version, scheme) => {
+	const advisories = await loadRustsecAdvisories();
+	const repository = await loadRepositoryAdvisories('rust-lang/rust');
+	const cargo = new Set(advisories.filter((item) => item.package === 'cargo').map((item) => item.id));
+	rustIds = new Set([
+		...advisories.map((item) => item.id),
+		...repository.flatMap((item) => item.cve_id ?? [])
+	]);
+	const affected = [
+		...advisories
+			.filter((item) => isRubyAffected(version, { ...item, aliases: [], title: '', date: '' }, scheme))
+			.map((advisory) => advisory.id),
+		...(await githubRepository('rust-lang/rust')(version, scheme))
+	];
+	return [...new Set(affected)].filter((id) => !cargo.has(id));
+};
 
 type PsfAdvisory = { aliases?: string[]; withdrawn?: string };
 type CveAffected = {
@@ -261,7 +289,8 @@ const READERS: Record<string, Reader> = {
 	PHP: githubRepository('php/php-src'),
 	'Node.js': nodeCore,
 	Ruby: ruby,
-	Python: python
+	Python: python,
+	Rust: rust
 };
 
 /**
@@ -272,6 +301,7 @@ export async function knownVendorIds(name: string): Promise<Set<string> | undefi
 	if (name === 'Python' && pythonAdvisories) {
 		return new Set((await pythonAdvisories).map(({ id }) => id));
 	}
+	if (name === 'Rust') return rustIds;
 	return undefined;
 }
 

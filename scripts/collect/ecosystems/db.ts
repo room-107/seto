@@ -1,6 +1,7 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
 import { supportedOn, type Lifecycle } from '#lib/judge/lifecycle.ts';
+import { introducedIn, startingAt } from '#lib/judge/rustsec.ts';
 import { toLineIntervals } from '#lib/judge/runs.ts';
 import { supplementBelow } from '#lib/judge/supplement.ts';
 import { dottedScheme } from '#lib/versions/dotted.ts';
@@ -21,8 +22,13 @@ import { isNodeAffected, loadNodeCore } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { pickReferences } from '../references.ts';
 import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
+import { loadRustsecAdvisories } from '../rustsec.ts';
 import { excerpt, firstSentence } from '../text.ts';
-import { knownVendorIds, queryVendorAdvisories } from '../vendor-advisories.ts';
+import {
+	knownVendorIds,
+	loadRepositoryAdvisories,
+	queryVendorAdvisories
+} from '../vendor-advisories.ts';
 
 /**
  * 데이터베이스·서버. CVE 번호는 NVD에서 찾고, 영향 버전은 CVE 공식 기록(cvelistV5)에서
@@ -105,7 +111,9 @@ function build(
 	source: DbSource,
 	scheme: VersionScheme,
 	lifecycle: Lifecycle,
-	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1],
+	advised: Advised | undefined,
+	introduced: string | undefined
 ): Built {
 	if (!record || record.cveMetadata.state !== 'PUBLISHED') return { reason: 'rejected' };
 	const { cna } = record.containers;
@@ -113,6 +121,10 @@ function build(
 	const entries = (cna.affected ?? []).filter((entry) =>
 		names.includes((entry.product ?? '').trim().toLowerCase())
 	);
+	const isOtherProduct = (cna.affected ?? []).some((entry) =>
+		source.otherProducts?.includes((entry.product ?? '').trim().toLowerCase())
+	);
+	if (!entries.length && isOtherProduct) return { reason: 'other-product' };
 	let intervals = entries.flatMap(
 		(entry) => toCveIntervals(entry.versions ?? [], scheme).intervals
 	);
@@ -125,8 +137,11 @@ function build(
 			...intervals,
 			...supplementBelow(intervals, nvdRanges(nvd, source, scheme).intervals, scheme, assessed)
 		];
+	} else if (advised?.intervals.length) {
+		intervals = advised.intervals;
 	} else {
 		({ intervals, exact } = nvdRanges(nvd, source, scheme));
+		intervals = startingAt(intervals, introduced, scheme);
 		fromVendor = false;
 		if (!intervals.length && !exact.length) {
 			return { reason: entries.length || nvd?.configurations?.length ? 'no-versions' : 'other-product' };
@@ -134,13 +149,16 @@ function build(
 	}
 	const metric = pickMetric([...recordMetrics(record), ...nvdMetrics(nvd)]);
 	const description = cna.descriptions?.find((item) => item.lang.startsWith('en'))?.value.trim();
-	const advisory = (cna.references ?? []).find((reference) => {
+	const prefix = source.advisoryHost.includes('/') ? source.advisoryHost : `${source.advisoryHost}/`;
+	const reference = (cna.references ?? []).find((item) => {
 		try {
-			return new URL(reference.url).host === source.advisoryHost;
+			const { host, pathname } = new URL(item.url);
+			return `${host}${pathname}`.startsWith(prefix);
 		} catch {
 			return false;
 		}
 	});
+	const advisory = reference?.url ?? advised?.url;
 	const label = metric?.baseSeverity?.toUpperCase();
 	return {
 		vulnerability: {
@@ -157,16 +175,49 @@ function build(
 			published: record.cveMetadata.datePublished?.slice(0, 10) ?? '',
 			modified: record.cveMetadata.dateUpdated?.slice(0, 10),
 			weaknesses: weaknessesOf(cna),
-			references: pickReferences(cna.references ?? [], advisory ? [advisory.url] : []),
+			references: pickReferences(cna.references ?? [], advisory ? [advisory] : []),
 			intervals,
 			exact: exact.length ? exact : undefined,
 			links: [
-				...(advisory ? [{ kind: 'vendor' as const, url: advisory.url }] : []),
+				...(advisory ? [{ kind: 'vendor' as const, url: advisory }] : []),
 				{ kind: 'cve', url: `https://www.cve.org/CVERecord?id=${id}` },
 				{ kind: fromVendor ? 'nvd' : 'nvdRanges', url: `https://nvd.nist.gov/vuln/detail/${id}` }
 			]
 		}
 	};
+}
+
+/** 제조사 GitHub 공지가 적은 범위와 공지 주소. */
+type Advised = { intervals: Interval[]; url: string };
+
+async function repositoryRanges(
+	source: DbSource,
+	scheme: VersionScheme
+): Promise<Map<string, Advised>> {
+	const ranges = new Map<string, Advised>();
+	if (!source.repository) return ranges;
+	const names = source.products.map((product) => product.toLowerCase());
+	for (const advisory of await loadRepositoryAdvisories(source.repository)) {
+		if (!advisory.cve_id || advisory.withdrawn_at) continue;
+		const versions = (advisory.vulnerabilities ?? [])
+			.filter((item) => names.includes(item.package?.name?.toLowerCase() ?? ''))
+			.map((item) => ({ version: item.vulnerable_version_range ?? '', status: 'affected' }))
+			.filter((entry) => entry.version);
+		const { intervals } = toCveIntervals(versions, scheme);
+		if (intervals.length) ranges.set(advisory.cve_id, { intervals, url: advisory.html_url });
+	}
+	return ranges;
+}
+
+/** RustSec이 적은 CVE별 시작 버전. */
+async function introducedVersions(
+	source: DbSource,
+	scheme: VersionScheme
+): Promise<Map<string, string | undefined>> {
+	if (source.introducedFrom !== 'rustsec') return new Map();
+	return new Map(
+		(await loadRustsecAdvisories()).map((item) => [item.id, introducedIn(item, scheme)])
+	);
 }
 
 const FEED_SEVERITIES: Record<string, KnownSeverity> = {
@@ -341,9 +392,26 @@ export const db: Ecosystem = {
 			for (const cve of await searchNvd(query)) found.set(cve.id, cve);
 		}
 		const lifecycle = await endOfLife(name);
+		const advised = await repositoryRanges(source, scheme);
+		const introduced = await introducedVersions(source, scheme);
+		// 공지에만 있는 번호는 NVD 검색에 안 걸린 것이라, CVSS를 얻으려고 번호로 다시 찾는다.
+		for (const id of advised.keys()) {
+			if (found.has(id)) continue;
+			for (const cve of await searchNvd({ cveId: id })) found.set(cve.id, cve);
+		}
 		const built = await Promise.all(
-			[...found.values()].map(async (nvd) =>
-				build(nvd.id, await fetchRecord(nvd.id), nvd, source, scheme, lifecycle, epss)
+			[...found.keys()].map(async (id) =>
+				build(
+					id,
+					await fetchRecord(id),
+					found.get(id),
+					source,
+					scheme,
+					lifecycle,
+					epss,
+					advised.get(id),
+					introduced.get(id)
+				)
 			)
 		);
 		const skipped = built.filter((item) => item.reason === 'no-versions').length;
