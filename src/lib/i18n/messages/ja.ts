@@ -50,7 +50,7 @@ export const ja: Messages = {
 		columns: {
 			package: 'パッケージ',
 			latest: '最新安定版',
-			released: 'リリース日',
+			released: '最新版のリリース日',
 			status: '最新版の状態',
 			recentDate: '最新の脆弱性の公開日',
 			recent: '最新の脆弱性',

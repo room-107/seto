@@ -52,7 +52,7 @@ export const en: Messages = {
 		columns: {
 			package: 'Package',
 			latest: 'Latest stable',
-			released: 'Released',
+			released: 'Latest release date',
 			status: 'Latest version status',
 			recentDate: 'Latest vulnerability published',
 			recent: 'Latest vulnerability',

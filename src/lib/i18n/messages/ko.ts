@@ -49,7 +49,7 @@ export const ko = {
 		columns: {
 			package: '패키지',
 			latest: '최신 정식 버전',
-			released: '출시일',
+			released: '최신 버전 출시일',
 			status: '최신 버전 상태',
 			recentDate: '최근 취약점 공개일',
 			recent: '최근 취약점',
