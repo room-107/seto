@@ -92,9 +92,14 @@ export function inInterval(version: string, interval: Interval, scheme: VersionS
 	);
 }
 
+/**
+ * 나열된 버전은 글자가 아니라 버전 규칙으로 견준다.
+ * 출처가 `2020.04.05.2`로 적은 것은 저장소의 `2020.4.5.2`와 같은 버전이다(certifi).
+ */
 export function isAffected(version: string, spec: AffectedSpec, scheme: VersionScheme): boolean {
 	return (
 		spec.exact.includes(version) ||
-		spec.intervals.some((interval) => inInterval(version, interval, scheme))
+		spec.intervals.some((interval) => inInterval(version, interval, scheme)) ||
+		spec.exact.some((listed) => scheme.compare(listed, version) === 0)
 	);
 }

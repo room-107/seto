@@ -150,3 +150,11 @@ describe('mergeSpecs', () => {
 		});
 	});
 });
+
+describe('isAffected', () => {
+	it('나열된 버전은 표기가 달라도 같은 버전이면 해당한다 (certifi)', () => {
+		const listed = { intervals: [], exact: ['2020.04.05.2'] };
+		expect(isAffected('2020.4.5.2', listed, pep440Scheme)).toBe(true);
+		expect(isAffected('2020.4.5.1', listed, pep440Scheme)).toBe(false);
+	});
+});
