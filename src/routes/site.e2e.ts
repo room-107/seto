@@ -329,47 +329,58 @@ test.describe('안내와 갱신 시각', () => {
 	});
 });
 
-test.describe('출처 검토 전', () => {
-	type Found = { slug: string; version: string; id: string };
+test.describe('제조사 자료로 보충', () => {
+	type Item = { id: string; unreviewed?: true; widened?: object[]; package?: string; links: { url: string }[] };
+	type Found = { slug: string; version: string; item: Item };
 
 	/** 보충한 취약점은 출처가 등록하면 사라진다. 지금 데이터에서 하나를 찾아 쓴다. */
-	async function findUnreviewed(page: Page): Promise<Found | undefined> {
+	async function findItem(page: Page, matches: (item: Item) => boolean): Promise<Found | undefined> {
 		const index = await (await page.request.get('/data/index.json')).json();
 		for (const summary of index.packages.filter((item: { ecosystem: string }) => item.ecosystem !== 'db')) {
 			const data = await (
 				await page.request.get(`/data/${summary.ecosystem}/${summary.slug}.json`)
 			).json();
-			const at = data.vulnerabilities.findIndex(
-				(item: { unreviewed?: true; package?: string }) => item.unreviewed && !item.package
-			);
+			const at = data.vulnerabilities.findIndex((item: Item) => matches(item) && !item.package);
 			const entry = data.versions.find(
 				(version: { vulns: number[]; prerelease?: true }) =>
 					!version.prerelease && version.vulns.includes(at)
 			);
 			if (at >= 0 && entry) {
-				return { slug: summary.slug, version: entry.version, id: data.vulnerabilities[at].id };
+				return { slug: summary.slug, version: entry.version, item: data.vulnerabilities[at] };
 			}
 		}
 		return undefined;
 	}
 
-	test('CVE 기록에서 보충한 취약점은 목록과 상세에 검토 전이라고 적는다', async ({ page }) => {
-		const found = await findUnreviewed(page);
+	const open = async (page: Page, { slug, version, item }: Found) => {
+		await page.goto(`/ko/${slug}?at=${encodeURIComponent(version)}`);
+		const dialog = page.getByRole('dialog');
+		const row = dialog.locator('tr', { has: page.locator(`[data-id="${item.id}"]`) });
+		return { dialog, row };
+	};
+
+	test('출처에 없는 취약점은 목록과 상세에 검토 전이라고 적는다', async ({ page }) => {
+		const found = await findItem(page, (item) => !!item.unreviewed);
 		test.skip(!found, '지금 데이터에 검토 전인 취약점이 없다');
 		if (!found) return;
 
-		await page.goto(`/ko/${found.slug}?at=${encodeURIComponent(found.version)}`);
-		const dialog = page.getByRole('dialog');
-		const row = dialog.locator('tr', { has: page.locator(`[data-id="${found.id}"]`) });
+		const { dialog, row } = await open(page, found);
 		await expect(row).toContainText('검토 전');
-
 		await row.locator('.row-action').click();
-		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(found.id);
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(found.item.id);
 		await expect(dialog.getByRole('note')).toContainText('출처 검토 전');
-		await expect(dialog.getByRole('link', { name: 'NVD' })).toHaveAttribute(
-			'href',
-			`https://nvd.nist.gov/vuln/detail/${found.id}`
-		);
+		await expect(dialog.locator(`a[href="${found.item.links[0].url}"]`)).toBeVisible();
+	});
+
+	test('제조사 범위를 더한 취약점은 상세에 그렇게 적는다', async ({ page }) => {
+		const found = await findItem(page, (item) => !!item.widened && !item.unreviewed);
+		test.skip(!found, '지금 데이터에 범위를 더한 취약점이 없다');
+		if (!found) return;
+
+		const { dialog, row } = await open(page, found);
+		await row.locator('.row-action').click();
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(found.item.id);
+		await expect(dialog.getByRole('note')).toContainText('제조사 공지 범위 추가');
 	});
 });
 

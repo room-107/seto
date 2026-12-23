@@ -177,8 +177,12 @@ export const en: Messages = {
 		},
 		unreviewed: {
 			title: 'Not yet reviewed by the source',
-			body: 'The CVE is public, but the source has not yet confirmed and recorded it as a vulnerability of this package. The affected range is as written in the CVE record.',
+			body: 'The vulnerability is public, but the source has not yet confirmed and recorded it for this package. The affected range is as written in the CVE record or the vendor advisory.',
 			tag: 'Unreviewed'
+		},
+		widened: {
+			title: 'Vendor range added',
+			body: 'The vendor advisory lists more affected versions than the source, so those versions are included.'
 		},
 		facts: {
 			attack: 'Attack conditions',
