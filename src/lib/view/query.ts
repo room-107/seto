@@ -29,7 +29,7 @@ export type PackageQuery = {
 	sort?: Sort;
 	/** 모달에 연 버전. */
 	at: string;
-	/** 모달에 연 관련 패키지. */
+	/** 모달에 연 관련 패키지. at과 rel이 있으면 선택 모듈 목록을 이 패키지로 좁힌다. */
 	in: string;
 	/** at과 함께 쓴다. 그 버전에 걸린, 함께 배포되는 관련 패키지의 취약점 목록을 연다. */
 	rel: boolean;

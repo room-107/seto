@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackageData, Vulnerability } from '#lib/data/types.ts';
-import { hasLockstepRelated, relatedAt } from './related.ts';
+import { relatedAt } from './related.ts';
 
 const vulnerability = (id: string): Vulnerability => ({
 	id,
@@ -53,11 +53,20 @@ describe('relatedAt', () => {
 	it('관련 패키지 취약점이 없는 버전은 비어 있다', () => {
 		expect(relatedAt(data, { version: '1.0.0', released: '', line: '1', vulns: [] })).toEqual([]);
 	});
-});
 
-describe('hasLockstepRelated', () => {
-	it('함께 배포되는 관련 패키지가 있을 때만 열을 둔다', () => {
-		expect(hasLockstepRelated(data)).toBe(true);
-		expect(hasLockstepRelated({ ...data, related: [] })).toBe(false);
+	it('선택한 모듈에 해당하는 취약점만 남기고 그 모듈의 정보를 쓴다', () => {
+		const name = 'react-server-dom-parcel';
+		const hits = relatedAt(
+			data,
+			{
+				version: '19.0.0',
+				released: '',
+				line: '19',
+				vulns: [],
+				related: { 'react-server-dom-webpack': [0, 1], [name]: [0] }
+			},
+			name
+		);
+		expect(hits).toEqual([{ vulnerability: data.related[1].vulnerabilities[0], packages: [name] }]);
 	});
 });

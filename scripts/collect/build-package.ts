@@ -149,7 +149,9 @@ export function described(
 		role: target.role,
 		...(target.language ? { language: target.language } : {}),
 		icon: target.icon,
-		...(target.label ? { packages: [target.name, ...(target.family ?? [])] } : {})
+		...(target.label
+			? { packages: [target.name, ...(target.family ?? []), ...(target.related ?? [])] }
+			: {})
 	};
 }
 
@@ -178,8 +180,7 @@ export async function buildPackage(
 	const latest = latestStable(rows, list, scheme);
 	if (!latest) throw new Error(`${target.name}: 정식 버전이 없다`);
 
-	// 본체를 설치하면 버전 하나로 정해져 같이 설치되는 관련 패키지와, 같은 번호로 함께 나오는 가족 패키지는
-	// 그 버전의 취약점을 본체 줄에 합친다.
+	// 설치할 때 버전이 정해지는 의존성과 설정의 기본 구성만 본체 줄에 합친다.
 	const bundled = [
 		...loadedRelated.filter((pkg) => rows.some((row) => row.pinned?.[pkg.name])),
 		...family
@@ -250,8 +251,7 @@ export async function buildPackage(
 	function relatedOf(normalized: string): Record<string, number[]> | undefined {
 		const found = [...lockstep.values()]
 			.filter(({ published }) => published.has(normalized))
-			.map(({ pkg }) => [pkg.name, affectedIndexes(normalized, pkg.vulnerabilities, scheme)] as const)
-			.filter(([, indexes]) => indexes.length > 0);
+			.map(({ pkg }) => [pkg.name, affectedIndexes(normalized, pkg.vulnerabilities, scheme)] as const);
 		return found.length ? Object.fromEntries(found) : undefined;
 	}
 	const related: RelatedPackage[] = separate.map((pkg) => ({
@@ -284,6 +284,16 @@ export async function buildPackage(
 	const slug = target.slug ?? target.name;
 	const latestVulns = judged.find((row) => row.normalized === latest.normalized)?.vulns ?? [];
 	const recent = vulnerabilities[0];
+	// 같은 버전을 공유하는 선택 모듈은 번호 검색에서도 같은 페이지의 버전 표로 연결된다.
+	const ids = new Map<string, Set<string>>();
+	for (const { id, aliases } of [
+		...vulnerabilities,
+		...related.filter((pkg) => pkg.lockstep).flatMap((pkg) => pkg.vulnerabilities)
+	]) {
+		const group = ids.get(id) ?? new Set([id]);
+		for (const alias of aliases) group.add(alias);
+		ids.set(id, group);
+	}
 	return {
 		data: {
 			ecosystem: target.ecosystem,
@@ -308,7 +318,7 @@ export async function buildPackage(
 			stableCount: judged.filter((row) => !row.prerelease).length,
 			prereleaseCount: judged.filter((row) => row.prerelease).length,
 			recent: recent ? { id: recent.id, published: recent.published } : undefined,
-			ids: vulnerabilities.map((vulnerability) => [vulnerability.id, ...vulnerability.aliases]),
+			ids: [...ids.values()].map((group) => [...group]),
 			related: {
 				count: related.length,
 				vulnerabilities: new Set(

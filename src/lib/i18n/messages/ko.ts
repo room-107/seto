@@ -70,11 +70,19 @@ export const ko = {
 		viewOn: (registry: string) => `${registry}에서 보기`,
 		vendorAdvisories: '제조사 보안 공지',
 		status: { label: '알려진 취약점', affected: '있음', clean: '없음' },
-		relatedNotice: (packages: number, vulnerabilities: number) =>
-			`관련 패키지 ${packages}개에 따로 등록된 취약점이 ${vulnerabilities}건 있습니다.`,
 		viewRelated: '관련 패키지 보기',
-		familyNotice: (packages: string[]) =>
-			`같은 버전으로 함께 나오는 패키지 ${packages.length}개의 취약점을 합쳐 셉니다: ${packages.join(', ')}`,
+		scope: {
+			label: '집계 범위',
+			base: '기본 구성',
+			baseStatus: '기본 구성의 알려진 취약점',
+			baseTotal: '기본 구성에 등록된 취약점',
+			optional: '선택 모듈',
+			view: '구성 보기',
+			baseHelp: '버전 표의 기본 구성 건수에 포함합니다.',
+			optionalHelp: '같은 버전으로 배포되지만 기본 구성 건수에는 넣지 않습니다.',
+			more: (names: string, remaining: number) => `${names} 외 ${remaining}개`,
+			moduleCount: (name: string, count: number) => `${name} (${count}건)`
+		},
 		versions: '버전',
 		search: '버전 또는 CVE 번호',
 		major: '메이저 버전',
@@ -90,9 +98,8 @@ export const ko = {
 			cvss: '심각도 점수(0~10)',
 			epss: '30일 안에 공격에 쓰일 확률'
 		},
-		relatedColumn: '관련 패키지',
-		relatedList: (name: string, version: string) => `${name} ${version} 관련 패키지`,
-		relatedOpen: (version: string, count: number) => `${version} 관련 패키지 취약점 ${count}건 보기`,
+		relatedList: (name: string, version: string) => `${name} ${version} 선택 모듈`,
+		relatedOpen: (version: string, count: number) => `${version} 선택 모듈 취약점 ${count}건 보기`,
 		tableLabel: (name: string) => `${name} 버전별 취약점`,
 		columns: {
 			version: '버전',
@@ -108,7 +115,7 @@ export const ko = {
 		saferLine: '상위 메이저',
 		related: {
 			title: '관련 패키지',
-			lead: '같은 프로젝트에서 따로 배포하는 패키지입니다. 직접 또는 프레임워크를 통해 설치했다면 함께 확인하세요.',
+			lead: '별도 버전으로 배포되는 패키지입니다. 설치한 패키지의 버전을 기준으로 확인하세요.',
 			package: '패키지',
 			status: '최신 버전 상태',
 			total: '등록된 전체',

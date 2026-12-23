@@ -1,6 +1,7 @@
 import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
 import { compareSeverity, highestSeverity, type SeverityLevel } from '#lib/severity.ts';
 import type { PackageQuery, Sort, SortKey, VulnerabilityStatus } from './query.ts';
+import { relatedAt } from './related.ts';
 
 /** 표의 한 줄. 버전에 걸린 취약점에서 계산한 값을 함께 든다. */
 export type VersionRow = {
@@ -68,7 +69,12 @@ export function filterRows(rows: VersionRow[], data: PackageData, filter: Filter
 		if (entry.eol && !filter.eol) return false;
 		if (filter.major && entry.line !== filter.major) return false;
 		if (!q) return true;
-		if (byId) return entry.vulns.some((index) => matchesId(data.vulnerabilities[index], q));
+		if (byId) {
+			return (
+				entry.vulns.some((index) => matchesId(data.vulnerabilities[index], q)) ||
+				relatedAt(data, entry).some(({ vulnerability }) => matchesId(vulnerability, q))
+			);
+		}
 		return entry.version.toLowerCase().includes(version);
 	});
 }

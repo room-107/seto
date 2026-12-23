@@ -8,10 +8,9 @@ import type { LanguageId, RoleId } from '#lib/roles.ts';
  * - slug: 주소에 쓰는 이름(/ko/next). 없으면 name. 모든 대상에서 겹치면 안 된다
  * - role: 메인 목록의 역할 필터에 쓰는 분류
  * - icon: simple-icons의 slug. 없으면 SETO 로고
- * - related: 같은 프로젝트가 따로 배포하는 패키지. 같은 화면의 "관련 패키지"에 따로 보여준다
- * - family: 같은 프레임워크가 같은 번호로 함께 내는 패키지(spring-core와 spring-webmvc). 프레임워크 버전
- *   하나로 쓰는 것이라 본체의 같은 번호 줄에 합쳐 세고, label에 프레임워크 이름을 적는다.
- *   골라서 따로 설치하는 패키지는 related에 둔다
+ * - related: 골라서 쓰는 패키지. 같은 번호로 나오면 버전 표의 선택 모듈 열에, 별도 버전이면 관련 패키지 표에 둔다
+ * - family: 기본 구성에 포함되고 본체와 같은 번호로 배포되는 패키지. 같은 버전 줄에 합쳐 센다.
+ *   같은 번호로 나오는 것만으로는 family가 아니다. 화면 이름은 label에 적는다
  */
 export type Target = {
 	ecosystem: EcosystemId;
@@ -144,11 +143,9 @@ export const targets: Target[] = [
 		label: 'Angular',
 		slug: 'angular',
 		icon: 'angular',
-		family: [
-			'@angular/common',
-			'@angular/compiler'
-		],
 		related: [
+			'@angular/common',
+			'@angular/compiler',
 			'@angular/platform-server',
 			'@angular/router',
 			'@angular/service-worker',
@@ -185,11 +182,9 @@ export const targets: Target[] = [
 		label: 'NestJS',
 		slug: 'nestjs',
 		icon: 'nestjs',
-		family: [
-			'@nestjs/common',
-			'@nestjs/platform-express'
-		],
+		family: ['@nestjs/common'],
 		related: [
+			'@nestjs/platform-express',
 			'@nestjs/microservices',
 			'@nestjs/platform-fastify',
 			'@nestjs/devtools-integration'
@@ -212,13 +207,17 @@ export const targets: Target[] = [
 		label: 'Spring Framework',
 		slug: 'spring-framework',
 		icon: 'spring',
+		// spring-context와 같은 번호의 Spring 의존성을 기본 컨테이너로 본다.
 		family: [
-			'org.springframework:spring-webmvc',
-			'org.springframework:spring-web',
-			'org.springframework:spring-webflux',
 			'org.springframework:spring-context',
 			'org.springframework:spring-beans',
 			'org.springframework:spring-expression',
+			'org.springframework:spring-aop'
+		],
+		related: [
+			'org.springframework:spring-webmvc',
+			'org.springframework:spring-web',
+			'org.springframework:spring-webflux',
 			'org.springframework:spring-jdbc',
 			'org.springframework:spring-messaging'
 		]
@@ -227,10 +226,10 @@ export const targets: Target[] = [
 		label: 'Spring Security',
 		slug: 'spring-security',
 		icon: 'springsecurity',
-		family: [
+		family: ['org.springframework.security:spring-security-crypto'],
+		related: [
 			'org.springframework.security:spring-security-web',
 			'org.springframework.security:spring-security-config',
-			'org.springframework.security:spring-security-crypto',
 			'org.springframework.security:spring-security-oauth2-client',
 			'org.springframework.security:spring-security-oauth2-resource-server'
 		]
@@ -239,7 +238,7 @@ export const targets: Target[] = [
 		label: 'Spring Boot',
 		slug: 'spring-boot',
 		icon: 'springboot',
-		family: [
+		related: [
 			'org.springframework.boot:spring-boot-autoconfigure',
 			'org.springframework.boot:spring-boot-actuator'
 		]
@@ -248,17 +247,15 @@ export const targets: Target[] = [
 		label: 'Apache Tomcat',
 		slug: 'tomcat',
 		icon: 'apachetomcat',
-		family: [
+		related: [
 			'org.apache.tomcat:tomcat-catalina'
 		]
 	}),
 	of('maven', 'backend', 'com.fasterxml.jackson.core:jackson-databind', {
 		label: 'Jackson',
 		slug: 'jackson',
-		family: [
-			'com.fasterxml.jackson.core:jackson-core',
-			'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
-		]
+		family: ['com.fasterxml.jackson.core:jackson-core'],
+		related: ['com.fasterxml.jackson.dataformat:jackson-dataformat-xml']
 	}),
 	of('maven', 'backend', 'org.apache.logging.log4j:log4j-core', {
 		label: 'Apache Log4j',
@@ -270,7 +267,7 @@ export const targets: Target[] = [
 	of('maven', 'backend', 'io.netty:netty-common', {
 		label: 'Netty',
 		slug: 'netty',
-		family: [
+		related: [
 			'io.netty:netty-codec-http',
 			'io.netty:netty-handler'
 		]
@@ -939,7 +936,7 @@ export const targets: Target[] = [
 		label: 'Apache POI',
 		slug: 'poi',
 		icon: 'apache',
-		family: [
+		related: [
 			'org.apache.poi:poi-ooxml'
 		]
 	}),

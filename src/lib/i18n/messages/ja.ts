@@ -71,11 +71,19 @@ export const ja: Messages = {
 		viewOn: (registry) => `${registry}で見る`,
 		vendorAdvisories: 'ベンダーのセキュリティ情報',
 		status: { label: '既知の脆弱性', affected: 'あり', clean: 'なし' },
-		relatedNotice: (packages, vulnerabilities) =>
-			`関連パッケージ${packages}個に、別途登録された脆弱性が${vulnerabilities}件あります。`,
 		viewRelated: '関連パッケージを見る',
-		familyNotice: (packages) =>
-			`同じバージョンで一緒にリリースされるパッケージ${packages.length}個の脆弱性を合わせて数えています: ${packages.join(', ')}`,
+		scope: {
+			label: '集計範囲',
+			base: '基本構成',
+			baseStatus: '基本構成の既知の脆弱性',
+			baseTotal: '基本構成に登録済みの脆弱性',
+			optional: 'オプションモジュール',
+			view: '集計範囲を見る',
+			baseHelp: 'バージョン表の基本構成の件数に含まれます。',
+			optionalHelp: '同じバージョン番号で配布されますが、基本構成とは別に集計します。',
+			more: (names, remaining) => `${names} ほか${remaining}個`,
+			moduleCount: (name, count) => `${name}（${count}件）`
+		},
 		versions: 'バージョン',
 		search: 'バージョンまたは CVE 番号',
 		major: 'メジャーバージョン',
@@ -91,9 +99,8 @@ export const ja: Messages = {
 			cvss: '深刻度スコア(0〜10)',
 			epss: '30日以内に攻撃に使われる確率'
 		},
-		relatedColumn: '関連パッケージ',
-		relatedList: (name, version) => `${name} ${version} の関連パッケージ`,
-		relatedOpen: (version, count) => `${version} の関連パッケージの脆弱性${count}件を見る`,
+		relatedList: (name, version) => `${name} ${version} のオプションモジュール`,
+		relatedOpen: (version, count) => `${version} のオプションモジュールの脆弱性${count}件を見る`,
 		tableLabel: (name) => `${name} のバージョン別脆弱性`,
 		columns: {
 			version: 'バージョン',
@@ -109,7 +116,7 @@ export const ja: Messages = {
 		saferLine: '上位メジャー',
 		related: {
 			title: '関連パッケージ',
-			lead: '同じプロジェクトが別に配布しているパッケージです。直接またはフレームワーク経由でインストールしている場合は、あわせて確認してください。',
+			lead: '独自のバージョンで配布されるパッケージです。インストールしたパッケージのバージョンを確認してください。',
 			package: 'パッケージ',
 			status: '最新版の状態',
 			total: '登録済み 合計',

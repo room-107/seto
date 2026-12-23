@@ -39,7 +39,8 @@
 		sortRows,
 		toRows
 	} from '#lib/view/versions.ts';
-	import { hasLockstepRelated, relatedAt } from '#lib/view/related.ts';
+	import { relatedAt } from '#lib/view/related.ts';
+	import PackageScope from './PackageScope.svelte';
 	import RelatedTable from './RelatedTable.svelte';
 	import VersionTable from './VersionTable.svelte';
 	import VulnerabilityDialog from './VulnerabilityDialog.svelte';
@@ -60,9 +61,16 @@
 	/** 표시 상자의 항목. 값은 주소 쿼리의 이름과 같다. */
 	type ShowOption = 'pre' | 'eol';
 
-	/** 버전 표의 관련 패키지 칸. 같은 취약점이 여러 관련 패키지에 걸려도 한 번만 센다. */
-	function relatedCountOf(entry: VersionEntry): number {
-		return data && entry.related ? relatedAt(data, entry).length : 0;
+	const optional = $derived(data?.related.filter((pkg) => pkg.lockstep) ?? []);
+	const independent = $derived(data?.related.filter((pkg) => !pkg.lockstep) ?? []);
+	const scoped = $derived(
+		summary.related.count > 0 || (summary.packages?.length ?? 0) > 1 || !!data?.bundled?.length
+	);
+	const base = $derived([summary.packages?.[0] ?? summary.name, ...(data?.bundled ?? [])]);
+
+	/** 선택 모듈에 해당 버전이 없으면 건수를 표시하지 않는다. */
+	function optionalCountOf(entry: VersionEntry): number | undefined {
+		return data && entry.related ? relatedAt(data, entry).length : undefined;
 	}
 
 	const rows = $derived(data ? toRows(data) : []);
@@ -100,13 +108,17 @@
 				<p class="facts">
 					<span>{m.package.latest} <b>{summary.latest}</b></span>
 					<span>
+						{#if scoped}<b>{m.package.scope.base}:</b>{/if}
 						{#if summary.latestCount}
 							{m.package.latestAffected(m.severity[summary.latestSeverity], summary.latestCount)}
 						{:else}
 							{m.common.noKnown}
 						{/if}
 					</span>
-					<span>{m.package.total} <b>{m.common.count(summary.total)}</b></span>
+					<span>
+						{scoped ? m.package.scope.baseTotal : m.package.total}
+						<b>{m.common.count(summary.total)}</b>
+					</span>
 					<a href={summary.registryUrl} target="_blank" rel="noopener">
 						{m.package.viewOn(REGISTRY_NAMES[summary.ecosystem] ?? m.package.vendorAdvisories)}
 					</a>
@@ -123,7 +135,7 @@
 		</div>
 		<div class="chips">
 			<SegmentedControl
-				label={m.package.status.label}
+				label={scoped ? m.package.scope.baseStatus : m.package.status.label}
 				options={statusOptions}
 				value={query.status ?? ''}
 				onchange={(status) => onpatch({ status })}
@@ -131,17 +143,8 @@
 		</div>
 	</Panel>
 
-	{#if summary.packages && summary.packages.length > 1}
-		<Panel variant="notice" tag="div">
-			<span>{m.package.familyNotice(summary.packages)}</span>
-		</Panel>
-	{/if}
-
-	{#if summary.related.count}
-		<Panel variant="notice" tag="div">
-			<span>{m.package.relatedNotice(summary.related.count, summary.related.vulnerabilities)}</span>
-			<Button variant="text" href="#related">{m.package.viewRelated}</Button>
-		</Panel>
+	{#if data && scoped}
+		<PackageScope {base} optional={optional.map((pkg) => pkg.name)} hasIndependent={independent.length > 0} />
 	{/if}
 
 	<Panel fill>
@@ -175,11 +178,10 @@
 				label={m.package.tableLabel(summary.name)}
 				rows={visible}
 				sort={query.sort}
+				{scoped}
 				onsort={(key) => onpatch({ sort: nextSort(query.sort, key) })}
 				onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
-				relatedCount={hasLockstepRelated(data)
-					? relatedCountOf
-					: undefined}
+				relatedCount={optional.length ? optionalCountOf : undefined}
 				onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
 			/>
 		{:else}
@@ -194,29 +196,21 @@
 		{/if}
 	</Panel>
 
-	{#if summary.related.count}
+	{#if independent.length}
 		<Panel id="related">
-			<SectionTitle title={m.package.related.title} count={summary.related.count} />
+			<SectionTitle title={m.package.related.title} count={independent.length} />
 			<p class="lead">{m.package.related.lead}</p>
-			{#if data}
-				<RelatedTable
-					related={data.related}
-					{icon}
-					onopen={(name) => onpatch({ at: '', in: name, rel: false, cve: '' })}
-				/>
-			{:else if !failed}
-				<SkeletonTable
-					label={m.package.loading}
-					rows={Math.min(summary.related.count, 6)}
-					columns={6}
-				/>
-			{/if}
+			<RelatedTable
+				related={independent}
+				{icon}
+				onopen={(name) => onpatch({ at: '', in: name, rel: false, cve: '' })}
+			/>
 		</Panel>
 	{/if}
 </main>
 
 {#if data}
-	<VulnerabilityDialog {summary} {data} {query} {onpatch} />
+	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} />
 {/if}
 
 <style>

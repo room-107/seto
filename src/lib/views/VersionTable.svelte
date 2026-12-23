@@ -10,14 +10,15 @@
 		label: string;
 		rows: VersionRow[];
 		sort?: Sort;
+		scoped?: boolean;
 		onsort: (key: SortKey) => void;
 		onopen: (version: string) => void;
-		/** 함께 배포되는 관련 패키지가 있으면 버전마다 그 취약점 수를 준다. 없으면 열을 두지 않는다. */
-		relatedCount?: (entry: VersionEntry) => number;
+		/** 함께 배포되는 선택 모듈의 취약점 수. 모듈이 배포되지 않은 줄은 건수가 없다. */
+		relatedCount?: (entry: VersionEntry) => number | undefined;
 		onopenRelated?: (version: string) => void;
 	};
 
-	let { label, rows, sort, onsort, onopen, relatedCount, onopenRelated }: Props = $props();
+	let { label, rows, sort, scoped = false, onsort, onopen, relatedCount, onopenRelated }: Props = $props();
 
 	const m = useMessages();
 	const columns = m.package.columns;
@@ -75,7 +76,10 @@
 				onsort={() => onsort('released')}
 			/>
 			{@render sortable('severity', columns.severity)}
-			{@render sortable('total', columns.total, 'num')}
+			{@render sortable('total', scoped ? m.package.scope.base : columns.total, 'num')}
+			{#if relatedCount}
+				<th class="num">{m.package.scope.optional}</th>
+			{/if}
 			<th class="num">Critical</th>
 			<th class="num">High</th>
 			<th class="num">Moderate</th>
@@ -83,9 +87,6 @@
 			{@render sortable('cvss', columns.cvss, 'num', hints.cvss)}
 			{@render sortable('epss', columns.epss, 'num', hints.epss)}
 			<th>{columns.safe}</th>
-			{#if relatedCount}
-				<th class="num">{m.package.relatedColumn}</th>
-			{/if}
 			<th><span class="sr-only">{m.common.open}</span></th>
 		</tr>
 	</thead>
@@ -97,6 +98,9 @@
 </TableScroll>
 
 {#snippet line(row: VersionRow)}
+	{#snippet optionalCell()}
+		{@render relatedCell(row.entry, relatedCount?.(row.entry))}
+	{/snippet}
 	{#if row.entry.vulns.length}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (키보드는 행 안의 버튼으로 연다) -->
 		<tr
@@ -117,9 +121,8 @@
 			</td>
 			<td>{row.entry.released}</td>
 			<td><SeverityBadge level={row.top} /></td>
-			{@render statCells(row.entry.vulns.length, row, m.common.epssBelow)}
+			{@render statCells(row.entry.vulns.length, row, m.common.epssBelow, optionalCell)}
 			<td>{@render safeVersion(row.entry)}</td>
-			{@render relatedCell(row.entry.version, relatedCount?.(row.entry) ?? 0)}
 			<td class="chevron"><Icon name="chevronRight" /></td>
 		</tr>
 	{:else}
@@ -129,7 +132,7 @@
 			{#if row.entry.eol}
 				<!-- 지원이 끝난 뒤로는 평가되지 않았으니 취약점이 없다고도, 0건이라고도 적지 않는다. -->
 				<td><span class="muted">{m.package.eol.label}</span></td>
-				{@render unassessedCells()}
+				{@render unassessedCells(optionalCell)}
 				<td>
 					{#if row.entry.saferLine}
 						{@render safeVersion(row.entry)}
@@ -139,32 +142,31 @@
 				</td>
 			{:else}
 				<td><SeverityBadge level="none" /></td>
-				{@render statCells(0, row, m.common.epssBelow)}
+				{@render statCells(0, row, m.common.epssBelow, optionalCell)}
 				<td><span class="faint">-</span></td>
 			{/if}
-			{@render relatedCell(row.entry.version, relatedCount?.(row.entry) ?? 0)}
 			<td class="chevron"></td>
 		</tr>
 	{/if}
 {/snippet}
 
-{#snippet relatedCell(version: string, count: number)}
+{#snippet relatedCell(entry: VersionEntry, count: number | undefined)}
 	{#if relatedCount}
 		<td class="num">
 			{#if count}
 				<button
 					type="button"
 					class="related"
-					aria-label={m.package.relatedOpen(version, count)}
+					aria-label={m.package.relatedOpen(entry.version, count)}
 					onclick={(event) => {
 						event.stopPropagation();
-						onopenRelated?.(version);
+						onopenRelated?.(entry.version);
 					}}
 				>
 					{m.common.count(count)}
 				</button>
 			{:else}
-				<span class="faint">-</span>
+				<span class="faint">{count === 0 && !entry.eol ? 0 : '-'}</span>
 			{/if}
 		</td>
 	{/if}

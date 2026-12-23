@@ -100,6 +100,7 @@ export type VersionEntry = {
 	/**
 	 * 같은 번호로 함께 배포되는 관련 패키지(RelatedPackage.lockstep)에서 이 버전에 걸린 취약점.
 	 * 관련 패키지 이름마다 그 패키지 vulnerabilities 배열의 위치다. 본체 건수에는 넣지 않는다.
+	 * 빈 배열은 그 버전이 배포됐지만 알려진 취약점이 없음을 뜻한다.
 	 */
 	related?: Record<string, number[]>;
 };
@@ -120,7 +121,7 @@ export type PackageData = {
 	name: string;
 	/** 최신순. */
 	versions: VersionEntry[];
-	/** vulns와 건수에 포함한 취약점에는 본체를 설치하면 같은 번호로 같이 설치되는 패키지의 것도 있다. 그 패키지 이름. */
+	/** vulns와 건수에 포함한 기본 구성 패키지 이름. 본체 이름은 따로 둔다. */
 	bundled?: string[];
 	vulnerabilities: Vulnerability[];
 	related: RelatedPackage[];
@@ -146,8 +147,8 @@ export type PackageSummary = {
 	ids: string[][];
 	related: { count: number; vulnerabilities: number };
 	/**
-	 * 화면 이름이 저장소의 이름과 다를 때, 이 줄이 다루는 저장소의 패키지 이름. 본체가 맨 앞이다.
-	 * 둘 이상이면 같은 번호로 함께 나오는 패키지를 합쳐 센 것이다. 메인 화면의 검색에도 쓴다.
+	 * 화면 이름이 저장소의 이름과 다를 때, 이 줄이 다루는 저장소의 패키지 이름.
+	 * 본체가 맨 앞이고, 선택 모듈 이름도 검색할 수 있게 포함한다.
 	 */
 	packages?: string[];
 	/** 패키지 저장소의 페이지. 데이터베이스는 제조사 보안 공지다. */

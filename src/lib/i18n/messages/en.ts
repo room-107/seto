@@ -73,11 +73,19 @@ export const en: Messages = {
 		viewOn: (registry) => `View on ${registry}`,
 		vendorAdvisories: 'vendor security advisories',
 		status: { label: 'Known vulnerabilities', affected: 'Affected', clean: 'Clean' },
-		relatedNotice: (packages, vulnerabilities) =>
-			`${packages} related ${plural(packages, 'package has', 'packages have')} ${vulnerabilities} ${plural(vulnerabilities, 'vulnerability', 'vulnerabilities')} of their own.`,
 		viewRelated: 'View related packages',
-		familyNotice: (packages) =>
-			`Counts vulnerabilities across ${packages.length} packages released together under one version: ${packages.join(', ')}`,
+		scope: {
+			label: 'Coverage',
+			base: 'Base setup',
+			baseStatus: 'Known vulnerabilities in the base setup',
+			baseTotal: 'Vulnerabilities on record for the base setup',
+			optional: 'Optional modules',
+			view: 'View coverage',
+			baseHelp: 'Included in the base setup count in the version table.',
+			optionalHelp: 'Released under the same version numbers, but counted separately from the base setup.',
+			more: (names, remaining) => `${names} and ${remaining} more`,
+			moduleCount: (name, count) => `${name} (${count})`
+		},
 		versions: 'Versions',
 		search: 'Version or CVE ID',
 		major: 'Major version',
@@ -93,10 +101,9 @@ export const en: Messages = {
 			cvss: 'Severity score (0–10)',
 			epss: 'Chance of exploitation within 30 days'
 		},
-		relatedColumn: 'Related',
-		relatedList: (name, version) => `${name} ${version} related packages`,
+		relatedList: (name, version) => `${name} ${version} optional modules`,
 		relatedOpen: (version, count) =>
-			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in related packages of ${version}`,
+			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in optional modules of ${version}`,
 		tableLabel: (name) => `Vulnerabilities by version of ${name}`,
 		columns: {
 			version: 'Version',
@@ -113,7 +120,7 @@ export const en: Messages = {
 		saferLine: 'Next major',
 		related: {
 			title: 'Related packages',
-			lead: 'Packages published separately by the same project. Check them too if you install them directly or through the framework.',
+			lead: 'These packages have their own versions. Check the version of the package you installed.',
 			package: 'Package',
 			status: 'Latest version status',
 			total: 'On record',

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { PackageData } from '#lib/data/types.ts';
 
 const versionRows = (page: Page) => page.locator('.table-scroll.panel tbody tr');
 
@@ -126,27 +127,34 @@ test.describe('한국어 화면', () => {
 		await expect(page.locator('tr.clickable')).toHaveCount(0);
 	});
 
-	test('관련 패키지의 취약점은 따로 열린다', async ({ page }) => {
-		await page.goto('/ko/react');
-		await page.getByRole('link', { name: '관련 패키지 보기' }).click();
-		await page.getByRole('button', { name: /^react-server-dom-webpack 취약점/ }).click();
+	test('별도 버전인 관련 패키지는 버전 표 아래에서 따로 열린다', async ({ page }) => {
+		await page.goto('/ko/@sveltejs/kit');
+		await page.getByRole('button', { name: /^집계 범위/ }).click();
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('react-server-dom-webpack');
-		await expect(page).toHaveURL(/in=react-server-dom-webpack/);
+		await dialog.getByRole('link', { name: '관련 패키지 보기' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('columnheader', { name: '선택 모듈' })).toHaveCount(0);
+		await page.getByRole('button', { name: /^@sveltejs\/adapter-node 취약점/ }).click();
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('@sveltejs/adapter-node');
+		expect(new URL(page.url()).searchParams.get('in')).toBe('@sveltejs/adapter-node');
 		await dialog.locator('.row-action').first().click();
-		await expect(dialog).toContainText('react-server-dom-webpack에서 영향받는 버전');
+		await expect(dialog).toContainText('@sveltejs/adapter-node에서 영향받는 버전');
 	});
 
-	test('같은 번호로 배포되는 관련 패키지는 버전 행에서 따로 열린다', async ({ page }) => {
+	test('React의 집계 범위는 모달에서 기본 구성과 선택 모듈을 나눠 보여준다', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 800 });
 		await page.goto('/ko/react');
-		await page.getByRole('button', { name: '19.2.4 관련 패키지 취약점 4건 보기' }).click();
+		const scope = page.getByRole('button', { name: /^집계 범위/ });
+		await expect(scope).toContainText('react, react-dom');
+		await scope.click();
 		const dialog = page.getByRole('dialog');
-		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('React 19.2.4 관련 패키지');
-		await expect(page).toHaveURL(/at=19\.2\.4/);
-		await expect(page).toHaveURL(/rel=1/);
-		await expect(dialog.locator('.row-action')).toHaveCount(4);
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('집계 범위');
+		await expect(dialog.getByRole('heading', { name: '기본 구성', exact: true })).toBeVisible();
+		await expect(dialog.getByRole('listitem').filter({ hasText: /^react-dom$/ })).toBeVisible();
+		await expect(dialog.getByRole('listitem').filter({ hasText: /^react-server-dom-webpack$/ })).toBeVisible();
 		await page.keyboard.press('Escape');
-		await expect(page).not.toHaveURL(/rel=1/);
+		await expect(dialog).toBeHidden();
+		await expect(scope).toBeFocused();
 	});
 
 	test('본체와 같이 설치되는 패키지의 취약점은 본체 버전에 합쳐 센다', async ({ page }) => {
@@ -159,21 +167,38 @@ test.describe('한국어 화면', () => {
 		await expect(dialog.locator('.package').first()).toHaveText(/^@nuxt\//);
 	});
 
-	test('같은 번호로 함께 나오는 패키지는 프레임워크 한 줄로 묶어 센다', async ({ page }) => {
-		// 건수는 수집할 때마다 달라진다. 지금 데이터에서 다른 패키지의 취약점이 걸린 버전을 고른다.
-		const data = await (await page.request.get('/data/maven/spring-framework.json')).json();
-		const fromFamily = (index: number) => data.vulnerabilities[index].package !== undefined;
-		const entry = data.versions.find((version: { vulns: number[] }) =>
-			version.vulns.some(fromFamily)
+	test('한 버전에 기본 구성과 선택 모듈이 모두 걸려도 두 범위를 따로 연다', async ({ page }) => {
+		const data: PackageData = await (await page.request.get('/data/maven/spring-framework.json')).json();
+		const mvc = 'org.springframework:spring-webmvc';
+		const entry = data.versions.find(
+			(version) => !version.prerelease && version.vulns.length && version.related?.[mvc]?.length
 		);
-		await page.goto(`/ko/spring-framework?at=${entry.version}`);
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Spring Framework');
-		await expect(page.locator('.panel.notice').first()).toContainText(
-			'org.springframework:spring-webmvc'
-		);
+		if (!entry?.related) throw new Error('기본 구성과 MVC가 모두 걸린 정식 버전을 찾지 못함');
+		const optionalIds = new Set(data.related.flatMap((pkg) =>
+			(entry.related?.[pkg.name] ?? []).map((index) => pkg.vulnerabilities[index].id)
+		));
+		await page.goto(`/ko/spring-framework?q=${entry.version}`);
+		await expect(page.getByRole('columnheader', { name: '기본 구성' })).toBeVisible();
+		const base = page.getByRole('button', { name: `${entry.version} 취약점 ${entry.vulns.length}건 보기`, exact: true });
+		const optional = page.getByRole('button', {
+			name: `${entry.version} 선택 모듈 취약점 ${optionalIds.size}건 보기`,
+			exact: true
+		});
 		const dialog = page.getByRole('dialog');
+		await base.click();
+		await expect(dialog).toContainText('기본 구성:');
 		await expect(dialog.locator('.row-action')).toHaveCount(entry.vulns.length);
-		await expect(dialog.locator('.package').first()).toHaveText(/^org\.springframework:spring-/);
+		await expect(dialog.locator('.package').filter({ hasText: mvc })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await optional.click();
+		await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(`Spring Framework ${entry.version} 선택 모듈`);
+		await expect(dialog.locator('.row-action')).toHaveCount(optionalIds.size);
+		await choose(page, '선택 모듈', `spring-webmvc (${entry.related[mvc].length}건)`);
+		expect(new URL(page.url()).searchParams.get('in')).toBe(mvc);
+		await expect(dialog.locator('.row-action')).toHaveCount(entry.related[mvc].length);
+		await page.reload();
+		await expect(dialog.locator('.row-action')).toHaveCount(entry.related[mvc].length);
+		await expect(dialog.locator('.package').first()).toHaveText(mvc);
 	});
 
 	test('묶인 패키지의 이름으로 검색하면 프레임워크가 나온다', async ({ page }) => {

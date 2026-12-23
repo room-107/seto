@@ -106,6 +106,22 @@ describe('filterRows', () => {
 		expect(versions(filterRows(rows, data, { ...noFilter, q: 'GHSA-xxxx' }))).toEqual(['1.5.0']);
 	});
 
+	it('선택 모듈에만 걸리는 번호도 찾되 기본 구성의 판정에는 합치지 않는다', () => {
+		const withModule: PackageData = {
+			...data,
+			related: [
+				{ name: 'plugin', latestCount: 1, lockstep: true, vulnerabilities: [vulnerability('CVE-2026-3')] }
+			],
+			versions: data.versions.map((entry) =>
+				entry.version === '2.0.0' ? { ...entry, related: { plugin: [0] } } : entry
+			)
+		};
+		const found = filterRows(toRows(withModule), withModule, { ...noFilter, q: 'CVE-2026-3' });
+		expect(versions(found)).toEqual(['2.0.0']);
+		expect(versions(filterByStatus(found, 'clean'))).toEqual(['2.0.0']);
+		expect(filterByStatus(found, 'affected')).toEqual([]);
+	});
+
 	it('지원 종료 버전은 기본으로 보이고, 끄면 취약점이 있든 없든 빠진다', () => {
 		expect(versions(filterRows(eolRows, withEol, noFilter))).toEqual([
 			'2.0.0',
