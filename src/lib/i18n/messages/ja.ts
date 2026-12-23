@@ -274,6 +274,17 @@ export const ja: Messages = {
 		optionalLead: '使用しているモジュールだけ確認してください。基本構成の件数には含めていません。',
 		incomparable: (names) => `片方のバージョンにしか配布されていないため比較していないモジュール: ${names}`
 	},
+	dependencies: {
+		open: '依存関係',
+		pageTitle: (name, version) => `${name} ${version} の依存関係 · SETO`,
+		title: '依存関係のバージョン',
+		hint: 'プロジェクトで使う依存関係にだけ適用されるバージョンです。',
+		tableLabel: (name, version) => `${name} ${version} の依存関係別の脆弱性`,
+		loading: '依存関係を読み込んでいます。',
+		loadFailed: '依存関係を読み込めませんでした。',
+		missing: 'このバージョンの依存関係の情報がありません。',
+		empty: '条件に合う依存関係がありません。'
+	},
 	check: {
 		open: '自分のスタックを点検',
 		title: '自分のスタックを点検 · SETO',

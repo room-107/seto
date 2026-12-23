@@ -179,7 +179,7 @@ function withoutCoveredExact(vulnerability: Vulnerability, scheme: VersionScheme
 /** 요약에서 설정이 정하는 값. 수집 결과와 상관없이 대상 목록만 보고 안다. */
 export function described(
 	target: Target
-): Pick<PackageSummary, 'name' | 'role' | 'language' | 'icon' | 'packages'> {
+): Pick<PackageSummary, 'name' | 'role' | 'language' | 'icon' | 'packages' | 'bom'> {
 	return {
 		name: target.label ?? target.name,
 		role: target.role,
@@ -187,7 +187,8 @@ export function described(
 		icon: target.icon,
 		...(target.label
 			? { packages: [target.name, ...(target.family ?? []), ...(target.related ?? [])] }
-			: {})
+			: {}),
+		...(target.bom ? { bom: true as const } : {})
 	};
 }
 

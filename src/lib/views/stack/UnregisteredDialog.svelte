@@ -10,12 +10,24 @@
 	type Props = {
 		open: boolean;
 		rows: UnregisteredRow[];
+		/** 다른 화면에서 쓸 때의 제목, 설명, 앞 두 열의 머리글. */
+		labels?: { title: string; lead: string; name: string; version: string };
 		onclose: () => void;
 	};
 
-	let { open, rows, onclose }: Props = $props();
-
 	const m = useMessages();
+
+	let {
+		open,
+		rows,
+		labels = {
+			title: m.check.unregistered.count(rows.length),
+			lead: m.check.unregistered.lead,
+			name: m.check.stack,
+			version: m.check.columns.written
+		},
+		onclose
+	}: Props = $props();
 
 	const reasonOf = ({ reason, detail }: UnregisteredRow) => {
 		switch (reason) {
@@ -35,15 +47,15 @@
 
 <Dialog.Root {open} {onclose}>
 	<Dialog.Header>
-		<Dialog.Title>{m.check.unregistered.count(rows.length)}</Dialog.Title>
-		<p>{m.check.unregistered.lead}</p>
+		<Dialog.Title>{labels.title}</Dialog.Title>
+		<p>{labels.lead}</p>
 	</Dialog.Header>
 	<Dialog.Content flush>
-		<TableScroll variant="dialog" label={m.check.unregistered.title}>
+		<TableScroll variant="dialog" label={labels.title}>
 			<thead>
 				<tr>
-					<th class="name">{m.check.stack}</th>
-					<th class="written">{m.check.columns.written}</th>
+					<th class="name">{labels.name}</th>
+					<th class="written">{labels.version}</th>
 					<th>{m.check.columns.reason}</th>
 					{#if hasFiles}<th class="files">{m.check.columns.files}</th>{/if}
 				</tr>

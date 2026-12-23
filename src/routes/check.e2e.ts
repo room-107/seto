@@ -1,5 +1,7 @@
-import { expect, test, type Page, type Request, type Route } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import type { PackageData, VersionEntry } from '#lib/data/types.ts';
+import { readBom, type BomFile } from '#lib/stack/bom.ts';
+import { CORS, serveOsv, type OsvAnswers } from './osv-server.ts';
 
 // 건수와 버전 목록은 수집할 때마다 달라진다. 지금 데이터에서 버전을 찾아 쓴다.
 async function load(page: Page, path: string): Promise<PackageData> {
@@ -14,8 +16,6 @@ function find(data: PackageData, matches: (entry: VersionEntry) => boolean): Ver
 
 const isAffected = (entry: VersionEntry) =>
 	!entry.prerelease && !entry.eol && entry.vulns.length > 0;
-
-const CORS = { 'access-control-allow-origin': '*' };
 
 /** GitHub 대신 답한다. 저장소 하나에 이 파일들이 있는 것처럼 한다. */
 async function serveRepository(page: Page, files: Record<string, string>) {
@@ -36,59 +36,6 @@ async function serveRepository(page: Page, files: Record<string, string>) {
 		const path = Object.keys(files).find((name) => route.request().url().endsWith(`/${name}`));
 		return route.fulfill({ headers: CORS, body: files[path ?? ''] });
 	});
-}
-
-type OsvQuery = { package: { name: string }; version: string; page_token?: string };
-
-/** `이름@버전`마다 걸린 취약점. 배열 하나가 한 쪽이다. */
-type OsvAnswers = { ids?: Record<string, string[][]>; records?: object[]; published?: string[] };
-
-/** OSV와 deps.dev 대신 답하고, 받은 요청을 모아 돌려준다. down이면 모두 실패한다. */
-async function serveOsv(page: Page, { ids = {}, records = [], published = [] }: OsvAnswers = {}) {
-	const server = { sent: [] as string[], down: false };
-	const answer = (find: (request: Request) => object) => async (route: Route) => {
-		const request = route.request();
-		server.sent.push(`${request.url()} ${request.postData() ?? ''}`);
-		await route.fulfill(
-			server.down
-				? { status: 503, headers: CORS, json: {} }
-				: { headers: CORS, json: find(request) }
-		);
-	};
-	await page.route(
-		'https://api.osv.dev/v1/querybatch',
-		answer((request) => ({
-			results: (request.postDataJSON().queries as OsvQuery[]).map((query) => {
-				const pages = ids[`${query.package.name}@${query.version}`] ?? [];
-				const at = Number(query.page_token ?? 0);
-				return {
-					...(pages[at] ? { vulns: pages[at].map((id) => ({ id })) } : {}),
-					...(at + 1 < pages.length ? { next_page_token: String(at + 1) } : {})
-				};
-			})
-		}))
-	);
-	await page.route(
-		'https://api.osv.dev/v1/vulns/*',
-		answer(
-			(request) =>
-				records.find((each) => 'id' in each && request.url().endsWith(`/${each.id}`)) ?? {}
-		)
-	);
-	await page.route(
-		'https://api.deps.dev/**',
-		answer((request) => ({
-			responses: (
-				request.postDataJSON().requests as { versionKey: { name: string; version: string } }[]
-			).map((each) => ({
-				request: each,
-				...(published.includes(`${each.versionKey.name}@${each.versionKey.version}`)
-					? { version: each }
-					: {})
-			}))
-		}))
-	);
-	return server;
 }
 
 const advisory = (id: string, name: string, more: object = {}) => ({
@@ -244,6 +191,33 @@ test.describe('내 스택 점검', () => {
 
 		await page.reload();
 		await expect(rowOf(known(page), 'PostgreSQL')).toBeVisible();
+	});
+
+	test('버전 없이 적힌 의존성은 스프링 부트의 BOM이 정한 버전으로 점검한다', async ({ page }) => {
+		const NAME = 'io.undertow:undertow-core';
+		const data = await load(page, 'maven/undertow-core');
+		const file: BomFile = await (
+			await page.request.get('/data/boms/spring-boot/3.5.json')
+		).json();
+		const managed = readBom(file, '3.5.0')?.get(NAME)?.version;
+		const { version, vulns } = find(data, (entry) => entry.version === managed);
+		const pom = `<project>
+			<parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.5.0</version></parent>
+			<artifactId>app</artifactId>
+			<dependencies><dependency><groupId>io.undertow</groupId><artifactId>undertow-core</artifactId></dependency></dependencies>
+		</project>`;
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([fileOf('pom.xml', pom)]);
+		const row = rowOf(known(page), NAME);
+		await expect(row).toContainText(version);
+		await expect(row.locator('td').nth(4)).toHaveText(String(vulns.length));
+		await expect(page.getByRole('button', { name: /^확인 못 함/ })).toHaveCount(0);
+
+		// BOM을 받지 못하면 버전을 짐작하지 않는다.
+		await page.route('**/data/boms/**', (route) => route.abort());
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([fileOf('pom.xml', pom)]);
+		await expect(rowOf(unknown(page), NAME)).toContainText('버전을 상위 POM이나 BOM에서 정해');
 	});
 
 	test('등록되지 않은 스택은 표에서 빼고 한 줄로 접어, 누르면 전체 목록을 보여준다', async ({

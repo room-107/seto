@@ -9,32 +9,28 @@
 	type Props = {
 		/** 연 줄. 없으면 닫혀 있다. */
 		row?: LibraryRow;
+		/** 상세를 연 취약점 번호. */
+		cve: string;
+		onselect: (cve: string) => void;
 		onclose: () => void;
 	};
 
-	let { row, onclose }: Props = $props();
+	let { row, cve, onselect, onclose }: Props = $props();
 
 	const m = useMessages();
 
-	let cve = $state('');
-
 	const selected = $derived(row?.vulnerabilities.find(({ id }) => id === cve));
 	const title = $derived(row ? `${row.name} ${row.version}` : '');
-
-	function close() {
-		cve = '';
-		onclose();
-	}
 </script>
 
-<Dialog.Root open={row !== undefined} onclose={close}>
+<Dialog.Root open={row !== undefined} {onclose}>
 	{#if row && selected}
 		<VulnerabilityPane
 			summary={{ name: row.name, ecosystem: row.library.source }}
 			vulnerability={selected}
-			packageName={row.name}
+			packageName={row.packages?.get(cve) ?? row.name}
 			current={row.version}
-			back={{ label: m.dialog.listOf(title), onclick: () => (cve = '') }}
+			back={{ label: m.dialog.listOf(title), onclick: () => onselect('') }}
 			shareUrl={() => selected.links[0].url}
 		/>
 	{:else if row}
@@ -53,8 +49,9 @@
 		<Dialog.Content flush>
 			<VulnerabilityList
 				vulnerabilities={row.vulnerabilities}
+				packageOf={(id) => row.packages?.get(id)}
 				q=""
-				onopen={(id) => (cve = id)}
+				onopen={onselect}
 			/>
 		</Dialog.Content>
 	{/if}

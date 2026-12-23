@@ -1,6 +1,7 @@
 import type { StackCatalog } from './catalog.ts';
 import { carryOver, declaredOf, toItems, type StackItem } from './items.ts';
 import { allowSending } from './libraries.ts';
+import { fillManaged, type LoadBom } from './managed.ts';
 import type { StackSession } from './session.ts';
 import { noSources, place, readSources, type Batch, type Sources } from './sources.ts';
 
@@ -18,13 +19,17 @@ export type NothingFound =
 export type Inspected = { session: StackSession; sources: Sources };
 
 /** 파일을 읽어 점검할 스택을 만든다. */
-export function inspect(source: InputSource, catalog: StackCatalog): Inspected | NothingFound {
+export async function inspect(
+	source: InputSource,
+	catalog: StackCatalog,
+	loadBom: LoadBom
+): Promise<Inspected | NothingFound> {
 	const { sources, skipped } = place(noSources, {
 		...source,
 		...(source.origin === 'repository' ? { folder: source.name ?? '' } : {})
 	});
 	const { declared, read, broken, unreadable, lockOnly } = readSources(sources);
-	const { items, dropped } = toItems(declared, catalog);
+	const { items, dropped } = toItems(await fillManaged(declared, loadBom), catalog);
 	if (!items.length) {
 		if (lockOnly) return { kind: 'lockOnly' };
 		if (broken.length) return { kind: 'broken', files: broken };
@@ -63,11 +68,12 @@ const written = (items: StackItem[]) =>
 	);
 
 /** 이미 나온 결과에 파일을 더한다. 더할 것이 없으면 까닭만 돌려주고 결과는 그대로다. */
-export function extend(
+export async function extend(
 	{ session, sources }: Inspected,
 	source: InputSource,
-	catalog: StackCatalog
-): (Inspected & { added: number }) | NothingFound {
+	catalog: StackCatalog,
+	loadBom: LoadBom
+): Promise<(Inspected & { added: number }) | NothingFound> {
 	const placed = place(sources, source);
 	const skipped = source.skipped + placed.skipped;
 	if (!placed.added.length) {
@@ -82,7 +88,7 @@ export function extend(
 		const broken = result.broken.filter(isNew);
 		return broken.length ? { kind: 'broken', files: broken } : { kind: 'noFiles' };
 	}
-	const { items, dropped } = toItems(result.declared, catalog);
+	const { items, dropped } = toItems(await fillManaged(result.declared, loadBom), catalog);
 	if (written(items) === written(session.items)) {
 		return { kind: placed.lockOnly ? 'lockOnly' : 'noStack' };
 	}

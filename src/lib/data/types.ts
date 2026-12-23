@@ -163,6 +163,8 @@ export type PackageSummary = {
 	 * 본체가 맨 앞이고, 선택 모듈 이름도 검색할 수 있게 포함한다.
 	 */
 	packages?: string[];
+	/** 버전마다 함께 쓰는 라이브러리의 버전을 정하는 제품. 의존성 화면이 있다(static/data/boms). */
+	bom?: true;
 	/** 별도로 공개 범위를 밝혀야 하는 제품. */
 	advisoryScope?: AdvisoryScope;
 	/** 패키지 저장소의 페이지. 데이터베이스는 제조사 보안 공지다. */

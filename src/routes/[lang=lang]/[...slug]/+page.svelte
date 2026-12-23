@@ -51,7 +51,9 @@
 	const title = $derived(
 		query.view === 'compare' && query.from && query.to
 			? m.compare.pageTitle(data.summary.name, query.from, query.to)
-			: m.package.title(data.summary.name)
+			: query.view === 'dependencies' && data.summary.bom
+				? m.dependencies.pageTitle(data.summary.name, query.bom || data.summary.latest)
+				: m.package.title(data.summary.name)
 	);
 
 	const hrefOf = (change: QueryPatch) =>

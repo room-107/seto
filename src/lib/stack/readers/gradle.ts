@@ -1,6 +1,7 @@
 import { gradlePlugins, mavenBoms } from '../../../../stack.config.ts';
 import { ancestorsOf, field, fieldsOf, parseToml, splitPath, textOf } from '../parse.ts';
-import type { Declared, InputFile, Pin } from '../types.ts';
+import { BOOT_BOM, groupsDecidedBy, joinContested } from '../contested.ts';
+import type { Declared, InputFile, ManagedBy, Pin } from '../types.ts';
 import { open, version } from './pins.ts';
 
 /**
@@ -37,6 +38,8 @@ function withoutComments(text: string): string {
 const CONFIGURATION =
 	/^\s*(?:"?[a-zA-Z]*(?:[iI]mplementation|[aA]pi|[cC]ompile|[cC]ompileOnly|[cC]ompileOnlyApi|[rR]untime|[rR]untimeOnly|[aA]nnotationProcessor|[kK]apt|[kK]sp|developmentOnly|classpath|mavenBom)"?)\b/;
 const COORDINATE = /(["'])([\w.-]+):([\w.-]+)(?::([^"':@\s]+))?(?:[:@][^"'\s]*)?\1/;
+/** org.junit.platform 같은 그룹 이름은 아니다. */
+const PLATFORM = /\b(?:platform|enforcedPlatform)\s*\(|\bmavenBom\b/;
 const MAP_PART = /\b(group|name|version)\s*[:=]\s*(["'])([^"']*)\2/g;
 const PLUGIN = /\bid\s*\(?\s*(["'])([\w.-]+)\1\s*\)?\s*version\s*\(?\s*(["'])([^"']+)\3/;
 const ASSIGNMENTS = [
@@ -127,7 +130,7 @@ type Found = { group: string; artifact: string; written?: string; platform: bool
 
 function readLine(line: string): Found | undefined {
 	if (!CONFIGURATION.test(line)) return undefined;
-	const platform = /\b(?:platform|enforcedPlatform|mavenBom)\b/.test(line);
+	const platform = PLATFORM.test(line);
 	const match = COORDINATE.exec(line);
 	if (match) return { group: match[2], artifact: match[3], written: match[4], platform };
 	const parts = new Map([...line.matchAll(MAP_PART)].map((part) => [part[1], part[3]]));
@@ -216,6 +219,57 @@ export function readGradle(
 		});
 	});
 	return [...platforms, ...dependencies];
+}
+
+/** 버전을 정하는 방법을 바꾸는 설정. 식으로 적을 수 있어 무엇을 바꾸는지 읽지 않는다. */
+const RULES = /\b(?:resolutionStrategy|eachDependency|dependencySet|enforcedPlatform)\b/;
+/** 부트 플러그인이 정한 BOM을 그대로 가리키는 이름. */
+const PLUGIN_BOM = /\bBOM_COORDINATES\b/;
+/** `dependencyManagement` 안에서 하나씩 정한 버전. */
+const PINNED = /^\s*dependency\s*\(?\s*(["'])([\w.-]+:[\w.-]+):[^"']+\1/;
+const VERSION_PROPERTY = /\b(?!(?:project|ext|extra)\.)[\w-]+(?:\.[\w-]+)*[.-]version\b/g;
+
+/**
+ * 버전 없이 적힌 의존성의 버전을 정하는 스프링 부트. 스크립트 전부에서 한 버전만 쓸 때만 안다.
+ * 스크립트가 여러 개여도 어느 설정이 어디까지 미치는지 가리지 않고, 하나라도 바꿀 수 있으면 다툰다고 본다.
+ */
+export function readGradleBoot(
+	scripts: InputFile[],
+	properties: InputFile[],
+	declared: Declared[]
+): ManagedBy | undefined {
+	const pins = declared.filter(({ name }) => name === BOOT_BOM).map(({ pin }) => pin);
+	const versions = new Set(pins.map((pin) => (pin.kind === 'version' ? pin.version : '')));
+	const [boot] = versions;
+	const lines = scripts.flatMap(({ text }) => linesOf(text));
+	if (!boot || versions.size > 1 || lines.some((line) => RULES.test(line))) return undefined;
+
+	const platforms = lines
+		.filter((line) => PLATFORM.test(line) && !PLUGIN_BOM.test(line))
+		.map((line) => COORDINATE.exec(line))
+		.map((match) => (match ? `${match[2]}:${match[3]}` : ''))
+		.filter((name) => name !== BOOT_BOM);
+	const pinned = lines.flatMap((line) => PINNED.exec(line)?.[2] ?? []);
+	const direct = declared.filter(({ pin }) => pin.kind === 'version').map(({ name }) => name);
+
+	// 부트의 속성을 바꾸는 것은 의존성 관리 플러그인을 쓸 때만 통한다. 아니면 값을 믿지 않는다.
+	const usesPlugin = lines.some((line) => line.includes('io.spring.dependency-management'));
+	const values = new Map<string, Set<string>>(
+		lines.join('\n').match(VERSION_PROPERTY)?.map((name) => [name, new Set()])
+	);
+	const sources = [collectVariables(lines), ...properties.map(({ text }) => readProperties(text))];
+	for (const [name, value = ''] of sources.flatMap((source) => [...source])) {
+		values.set(name, (values.get(name) ?? new Set()).add(value));
+	}
+	const own = [...values].map(([name, [value = '', ...others]]) => {
+		const known = usesPlugin && value && !others.length && pinOf(value).kind === 'version';
+		return [name, known ? value : ''];
+	});
+	return {
+		boot,
+		properties: Object.fromEntries(own),
+		contested: joinContested(...platforms.map(groupsDecidedBy), pinned, direct)
+	};
 }
 
 /** 버전 카탈로그(libs.versions.toml). 적힌 라이브러리를 모두 쓴다고 본다. */

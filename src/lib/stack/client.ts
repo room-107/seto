@@ -2,9 +2,13 @@ import { asset, resolve } from '$app/paths';
 import type { PackageData } from '#lib/data/types.ts';
 import { TRANSLATED_LOCALES, type Locale } from '#lib/i18n/locales.ts';
 import type { TranslatedTexts } from '#lib/view/localize.ts';
+import { bomLine, readBom, type BomContents, type BomFile } from './bom.ts';
 import type { StackCatalog } from './catalog.ts';
 import { libraryKey, type Library, type LibraryCheck, type LibraryChecks } from './libraries.ts';
 import type { StackData } from './report.ts';
+
+/** 파일에 버전이 없는 의존성의 버전을 정하는 제품. */
+const BOOT_SLUG = 'spring-boot';
 
 /** 한꺼번에 받는 제품 수. 스택이 수십 개여도 브라우저의 연결을 다 차지하지 않게 한다. */
 const PARALLEL = 8;
@@ -70,6 +74,14 @@ export function createStackClient(locale: Locale) {
 		return data;
 	}
 
+	const bomFile = memoize((path) => getJson<BomFile>(urlOf(path)));
+
+	/** 그 버전의 BOM이 정하는 의존성. 아직 수집하지 않은 버전이면 undefined다. */
+	const bom = async (slug: string, version: string): Promise<BomContents | undefined> =>
+		readBom(await bomFile(`boms/${slug}/${bomLine(version)}.json`), version);
+
+	const bootBom = (version: string) => bom(BOOT_SLUG, version);
+
 	/** 이름과 버전이 OSV로 나간다. 보내도 되는 것(StackItem의 send)만 넘긴다. */
 	async function libraries(list: Library[]): Promise<LibraryChecks> {
 		try {
@@ -81,5 +93,5 @@ export function createStackClient(locale: Locale) {
 		}
 	}
 
-	return { catalog: readCatalog, product, products, texts, libraries };
+	return { catalog: readCatalog, product, products, texts, bom, bootBom, libraries };
 }

@@ -292,6 +292,17 @@ export const en: Messages = {
 		optionalLead: 'Check only the modules you use. They are not included in the base setup count.',
 		incomparable: (names) => `Not compared because only one of the versions ships them: ${names}`
 	},
+	dependencies: {
+		open: 'Dependencies',
+		pageTitle: (name, version) => `${name} ${version} dependencies · SETO`,
+		title: 'Dependency versions',
+		hint: 'These versions apply only to dependencies your project uses.',
+		tableLabel: (name, version) => `Vulnerabilities by ${name} ${version} dependency`,
+		loading: 'Loading dependencies.',
+		loadFailed: 'Could not load the dependencies.',
+		missing: 'There is no dependency information for this version.',
+		empty: 'No dependencies match.'
+	},
 	check: {
 		open: 'Check my stack',
 		title: 'Check my stack · SETO',
