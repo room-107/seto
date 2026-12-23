@@ -1,1 +1,0 @@
-{"GHSA-qv9r-c865-cp47":{"title":"Apache Log4j API: MapMessage JSON 직렬화 중 비유한 부동소수점 값의 부적절한 인코딩","summary":"Apache Log4j API에서 MapMessage JSON 직렬화 중 비유한 부동소수점 값을 부적절하게 인코딩해 유효한 JSON이 아닌 출력이 생성됩니다. 이 문제는 Apache Log4j API 2.13.1~2.25.4 버전과 2.26.0 버전에 영향을 줍니다."}}

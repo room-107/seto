@@ -1,1 +1,0 @@
-{"GHSA-mg83-c7gq-rv5c":{"title":"Spring Security의 비밀번호 길이 미강제","summary":"BCryptPasswordEncoder.matches(CharSequence,String)은 72자를 넘는 비밀번호에서 처음 72자가 같기만 하면 잘못해서 true를 반환합니다."}}

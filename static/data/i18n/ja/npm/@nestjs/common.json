@@ -1,1 +1,0 @@
-{"GHSA-cj7v-w2c7-cp7c":{"title":"nest の Content-Type ヘッダー経由によるリモートの攻撃者の任意のコード実行","summary":"nestjs nest の v.11.0.16 より前にファイルアップロードの脆弱性があり、リモートの攻撃者が Content-Type ヘッダー経由で任意のコードを実行できます。"}}

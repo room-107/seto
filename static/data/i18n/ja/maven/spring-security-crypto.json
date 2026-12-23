@@ -1,1 +1,0 @@
-{"GHSA-mg83-c7gq-rv5c":{"title":"Spring Security におけるパスワード長の未強制","summary":"BCryptPasswordEncoder.matches(CharSequence,String) は、72 文字を超えるパスワードでも、先頭 72 文字が同じであれば誤って true を返します。"}}
