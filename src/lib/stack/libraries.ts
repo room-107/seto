@@ -31,10 +31,15 @@ export function libraryOf({ slug, source, name, pin }: StackItem): Library | und
 	return { source, name: source === 'pypi' ? nameKey(source, name) : name, version: pin.version };
 }
 
-/** 겹치는 것을 뺀, 아직 결과가 없거나 실패한 라이브러리. */
+/** 지금 있는 것은 모두 OSV에 보내도 된다고 했다. 나중에 더하는 것에는 미치지 않는다. */
+export const allowSending = (items: StackItem[]): StackItem[] =>
+	items.map((item) => (libraryOf(item) ? { ...item, send: true } : item));
+
+/** 보내도 되는 것 가운데 아직 결과가 없거나 실패한 라이브러리. 겹치는 것은 한 번만 넣는다. */
 export function librariesToCheck(items: StackItem[], checks: LibraryChecks): Library[] {
 	const found = new Map(
 		items
+			.filter(({ send }) => send)
 			.map(libraryOf)
 			.filter((library) => library !== undefined)
 			.map((library) => [libraryKey(library), library])

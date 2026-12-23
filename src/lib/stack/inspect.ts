@@ -1,5 +1,6 @@
 import type { StackCatalog } from './catalog.ts';
 import { toItems } from './items.ts';
+import { allowSending } from './libraries.ts';
 import { readProject } from './project.ts';
 import type { StackSession } from './session.ts';
 import type { InputFile } from './types.ts';
@@ -32,7 +33,8 @@ export function inspect(source: InputSource, catalog: StackCatalog): StackSessio
 	return {
 		origin: source.origin,
 		...(source.name ? { name: source.name } : {}),
-		items,
+		// 공개 저장소에 적힌 이름은 이미 공개된 것이다.
+		items: source.origin === 'repository' ? allowSending(items) : items,
 		read,
 		unreadable: source.files.map(({ path }) => path).filter((path) => !known.has(path)),
 		mixedNames: source.mixedNames ?? false,

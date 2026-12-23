@@ -11,12 +11,12 @@
 	import type { StackClient } from '#lib/stack/client.ts';
 	import type { InputSource, NothingFound } from '#lib/stack/inspect.ts';
 	import { slugsOf } from '#lib/stack/items.ts';
+	import { allowSending } from '#lib/stack/libraries.ts';
 	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
 	import { buildReport, type StackData } from '#lib/stack/report.ts';
 	import {
 		addByHand,
 		emptySession,
-		maySend,
 		pickVersion,
 		removeItems,
 		restoreSession,
@@ -86,8 +86,8 @@
 		data = await client.products(slugsOf(next.items));
 		catalog = found;
 		ready = true;
-		// 결과를 먼저 보여주고, OSV의 답은 오는 대로 넣는다. 보내면 안 되는 점검이면 앞선 확인의 표시만 지운다.
-		void libraries.check(maySend(next) ? next.items : []);
+		// 결과를 먼저 보여주고, OSV의 답은 오는 대로 넣는다.
+		void libraries.check(next.items);
 	}
 
 	/** 새로 고침이나 뒤로 가기로 결과에 왔다. */
@@ -268,12 +268,15 @@
 		if (query.kind || query.status) onpatch({ kind: '', status: '' });
 	}
 
-	/** 사용자가 보내도 된다고 했다. 새로 고쳐도 이 점검에서는 다시 묻지 않는다. */
+	async function recheck(items = session?.items ?? []) {
+		await libraries.check(items);
+	}
+
+	/** 사용자가 보내도 된다고 했다. 새로 고쳐도 지금 있는 것은 다시 묻지 않는다. */
 	async function ask() {
 		if (!session) return;
-		session = { ...session, asked: true };
-		saveSession(session);
-		await libraries.check(session.items);
+		update(allowSending(session.items), fresh);
+		await recheck();
 	}
 
 	async function retry() {
@@ -306,6 +309,7 @@
 		onretry={() => void retry()}
 		pending={libraries.pending}
 		onask={ask}
+		onrecheck={() => void recheck()}
 		{fresh}
 		attachTitle={focusTitle}
 		actions={{

@@ -18,6 +18,11 @@ export type StackItem = {
 	picked?: string;
 	/** 스택 추가 모달에서 넣은 순서. */
 	addedAt?: number;
+	/**
+	 * 이름과 버전을 묻지 않고 OSV에 보내도 된다. 공개 저장소에서 읽었거나, 사용자가 확인을 눌렀거나,
+	 * 공유한 쪽이 이미 확인한 것이다. 올린 파일에는 회사 안의 이름이 있을 수 있어 붙이지 않는다.
+	 */
+	send?: true;
 	files: string[];
 };
 

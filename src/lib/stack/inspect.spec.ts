@@ -41,6 +41,16 @@ describe('inspect', () => {
 		expect(run(files)).toMatchObject({ kind });
 	});
 
+	it('공개 저장소에서 읽은 것만 묻지 않고 OSV에 보내도 된다고 적는다', () => {
+		const files = [{ path: 'package.json', text: '{"dependencies":{"other":"1.0.0"}}' }];
+		const sent = (origin: 'repository' | 'files') => {
+			const result = inspect({ origin, files, skipped: 0, truncated: false }, catalog);
+			return 'items' in result ? result.items.map(({ send }) => send) : [];
+		};
+		expect(sent('repository')).toEqual([true]);
+		expect(sent('files')).toEqual([undefined]);
+	});
+
 	it('앞뒤 사정을 알려고 함께 읽은 파일의 스택은 세지 않는다', () => {
 		expect(run([manifest], ['package.json'])).toMatchObject({ kind: 'noStack' });
 	});

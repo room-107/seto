@@ -70,6 +70,8 @@
 		pending: number;
 		/** 등록되지 않은 라이브러리의 이름과 버전을 OSV에 보내 확인한다. 부르기 전에 무엇을 보내는지 알린다. */
 		onask: () => Promise<void>;
+		/** 이미 보냈다가 답을 받지 못한 것만 다시 확인한다. */
+		onrecheck: () => void;
 		/** 방금 바꾼 스택. */
 		fresh?: string;
 		/** 없으면 공유받은 결과다. */
@@ -90,6 +92,7 @@
 		onretry,
 		pending,
 		onask,
+		onrecheck,
 		fresh,
 		actions,
 		attachTitle
@@ -298,7 +301,7 @@
 				{#if failed && !pending}
 					<p class="note">
 						{m.check.osv.failed(failed)}
-						<Button variant="text" onclick={() => void onask()}>{m.package.retry}</Button>
+						<Button variant="text" onclick={onrecheck}>{m.package.retry}</Button>
 					</p>
 				{/if}
 			</div>

@@ -5,7 +5,8 @@
 	import { Button, Panel } from '#lib/design/index.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import type { StackClient } from '#lib/stack/client.ts';
-	import { slugsOf } from '#lib/stack/items.ts';
+	import { slugsOf, type StackItem } from '#lib/stack/items.ts';
+	import { allowSending } from '#lib/stack/libraries.ts';
 	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
 	import { buildReport } from '#lib/stack/report.ts';
 	import { decodeShare } from '#lib/stack/share.ts';
@@ -25,16 +26,25 @@
 	const m = useMessages();
 	const lang = useLocale();
 
-	// 링크를 만든 사람이 파일을 올렸는지 알 수 없어, 누르기 전에는 이름을 보내지 않는다.
+	// 공유한 쪽이 확인을 마친 것은 열자마자 다시 확인한다. 나머지는 회사 안의 이름일 수 있어 누른 뒤에만 보낸다.
 	const libraries = untrack(() => new LibraryChecker(client));
 
 	let attempt = $state(0);
+	/** 나머지도 보내도 된다고 했다. */
+	let asked = false;
+	const permitted = (items: StackItem[]) => (asked ? allowSending(items) : items);
+
+	function ask(items: StackItem[]): Promise<void> {
+		asked = true;
+		return libraries.check(permitted(items));
+	}
 
 	async function open(link: string) {
 		const catalog = await client.catalog();
-		const shared = decodeShare(link);
+		const shared = decodeShare(link, catalog);
 		if (!shared) return undefined;
 		const data = await client.products(slugsOf(shared.items));
+		void libraries.check(permitted(shared.items));
 		return {
 			catalog,
 			data,
@@ -76,7 +86,8 @@
 			{onpatch}
 			onretry={() => attempt++}
 			pending={libraries.pending}
-			onask={() => libraries.check(result.items)}
+			onask={() => ask(result.items)}
+			onrecheck={() => void libraries.check(permitted(result.items))}
 		/>
 	{:else}
 		{@render failed(m.check.errors.link)}

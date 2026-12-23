@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { KnownSeverity, PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
 import type { StackCatalog, StackProduct } from './catalog.ts';
 import { slugsOf, toItems, type StackItem } from './items.ts';
-import { librariesToCheck, libraryKey, type LibraryChecks } from './libraries.ts';
+import { allowSending, librariesToCheck, libraryKey, type LibraryChecks } from './libraries.ts';
 import {
 	buildReport,
 	filterByKind,
@@ -149,7 +149,7 @@ describe('toItems', () => {
 			{ name: 'kit-server', reason: 'waiting', written: '2.0.0' },
 			{ name: 'kit-server', reason: 'range', written: '^2.0.0' }
 		]);
-		expect(librariesToCheck(alone, new Map())).toEqual([
+		expect(librariesToCheck(allowSending(alone), new Map())).toEqual([
 			{ source: 'npm', name: 'kit-server', version: '2.0.0' }
 		]);
 	});
@@ -310,7 +310,10 @@ describe('등록되지 않은 라이브러리', () => {
 
 	it('버전이 하나로 정해진 라이브러리만 묻고, 등록된 제품과 이미지는 묻지 않는다', () => {
 		const names = (list: ReturnType<typeof librariesToCheck>) => list.map(({ name }) => name);
-		expect(names(librariesToCheck(items, new Map()))).toEqual([
+		// 보내도 된다고 하기 전에는 아무것도 묻지 않는다.
+		expect(librariesToCheck(items, new Map())).toEqual([]);
+		const allowed = allowSending(items);
+		expect(names(librariesToCheck(allowed, new Map()))).toEqual([
 			'bad',
 			'good',
 			'inside',
@@ -318,7 +321,7 @@ describe('등록되지 않은 라이브러리', () => {
 			'later'
 		]);
 		// 답을 받은 것은 다시 묻지 않고, 실패한 것은 다시 묻는다.
-		expect(names(librariesToCheck(items, checks))).toEqual(['broken', 'later']);
+		expect(names(librariesToCheck(allowed, checks))).toEqual(['broken', 'later']);
 	});
 
 	it('확인한 것만 위 표에 넣고, 확인하지 못한 것은 까닭과 함께 남긴다', () => {
@@ -340,17 +343,55 @@ describe('등록되지 않은 라이브러리', () => {
 		expect(counted.flatMap(({ ids }) => ids)).toHaveLength(items.length);
 	});
 
-	it('링크로 받은 쪽도 정확한 버전을 알아 같은 것을 물을 수 있다', () => {
+	it('확인을 마친 것만 링크의 o에 넣고, 받는 쪽은 그것만 저절로 보낸다', () => {
 		const link = encodeShare(buildReport(items, data, catalog, checks));
-		const shared = decodeShare(`#${link}`);
+		expect(link).toContain('&o=npm:bad@1.0.0,npm:good@2.0.0&u=');
+		const shared = decodeShare(`#${link}`, catalog);
 		expect(shared?.incomplete).toBe(false);
-		const asked = (list: StackItem[]) =>
-			librariesToCheck(list, new Map()).map(libraryKey).toSorted();
-		expect(asked(shared?.items ?? [])).toEqual(asked(items));
-		const { rows } = buildReport(shared?.items ?? [], data, catalog, checks);
-		expect(rows.map(({ name }) => name)).toEqual(
-			buildReport(items, data, catalog, checks).rows.map(({ name }) => name)
-		);
+		const received = shared?.items ?? [];
+		const asked = (list: StackItem[]) => librariesToCheck(list, new Map()).map(({ name }) => name);
+		expect(asked(received)).toEqual(['bad', 'good']);
+		// 누르면 나머지도 정확한 버전으로 묻는다.
+		expect(asked(allowSending(received)).toSorted()).toEqual(asked(allowSending(items)).toSorted());
+
+		const again = buildReport(received, data, catalog, checks);
+		expect(names(again)).toEqual(names(buildReport(items, data, catalog, checks)));
+		expect(encodeShare(again)).toBe(link);
+	});
+
+	it('확인하기 전에 만든 링크의 것은 저절로 보내지 않는다', () => {
+		const link = encodeShare(buildReport(items, data, catalog));
+		expect(link).not.toContain('&o=');
+		expect(librariesToCheck(decodeShare(`#${link}`, catalog)?.items ?? [], new Map())).toEqual([]);
+	});
+
+	it.each([
+		['docker:inside/app@1.0.0', 'notLibrary'],
+		['runtime:tool@1.0.0', 'notLibrary'],
+		['npm:late@latest', 'series'],
+		['npm:late@^1.0.0', 'series'],
+		['npm:late@1.x', 'series']
+	])('손댄 링크의 o에 든 %s는 저절로 보내지 않는다', (text, reason) => {
+		const shared = decodeShare(`#v=1&o=${text}&n=1`, catalog);
+		expect(librariesToCheck(shared?.items ?? [], new Map())).toEqual([]);
+		const { unregistered } = buildReport(shared?.items ?? [], data, catalog);
+		expect(unregistered).toMatchObject([{ reason }]);
+	});
+
+	it('출처를 모르거나 잘린 o는 읽지 않고 알린다', () => {
+		const shared = decodeShare('#v=1&o=npm:good@2.0.0,evil:x@1.0.0,npm:cut@1.0', catalog);
+		expect(shared).toMatchObject({ items: [{ name: 'good' }], incomplete: true });
+		expect(shared?.items).toHaveLength(1);
+	});
+
+	it('링크를 만든 뒤에 등록된 것은 그 제품으로 읽고 OSV에 묻지 않는다', () => {
+		const text = '#v=1&o=npm:kit@1.0.0&u=npm:kit@1.1.0~unsupported.1.1.0&n=2';
+		const shared = decodeShare(text, catalog);
+		expect(names(buildReport(shared?.items ?? [], data, catalog))).toEqual([
+			'kit 1.0.0',
+			'kit 1.1.0'
+		]);
+		expect(librariesToCheck(allowSending(shared?.items ?? []), new Map())).toEqual([]);
 	});
 });
 
@@ -368,7 +409,7 @@ describe('공유 링크', () => {
 		const report = reportOf(...everything);
 		const link = encodeShare(report);
 		expect(link).not.toContain('secret');
-		const shared = decodeShare(`#${link}`);
+		const shared = decodeShare(`#${link}`, catalog);
 		expect(shared?.incomplete).toBe(false);
 		const again = buildReport(shared?.items ?? [], data, catalog);
 		expect(names(again)).toEqual(names(report));
@@ -397,11 +438,11 @@ describe('공유 링크', () => {
 			)
 		);
 		expect(link).not.toMatch(/inside|hidden|example/);
-		expect(decodeShare(`#${link}`)?.items).toHaveLength(1);
+		expect(decodeShare(`#${link}`, catalog)?.items).toHaveLength(1);
 	});
 
 	it('1판 링크를 계속 읽는다', () => {
-		const shared = decodeShare('#v=1&s=kit@1.0.0,store@16.1&u=store@16~series.16&n=3');
+		const shared = decodeShare('#v=1&s=kit@1.0.0,store@16.1&u=store@16~series.16&n=3', catalog);
 		expect(shared?.incomplete).toBe(false);
 		const report = buildReport(shared?.items ?? [], data, catalog);
 		expect(names(report)).toEqual(['store 16.1', 'kit 1.0.0']);
@@ -409,15 +450,15 @@ describe('공유 링크', () => {
 	});
 
 	it('메신저가 자른 링크에서 끊긴 버전을 다른 버전으로 읽지 않는다', () => {
-		expect(decodeShare('#v=1&s=kit@1.0.0,store@16.1')).toMatchObject({
+		expect(decodeShare('#v=1&s=kit@1.0.0,store@16.1', catalog)).toMatchObject({
 			items: [{ slug: 'kit' }],
 			incomplete: true
 		});
-		expect(decodeShare('#v=1&s=kit@1.0')).toBeUndefined();
+		expect(decodeShare('#v=1&s=kit@1.0', catalog)).toBeUndefined();
 	});
 
 	it('없는 제품과 없는 버전은 확인 못 함이 된다', () => {
-		const shared = decodeShare('#v=1&s=gone@1.0.0,kit@99.0.0&n=2');
+		const shared = decodeShare('#v=1&s=gone@1.0.0,kit@99.0.0&n=2', catalog);
 		const { rows, unknown, unregistered } = buildReport(shared?.items ?? [], data, catalog);
 		expect(rows).toEqual([]);
 		expect(unknown.map(({ reason }) => reason)).toEqual(['unlisted']);
@@ -438,12 +479,12 @@ describe('공유 링크', () => {
 		'#v=1&u=npm:a@1~nothing&n=1',
 		'#__proto__=1'
 	])('읽을 수 없는 링크 %#', (hash) => {
-		expect(decodeShare(hash)).toBeUndefined();
+		expect(decodeShare(hash, catalog)).toBeUndefined();
 	});
 
 	it('항목이 한도보다 많은 링크는 한도까지만 읽는다', () => {
 		const many = Array.from({ length: 700 }, (_, index) => `a${index}@1`).join(',');
-		const shared = decodeShare(`#v=1&s=${many}&n=700`);
+		const shared = decodeShare(`#v=1&s=${many}&n=700`, catalog);
 		expect([shared?.items.length, shared?.incomplete]).toEqual([500, true]);
 	});
 });

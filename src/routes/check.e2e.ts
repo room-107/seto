@@ -460,17 +460,72 @@ test.describe('등록되지 않은 라이브러리', () => {
 		await expect(page.getByText('OSV에서 확인하지 못한')).toHaveCount(0);
 	});
 
-	test('공유받은 화면도 누른 뒤에만 보낸다', async ({ page }) => {
+	const askButton = (page: Page) => page.getByRole('button', { name: 'OSV에서 확인', exact: true });
+
+	test('공유한 쪽이 확인을 마친 것은 받는 쪽도 열자마자 확인한다', async ({ page }) => {
 		const osv = await serveOsv(page, answers);
+		await page.goto('/ko/check#v=1&o=npm:zz-bad@1.0.0,npm:zz-good@2.0.0&n=2');
+		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
+		await expect(rowOf(known(page), 'zz-good')).toContainText('알려진 취약점 없음');
+		await expect(page.locator('#unregistered')).toHaveCount(0);
+		expect(osv.sent.length).toBeGreaterThan(0);
+	});
+
+	for (const [title, hash] of [
+		[
+			'확인하지 않고 공유한 것은 누른 뒤에만 보낸다',
+			'u=npm:zz-bad@1.0.0~unsupported.1.0.0,npm:zz-range@^4.0.0~unsupported&n=2'
+		],
+		[
+			'예전 표기의 링크도 열리고 누른 뒤에만 보낸다',
+			'u=npm%3Azz-bad@1.0.0~unsupported.1.0.0,npm%3Azz-range@%5E4.0.0~unsupported&n=2'
+		]
+	]) {
+		test(title, async ({ page }) => {
+			const osv = await serveOsv(page, answers);
+			await page.goto(`/ko/check#v=1&${hash}`);
+			await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+			await page.waitForLoadState('networkidle');
+			expect(osv.sent).toEqual([]);
+			await askButton(page).click();
+			await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
+			await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
+		});
+	}
+
+	test('섞인 링크는 나눠 지키고, 누른 뒤 다시 공유하면 확인한 것으로 들어간다', async ({
+		page
+	}) => {
+		const osv = await serveOsv(page, answers);
+		osv.down = true;
 		await page.goto(
-			'/ko/check#v=1&u=npm:zz-bad@1.0.0~unsupported.1.0.0,npm:zz-range@^4.0.0~unsupported&n=2'
+			'/ko/check#v=1&o=npm:zz-good@2.0.0&u=npm:zz-bad@1.0.0~unsupported.1.0.0,npm:zz-in-house@3.0.0~unsupported.3.0.0&n=3'
 		);
+		// 실패해서 다시 시도해도 누르지 않은 것은 나가지 않는다.
+		await expect(page.getByText('OSV에서 확인하지 못한 라이브러리가 1개 있습니다.')).toBeVisible();
+		osv.down = false;
+		await page.getByRole('button', { name: '다시 시도' }).click();
+		await expect(rowOf(known(page), 'zz-good')).toBeVisible();
+		await expect(page.getByText('라이브러리 2개의 이름과 버전을')).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent.join()).not.toMatch(/zz-bad|zz-in-house/);
+
+		await askButton(page).click();
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		await page.getByRole('button', { name: '공유', exact: true }).click();
+		await expect(page.getByRole('dialog').getByText('#v=')).toContainText(
+			'#v=1&o=npm:zz-bad@1.0.0,npm:zz-good@2.0.0&u=npm:zz-in-house@3.0.0~unsupported.3.0.0&n=3'
+		);
+	});
+
+	test('출처나 버전을 바꿔 손댄 링크는 저절로 보내지 않는다', async ({ page }) => {
+		const osv = await serveOsv(page, answers);
+		await page.goto('/ko/check#v=1&o=docker:zz-bad@1.0.0,npm:zz-good@latest,evil:zz-bad@1.0.0&n=3');
 		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await expect(page.getByText('일부 스택을 읽지 못했습니다.')).toBeVisible();
+		await expect(askButton(page)).toHaveCount(0);
 		await page.waitForLoadState('networkidle');
 		expect(osv.sent).toEqual([]);
-		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
-		await expect(rowOf(known(page), 'zz-bad').locator('td').nth(4)).toHaveText('2');
-		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 1개');
 	});
 });
 

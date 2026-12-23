@@ -70,7 +70,7 @@ export function createStackClient(locale: Locale) {
 		return data;
 	}
 
-	/** 이름과 버전이 OSV로 나간다. 화면이 물어봐도 된다고 정한 것만 넘긴다. */
+	/** 이름과 버전이 OSV로 나간다. 보내도 되는 것(StackItem의 send)만 넘긴다. */
 	async function libraries(list: Library[]): Promise<LibraryChecks> {
 		try {
 			const { checkLibraries } = await import('./osv.ts');
