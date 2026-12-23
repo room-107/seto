@@ -15,7 +15,8 @@ import {
 import { field, fieldsOf, listOf, textOf } from './parse.ts';
 
 /**
- * 등록되지 않은 라이브러리를 브라우저에서 OSV에 물어본다. 우리 서버는 거치지 않는다.
+ * 등록되지 않은 라이브러리를 OSV에 물어본다. 내 스택은 브라우저에서 바로 묻고 우리 서버는 거치지 않는다.
+ * BOM에 적힌 것은 수집할 때 묻는다(scripts/collect/bom-checks.ts).
  * 1. 이름과 버전을 묶어 물으면 걸린 취약점의 번호가 온다
  * 2. 번호마다 내용을 받아 같은 취약점을 하나로 묶는다
  * 3. 걸린 것이 없으면 공개된 버전인지 확인한다. OSV는 모르는 이름에도 빈 답을 준다
@@ -34,7 +35,8 @@ const BATCH = 500;
 const MAX_PAGES = 20;
 /** 한 번의 점검에서 내용을 받는 취약점 수. */
 const MAX_RECORDS = 2000;
-const PARALLEL = 12;
+/** 출처마다 한꺼번에 보내는 요청 수. */
+const PARALLEL = 24;
 /** 권장 버전에도 취약점이 있으면 그다음 고친 버전을 보는 횟수. */
 const SAFE_ROUNDS = 3;
 
@@ -86,9 +88,12 @@ async function eachOf<T>(list: readonly T[], work: (item: T) => Promise<void>): 
 /** 번호는 주소와 링크에 들어간다. */
 const ID = /^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9._:-]{1,60}$/;
 
-/** 질문마다 걸린 취약점의 번호. 답이 빠졌거나 모양이 다르면 undefined다. */
-async function findIds(queries: readonly Library[]): Promise<(string[] | undefined)[]> {
-	const answers: (string[] | undefined)[] = queries.map(() => []);
+/** 걸린 취약점의 번호와, OSV가 그 기록을 마지막으로 고친 시각. */
+type Hit = { id: string; modified: string };
+
+/** 질문마다 걸린 취약점. 답이 빠졌거나 모양이 다르면 undefined다. */
+async function findHits(queries: readonly Library[]): Promise<(Hit[] | undefined)[]> {
+	const answers: (Hit[] | undefined)[] = queries.map(() => []);
 	let asking = queries.map((query, index) => ({ query, index, token: '' }));
 	for (let page = 0; asking.length; page++) {
 		const next: typeof asking = [];
@@ -96,35 +101,36 @@ async function findIds(queries: readonly Library[]): Promise<(string[] | undefin
 			for (const { index } of asking) answers[index] = undefined;
 			break;
 		}
-		await Promise.all(
-			chunksOf(asking, BATCH).map(async (chunk) => {
-				const answer = await requestJson(`${OSV}/querybatch`, {
-					queries: chunk.map(({ query: { source, name, version }, token }) => ({
-						package: { ecosystem: ECOSYSTEMS[source].osv, name },
-						version,
-						...(token ? { page_token: token } : {})
-					}))
-				}).catch(() => undefined);
-				const results = listOf(field(answer, 'results'));
-				chunk.forEach(({ query, index }, at) => {
-					const result = results.length === chunk.length ? results[at] : undefined;
-					const listed = field(result, 'vulns');
-					const ids = listOf(listed).map((entry) => textOf(field(entry, 'id')) ?? '');
-					const readable =
-						typeof result === 'object' &&
-						result !== null &&
-						(listed === undefined || Array.isArray(listed)) &&
-						ids.every((id) => ID.test(id));
-					if (!readable) {
-						answers[index] = undefined;
-						return;
-					}
-					answers[index]?.push(...ids);
-					const token = textOf(field(result, 'next_page_token'));
-					if (token) next.push({ query, index, token });
-				});
-			})
-		);
+		await eachOf(chunksOf(asking, BATCH), async (chunk) => {
+			const answer = await requestJson(`${OSV}/querybatch`, {
+				queries: chunk.map(({ query: { source, name, version }, token }) => ({
+					package: { ecosystem: ECOSYSTEMS[source].osv, name },
+					version,
+					...(token ? { page_token: token } : {})
+				}))
+			}).catch(() => undefined);
+			const results = listOf(field(answer, 'results'));
+			chunk.forEach(({ query, index }, at) => {
+				const result = results.length === chunk.length ? results[at] : undefined;
+				const listed = field(result, 'vulns');
+				const hits = listOf(listed).map((entry) => ({
+					id: textOf(field(entry, 'id')) ?? '',
+					modified: textOf(field(entry, 'modified')) ?? ''
+				}));
+				const readable =
+					typeof result === 'object' &&
+					result !== null &&
+					(listed === undefined || Array.isArray(listed)) &&
+					hits.every(({ id }) => ID.test(id));
+				if (!readable) {
+					answers[index] = undefined;
+					return;
+				}
+				answers[index]?.push(...hits);
+				const token = textOf(field(result, 'next_page_token'));
+				if (token) next.push({ query, index, token });
+			});
+		});
 		asking = next;
 	}
 	return answers;
@@ -196,16 +202,27 @@ export function readRecord(value: unknown, id: string): OsvVulnerability | undef
 	};
 }
 
-type Records = Map<string, OsvVulnerability>;
+/** 받은 취약점 내용과, 받을 때 OSV가 답한 수정 시각. */
+export type StoredRecord = { modified: string; record: OsvVulnerability };
 
-/** 아직 받지 않은 번호의 내용을 받아 넣는다. 받지 못한 번호는 비워 둔다. */
-async function fetchRecords(ids: Iterable<string>, records: Records): Promise<void> {
-	const wanted = [...new Set(ids)]
-		.filter((id) => !records.has(id))
-		.slice(0, Math.max(0, MAX_RECORDS - records.size));
-	await eachOf(wanted, async (id) => {
+/** 번호마다 받은 내용. */
+type Records = Map<string, StoredRecord>;
+
+/** 아직 받지 않았거나 그 뒤에 고쳐진 기록을 받아 넣는다. 받지 못한 번호는 비워 둔다. */
+async function fetchRecords(
+	answers: readonly (Hit[] | undefined)[],
+	records: Records
+): Promise<void> {
+	const wanted = new Map<string, Hit>();
+	for (const hit of answers.flatMap((hits) => hits ?? [])) {
+		if (records.get(hit.id)?.modified === hit.modified) continue;
+		records.delete(hit.id);
+		wanted.set(hit.id, hit);
+	}
+	const within = [...wanted.values()].slice(0, Math.max(0, MAX_RECORDS - records.size));
+	await eachOf(within, async ({ id, modified }) => {
 		const record = readRecord(await requestJson(`${OSV}/vulns/${encodeURIComponent(id)}`), id);
-		if (record) records.set(id, record);
+		if (record) records.set(id, { modified, record });
 	});
 }
 
@@ -216,15 +233,15 @@ const plainName = (source: LibrarySource, name: string) =>
 			? name.toLowerCase()
 			: name;
 
-/** 번호가 가리키는 취약점. 내용을 받지 못한 번호가 하나라도 있으면 undefined다. */
+/** 걸린 취약점의 내용. 받지 못한 것이 하나라도 있으면 undefined다. */
 function readVulnerabilities(
 	{ source, name }: Library,
-	ids: readonly string[],
+	hits: readonly Hit[],
 	records: Records
 ): Vulnerability[] | undefined {
-	const found = ids.flatMap((id) => records.get(id) ?? []);
+	const found = hits.flatMap(({ id }) => records.get(id)?.record ?? []);
 	const scheme = SCHEMES[source];
-	if (found.length < ids.length || !scheme) return undefined;
+	if (found.length < hits.length || !scheme) return undefined;
 	return toVulnerabilities(found, {
 		matches: (pkg) =>
 			pkg.ecosystem.split(':')[0] === ECOSYSTEMS[source].osv &&
@@ -264,6 +281,9 @@ function isSameLine({ source, version }: Library, other: string): boolean {
 
 type Affected = Library & { vulnerabilities: Vulnerability[] };
 
+/** 권장 버전. 답을 받지 못해 있는지 모르면 unsettled다. */
+type Recommended = SaferVersion & { unsettled?: true };
+
 /**
  * 걸린 취약점을 모두 고친 버전을 OSV에 다시 물어, 알려진 취약점이 없다고 답한 것만 권장 버전으로 적는다.
  * 그 버전에도 취약점이 있으면 그것을 고친 버전을 이어서 본다.
@@ -271,8 +291,8 @@ type Affected = Library & { vulnerabilities: Vulnerability[] };
 async function findSafe(
 	libraries: readonly Affected[],
 	records: Records
-): Promise<Map<string, SaferVersion>> {
-	const safe = new Map<string, SaferVersion>();
+): Promise<Map<string, Recommended>> {
+	const safe = new Map<string, Recommended>();
 	let trying = libraries.map((library) => ({
 		library,
 		at: library.version,
@@ -288,17 +308,17 @@ async function findSafe(
 				library.version.startsWith('v') && !fixed.startsWith('v') ? `v${fixed}` : fixed;
 			return [{ library, version }];
 		});
-		const answers = await findIds(
+		const answers = await findHits(
 			candidates.map(({ library: { source, name }, version }) => ({ source, name, version }))
 		);
-		await fetchRecords(
-			answers.flatMap((ids) => ids ?? []),
-			records
-		);
+		await fetchRecords(answers, records);
 		trying = candidates.flatMap(({ library, version }, index) => {
-			const ids = answers[index];
-			const found = ids && readVulnerabilities(library, ids, records);
-			if (!found) return [];
+			const hits = answers[index];
+			const found = hits && readVulnerabilities(library, hits, records);
+			if (!found) {
+				safe.set(libraryKey(library), { unsettled: true });
+				return [];
+			}
 			if (found.length) return [{ library, at: version, found }];
 			safe.set(
 				libraryKey(library),
@@ -388,33 +408,44 @@ async function findPublished(libraries: readonly Library[]): Promise<Published> 
 	return published;
 }
 
-/** 라이브러리마다 확인한 결과. 답을 다 받지 못한 것은 failed다. */
-export async function checkLibraries(libraries: readonly Library[]): Promise<LibraryChecks> {
-	const records: Records = new Map();
-	const answers = await findIds(libraries);
-	await fetchRecords(
-		answers.flatMap((ids) => ids ?? []),
-		records
-	);
+/**
+ * 라이브러리마다 확인한 결과. 답을 다 받지 못한 것은 failed다.
+ * 받은 취약점 내용은 records에 남는다. 다시 넘기면 그 뒤에 고쳐진 것만 새로 받는다.
+ */
+export async function checkLibraries(
+	libraries: readonly Library[],
+	records: Records = new Map()
+): Promise<LibraryChecks> {
+	const answers = await findHits(libraries);
+	// 걸린 번호가 없는 것은 취약점 내용을 기다리지 않고 공개된 버전인지 묻는다.
+	const asking = findPublished(libraries.filter((_, index) => answers[index]?.length === 0));
+	await fetchRecords(answers, records);
 
 	const checks = new Map<string, LibraryCheck>();
 	const affected: Affected[] = [];
 	const empty: Library[] = [];
+	const withdrawn: Library[] = [];
 	libraries.forEach((library, index) => {
-		const ids = answers[index];
-		const vulnerabilities = ids && readVulnerabilities(library, ids, records);
+		const hits = answers[index];
+		const vulnerabilities = hits && readVulnerabilities(library, hits, records);
 		if (!vulnerabilities) checks.set(libraryKey(library), { status: 'failed' });
 		else if (vulnerabilities.length) affected.push({ ...library, vulnerabilities });
-		// 철회된 기록만 있던 것도 OSV가 아는 라이브러리지만, 그 버전이 있는지는 따로 확인한다.
-		else empty.push(library);
+		else {
+			empty.push(library);
+			// 철회된 기록만 있던 것도 OSV가 아는 라이브러리지만, 그 버전이 있는지는 따로 확인한다.
+			if (hits.length) withdrawn.push(library);
+		}
 	});
 
-	const [published, safe] = await Promise.all([findPublished(empty), findSafe(affected, records)]);
+	const [safe, ...published] = await Promise.all([
+		findSafe(affected, records),
+		asking,
+		findPublished(withdrawn)
+	]);
 	for (const library of empty) {
-		const found = published.get(libraryKey(library));
-		checks.set(libraryKey(library), {
-			status: found === undefined ? 'failed' : found ? 'clean' : 'unlisted'
-		});
+		const key = libraryKey(library);
+		const found = published.map((each) => each.get(key)).find((each) => each !== undefined);
+		checks.set(key, { status: found === undefined ? 'failed' : found ? 'clean' : 'unlisted' });
 	}
 	for (const library of affected) {
 		checks.set(libraryKey(library), {

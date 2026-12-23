@@ -19,7 +19,12 @@ export type Library = {
 
 export type LibraryCheck =
 	/** 권장 버전은 OSV의 답만으로 확인했을 때만 있다. 메이저가 올라가면 safe 대신 saferLine에 적는다. */
-	| ({ status: 'affected'; vulnerabilities: Vulnerability[] } & SaferVersion)
+	| ({
+			status: 'affected';
+			vulnerabilities: Vulnerability[];
+			/** 권장 버전을 확인하다 답을 받지 못했다. */
+			unsettled?: true;
+	  } & SaferVersion)
 	| { status: 'clean' }
 	/** 공개된 버전인지 확인되지 않았다. OSV는 모르는 이름에도 빈 답을 주므로 취약점이 없다고 할 수 없다. */
 	| { status: 'unlisted' }

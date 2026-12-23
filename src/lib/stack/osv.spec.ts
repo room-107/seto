@@ -207,6 +207,22 @@ describe('checkLibraries', () => {
 		expect(await check(npm('a'))).not.toHaveProperty('saferLine');
 	});
 
+	it('받아 둔 취약점은 고쳐진 것만 다시 받는다', async () => {
+		const sent = serve({
+			ids: { 'a@1.0.0': [['GHSA-1', 'GHSA-2']] },
+			records: { 'GHSA-1': record('GHSA-1', 'a'), 'GHSA-2': record('GHSA-2', 'a') }
+		});
+		const records = new Map();
+		await checkLibraries([npm('a')], records);
+		records.get('GHSA-2').modified = '2026-01-01T00:00:00Z';
+		sent.length = 0;
+		const again = await checkLibraries([npm('a')], records);
+		expect(again.get(libraryKey(npm('a')))).toMatchObject({ status: 'affected', safe: '1.2.0' });
+		expect(sent.map(({ url }) => url).filter((url) => url.includes('/vulns/'))).toEqual([
+			expect.stringContaining('GHSA-2')
+		]);
+	});
+
 	it('출처에 심각도와 점수가 없으면 채우지 않는다', async () => {
 		serve({
 			ids: { 'a@1.0.0': [['GO-2026-1']] },
