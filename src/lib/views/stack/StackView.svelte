@@ -1,4 +1,4 @@
-<!-- 내 스택 점검. 주소의 # 뒤에 스택이 있으면 공유받은 결과를, 아니면 내 스택을 연다. -->
+<!-- 내 스택 점검. 주소의 # 뒤나 s에 공유한 스택이 있으면 공유받은 결과를, 아니면 내 스택을 연다. -->
 <script lang="ts">
 	import { useLocale } from '#lib/i18n/index.ts';
 	import { createStackClient } from '#lib/stack/client.ts';
@@ -19,7 +19,7 @@
 </script>
 
 <main class="container fill">
-	{#if isShare(hash)}
+	{#if isShare(hash) || query.share}
 		<StackShared {hash} {client} {query} {onpatch} />
 	{:else}
 		<StackOwn {client} {query} {onpatch} />

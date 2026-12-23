@@ -9,7 +9,8 @@
 	import { allowSending } from '#lib/stack/libraries.ts';
 	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
 	import { buildReport } from '#lib/stack/report.ts';
-	import { decodeShare } from '#lib/stack/share.ts';
+	import { loadShare } from '#lib/stack/share-link.ts';
+	import { decodeShare, isShare } from '#lib/stack/share.ts';
 	import type { CheckQuery, QueryPatch } from '#lib/view/query.ts';
 	import StackLoading from './StackLoading.svelte';
 	import StackResult from './StackResult.svelte';
@@ -39,9 +40,14 @@
 		return libraries.check(permitted(items));
 	}
 
-	async function open(link: string) {
-		const catalog = await client.catalog();
-		const shared = decodeShare(link, catalog);
+	/** 긴 링크는 주소에 스택이 다 적혀 있고, 짧은 링크는 번호로 받아 온다. */
+	async function read(link: string, id: string): Promise<string> {
+		return isShare(link) ? link : `#${(await loadShare(id)) ?? ''}`;
+	}
+
+	async function open(link: string, id: string) {
+		const [catalog, stack] = await Promise.all([client.catalog(), read(link, id)]);
+		const shared = decodeShare(stack, catalog);
 		if (!shared) return undefined;
 		const data = await client.products(slugsOf(shared.items));
 		void libraries.check(permitted(shared.items));
@@ -53,9 +59,11 @@
 		};
 	}
 
+	/** 필터를 바꿔도 다시 받지 않게 번호만 따로 본다. */
+	const id = $derived(query.share);
 	const opening = $derived.by(() => {
 		void attempt;
-		return open(hash);
+		return open(hash, id);
 	});
 </script>
 

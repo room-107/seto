@@ -94,8 +94,10 @@ export function readPackageQuery(params: QueryParams): PackageQuery {
 	};
 }
 
-/** 내 스택 점검의 화면 상태. 점검한 스택은 주소의 `#` 뒤나 브라우저 안에 있고 쿼리에는 없다. */
+/** 내 스택 점검의 화면 상태. 점검한 스택은 주소의 `#` 뒤나 서버, 브라우저 안에 있고 쿼리에는 없다. */
 export type CheckQuery = {
+	/** 짧은 링크로 공유받은 스택의 번호. */
+	share: string;
 	/** 입력 대신 점검한 결과를 연다. */
 	result: boolean;
 	kind?: (typeof STACK_KINDS)[number];
@@ -106,6 +108,7 @@ const STACK_KINDS = ['server', 'library'] as const;
 
 export function readCheckQuery(params: QueryParams): CheckQuery {
 	return {
+		share: params.get('s') ?? '',
 		result: params.get('view') === 'result',
 		kind: oneOf(params.get('kind'), STACK_KINDS),
 		status: oneOf(params.get('status'), VULNERABILITY_STATUSES)

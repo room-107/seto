@@ -30,6 +30,8 @@ SETO는 자주 사용하는 라이브러리, 프레임워크, 언어, 데이터�
 - 취약점마다 심각도, CVSS, EPSS, 실제 공격 여부(CISA KEV)
 - 한국어, 영어, 일본어
 - 정적 사이트이고 데이터는 하루에 한 번 갱신합니다
+- 스택 점검에서 공유를 누르면 스택의 이름과 버전, 만든 날짜만 Cloudflare D1에 저장해 짧은 링크를 만듭니다.
+  저장하지 못하면 스택을 주소에 모두 적은 긴 링크를 씁니다
 
 ## 개발
 
@@ -37,9 +39,11 @@ Node 22.18 이상과 pnpm 10이 필요합니다.
 
 ```sh
 pnpm install
-pnpm dev        # 개발 서버
-pnpm test       # 단위 테스트와 스토리 테스트
-pnpm collect    # static/data의 데이터를 다시 수집
+pnpm dev            # 개발 서버. 공유는 긴 링크로 됩니다
+pnpm test           # 단위 테스트와 스토리 테스트
+pnpm test:e2e       # 화면 테스트
+pnpm build && pnpm preview:pages   # 짧은 공유 링크까지 로컬에서 확인
+pnpm collect        # static/data의 데이터를 다시 수집
 ```
 
 ## 데이터 출처

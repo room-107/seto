@@ -126,11 +126,13 @@ describe('nextSort', () => {
 describe('readCheckQuery', () => {
 	it('결과 화면과 필터를 읽고 모르는 값은 버린다', () => {
 		expect(readCheckQuery(new URLSearchParams('view=result&kind=server&status=affected'))).toEqual({
+			share: '',
 			result: true,
 			kind: 'server',
 			status: 'affected'
 		});
-		expect(readCheckQuery(new URLSearchParams('view=x&kind=x&status=x'))).toEqual({
+		expect(readCheckQuery(new URLSearchParams('s=abcdefgh&view=x&kind=x&status=x'))).toEqual({
+			share: 'abcdefgh',
 			result: false,
 			kind: undefined,
 			status: undefined

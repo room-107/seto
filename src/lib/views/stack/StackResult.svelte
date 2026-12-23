@@ -40,8 +40,8 @@
 		type StackReport,
 		type StackRow
 	} from '#lib/stack/report.ts';
+	import { createShareLink } from '#lib/stack/share-link.ts';
 	import { encodeShare } from '#lib/stack/share.ts';
-	import { SITE_ORIGIN } from '#lib/site.ts';
 	import type { TranslatedTexts } from '#lib/view/localize.ts';
 	import type { CheckQuery, QueryPatch } from '#lib/view/query.ts';
 	import LibraryListDialog from './LibraryListDialog.svelte';
@@ -169,9 +169,9 @@
 		return found === 'failed' ? undefined : found;
 	});
 
-	const shareUrl = $derived(
-		sharing ? `${SITE_ORIGIN}/${lang}/check#${encodeShare(report)}` : ''
-	);
+	// 공유를 누르기 전에는 아무것도 보내지 않는다. 글이 같으면 다시 보내지 않도록 따로 계산한다.
+	const shareText = $derived(sharing ? encodeShare(report) : '');
+	const shareLink = $derived(shareText ? createShareLink(shareText, lang) : undefined);
 
 	const usedBy = (slug: string) => versionsInUse(report, slug);
 
@@ -429,7 +429,7 @@
 />
 <ShareDialog
 	open={sharing}
-	url={shareUrl}
+	link={shareLink}
 	onclose={() => (sharing = false)}
 	oncopied={() => notice?.show(m.common.copied)}
 />

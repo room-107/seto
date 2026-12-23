@@ -10,8 +10,8 @@
 	type Props = {
 		title: string;
 		description: string;
-		/** 이 화면의 대표 주소. */
-		url: string;
+		/** 이 화면의 대표 주소. 짧은 공유 링크처럼 주소마다 만들 수 없으면 적지 않는다. */
+		url?: string;
 		locale: Locale;
 		imageAlt: string;
 	};
@@ -26,7 +26,7 @@
 	<meta property="og:site_name" content="SETO" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
-	<meta property="og:url" content={url} />
+	{#if url}<meta property="og:url" content={url} />{/if}
 	<meta property="og:locale" content={OG_LOCALES[locale]} />
 	{#each LOCALES.filter((lang) => lang !== locale) as lang (lang)}
 		<meta property="og:locale:alternate" content={OG_LOCALES[lang]} />

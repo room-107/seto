@@ -248,3 +248,6 @@
 /ja/db/* /ja/:splat 301
 /ja/packagist/* /ja/:splat 301
 /ja/rubygems/* /ja/:splat 301
+
+# 짧은 공유 링크. 주소창은 그대로 두고 미리 만든 화면 하나를 내보내면, 그 화면이 언어를 골라 점검 화면으로 옮긴다.
+/s/* /s/_ 200

@@ -10,8 +10,9 @@ const rules = readFileSync('static/_redirects', 'utf8')
 
 describe('static/_redirects', () => {
 	it('옛 주소 규칙은 언어 주소에서만 시작한다', () => {
-		expect(rules.length).toBeGreaterThan(0);
-		for (const source of rules) {
+		const old = rules.filter((source) => source !== '/s/*');
+		expect(old.length).toBeGreaterThan(0);
+		for (const source of old) {
 			const first = source.split('/')[1];
 			expect(LOCALES as readonly string[], source).toContain(first);
 		}

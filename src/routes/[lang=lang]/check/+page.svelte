@@ -21,7 +21,7 @@
 	 * 미리 만든 화면은 빈 입력 화면이다. 결과나 공유 링크로 열었을 때만 다시 그린다.
 	 * 입력 화면은 그대로 이어받아, 스크립트가 늦게 와도 그사이 친 주소가 남는다.
 	 */
-	const redrawn = browser && untrack(() => query.result || hash !== '');
+	const redrawn = browser && untrack(() => query.result || query.share !== '' || hash !== '');
 
 	function patch(change: QueryPatch) {
 		const { pathname, searchParams } = page.url;
@@ -46,6 +46,10 @@
 		offers: { '@type': 'Offer', price: '0' }
 	}}
 />
+
+<svelte:head>
+	{#if query.share}<meta name="robots" content="noindex" />{/if}
+</svelte:head>
 
 {#if redrawn}
 	<StackView {hash} {query} onpatch={patch} />
