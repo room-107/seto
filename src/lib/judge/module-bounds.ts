@@ -60,3 +60,36 @@ export function covers(version: string, bounds: Bounds): boolean {
 		)
 	);
 }
+
+const INCOMPATIBLE = '+incompatible';
+
+/**
+ * 기본 경로에 +incompatible로만 올라온 버전(v3.1.0+incompatible).
+ * 같은 번호가 /vN 경로에도 있으면 표는 그쪽 것을 쓰므로 뺀다.
+ */
+export function incompatibleOnly(
+	baseTags: readonly string[],
+	pathTags: readonly string[]
+): string[] {
+	const proper = new Set(pathTags);
+	return baseTags.filter(
+		(tag) => tag.includes(INCOMPATIBLE) && !proper.has(tag.replace(INCOMPATIBLE, ''))
+	);
+}
+
+/**
+ * 기본 경로의 범위는 /vN 경로가 맡는 메이저에서 잘려 나간다. 그래도 그 메이저 안에서
+ * 기본 경로에만 있는 버전에는 해당한다. 잘려 나간 부분에 드는 그런 버전을 고른다.
+ */
+export function strandedIn(
+	intervals: readonly Interval[],
+	bounds: Bounds,
+	versions: readonly string[]
+): string[] {
+	return versions.filter(
+		(version) =>
+			!covers(version, bounds) &&
+			intervals.some((interval) => inInterval(version, interval, npmScheme))
+	);
+}
+

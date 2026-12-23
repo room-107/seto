@@ -32,6 +32,7 @@ function pickSupportedVersions(data: PackageData): VersionEntry[] {
 function pickVersions(data: PackageData): VersionEntry[] {
 	if (data.ecosystem === 'db') return pickSupportedVersions(data);
 	const stable = data.versions.filter((entry) => !entry.prerelease);
+	if (!stable.length) return [];
 	const mostAffected = stable.reduce((top, entry) =>
 		entry.vulns.length > top.vulns.length ? entry : top
 	);

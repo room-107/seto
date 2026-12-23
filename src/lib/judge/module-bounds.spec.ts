@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covers, restrict, type Bounds } from './module-bounds.ts';
+import { covers, incompatibleOnly, restrict, strandedIn, type Bounds } from './module-bounds.ts';
 
 const base: Bounds = { exclude: [['2.0.0', '3.0.0']] };
 const v4: Bounds = { from: '4.0.0', before: '5.0.0', exclude: [] };
@@ -36,3 +36,22 @@ describe('covers', () => {
 		expect(covers('5.0.0', v4)).toBe(false);
 	});
 });
+
+describe('+incompatible로만 올라온 버전', () => {
+	it('같은 번호가 /vN 경로에 없는 것만 고른다', () => {
+		expect(
+			incompatibleOnly(
+				['v2.1.0', 'v3.0.0+incompatible', 'v3.1.0+incompatible', 'v4.0.4+incompatible'],
+				['v3.2.0', 'v4.0.4']
+			)
+		).toEqual(['v3.0.0+incompatible', 'v3.1.0+incompatible']);
+	});
+
+	it('기본 경로의 범위가 잘려 나간 메이저에서도 그 버전에는 해당한다 (archiver)', () => {
+		const bounds: Bounds = { exclude: [['3.0.0', '4.0.0']] };
+		const range = [{ introduced: '3.0.0', fixed: '3.3.2' }];
+		expect(restrict(range[0], bounds)).toEqual([]);
+		expect(strandedIn(range, bounds, ['2.1.0', '3.1.0', '3.4.0'])).toEqual(['3.1.0']);
+	});
+});
+
