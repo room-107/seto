@@ -1,0 +1,59 @@
+version: 2
+
+updates:
+  # pnpm 잠금 파일도 npm 생태계로 다룬다.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    # 앞에 적은 그룹이 먼저 가져간다. 버전을 맞춰야 하는 묶음은 major도 함께 올린다.
+    groups:
+      storybook:
+        patterns:
+          - storybook
+          - '@storybook/*'
+      svelte:
+        patterns:
+          - svelte
+          - svelte-check
+          - '@sveltejs/*'
+          - vite
+      vitest:
+        patterns:
+          - vitest
+          - '@vitest/*'
+      playwright:
+        patterns:
+          - playwright
+          - '@playwright/test'
+      # 나머지는 minor, patch만 묶고 major는 하나씩 받는다.
+      others:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch

@@ -30,3 +30,8 @@ __screenshots__
 
 # 번역 작업 파일(묶음 입력과 결과). 확정된 번역만 따로 커밋한다.
 /.cache
+
+# 저장소에 올리지 않는 로컬 문서와 작업 지침
+/docs/
+/AGENTS.md
+/CLAUDE.md
