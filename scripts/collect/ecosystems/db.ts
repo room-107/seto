@@ -1,4 +1,5 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
+import { inInterval } from '#lib/judge/affected.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
 import {
 	addOmittedLines,
@@ -7,6 +8,7 @@ import {
 	readDotnetAffected
 } from '#lib/judge/dotnet.ts';
 import { supportedOn, type Lifecycle } from '#lib/judge/lifecycle.ts';
+import { redisRanges } from '#lib/judge/redis-ranges.ts';
 import { introducedIn, startingAt } from '#lib/judge/rustsec.ts';
 import { isOpenjdkAffected } from '#lib/judge/openjdk.ts';
 import { toLineIntervals } from '#lib/judge/runs.ts';
@@ -29,9 +31,11 @@ import {
 } from '../cve-list.ts';
 import { loadDotnetAnnouncements, type Advisory } from '../dotnet-announcements.ts';
 import { requestJson } from '../http.ts';
+import { loadMariaDbAdvisories, MARIADB_CVES, mariaDbAffected } from '../mariadb-advisories.ts';
 import { isNodeAffected, loadNodeCore } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { loadOpenjdkAdvisories, openjdkAdvisoryUrl } from '../openjdk.ts';
+import { listOracleReleases, loadOracleDatabaseAdvisories, oracleDatabaseRanges } from '../oracle-database.ts';
 import { pickReferences } from '../references.ts';
 import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { loadRustsecAdvisories } from '../rustsec.ts';
@@ -190,22 +194,32 @@ function namedRanges(
 ): Ranges | { reason: 'other-product' | 'no-versions' } {
 	const affected = record.containers.cna.affected ?? [];
 	const names = source.products.map((product) => product.toLowerCase());
+	const otherVendor = (vendor: string | undefined) =>
+		source.otherVendors?.includes((vendor ?? '').trim().toLowerCase());
 	const entries = affected.filter((entry) =>
-		names.includes((entry.product ?? '').trim().toLowerCase())
+		names.includes((entry.product ?? '').trim().toLowerCase()) && !otherVendor(entry.vendor)
 	);
 	const isOtherProduct = affected.some((entry) =>
+		otherVendor(entry.vendor) ||
 		source.otherProducts?.includes((entry.product ?? '').trim().toLowerCase())
 	);
 	if (!entries.length && isOtherProduct) return { reason: 'other-product' };
 	const intervals = entries.flatMap(
-		(entry) => toCveIntervals(entry.versions ?? [], scheme).intervals
+		(entry) =>
+			toCveIntervals(entry.versions ?? [], scheme, {
+				boundOpenToSeries: source.rangePolicy === 'series'
+			}).intervals
 	);
+	const analysed = nvdRanges(nvd, source, scheme);
+	if (source.rangePolicy === 'redis' && analysed.intervals.length) {
+		return { intervals: redisRanges(intervals, analysed.intervals), exact: [], fromVendor: false };
+	}
 	if (intervals.length) {
 		// 제조사가 평가하지 않은 옛 계열(공개 당시 지원이 끝난 계열)만 NVD의 분석 범위로 채운다.
 		const assessed = supportedOn(lifecycle, record.cveMetadata.datePublished?.slice(0, 10) ?? '');
 		const older = supplementBelow(
 			intervals,
-			nvdRanges(nvd, source, scheme).intervals,
+			analysed.intervals,
 			scheme,
 			assessed
 		);
@@ -213,7 +227,6 @@ function namedRanges(
 	}
 	// 기록에 제조사 값이 없으면 제조사가 저장소에 올린 보안 공지의 범위를 쓴다.
 	if (advised?.intervals.length) return { intervals: advised.intervals, exact: [], fromVendor: true };
-	const analysed = nvdRanges(nvd, source, scheme);
 	const started = startingAt(analysed.intervals, introduced, scheme);
 	if (!started.length && !analysed.exact.length) {
 		return { reason: entries.length || nvd?.configurations?.length ? 'no-versions' : 'other-product' };
@@ -385,6 +398,25 @@ async function feedItems(
 				isOpenjdkAffected({ version, released: released.get(version) ?? '' }, entry)
 		}));
 	}
+	if (source.feed === 'mariadb') {
+		return (await loadMariaDbAdvisories()).map((advisory) => ({
+			id: advisory.id,
+			score: advisory.score,
+			date: advisory.date,
+			url: MARIADB_CVES,
+			affects: (version) => mariaDbAffected(version, advisory, scheme)
+		}));
+	}
+	if (source.feed === 'oracle-database') {
+		return (await loadOracleDatabaseAdvisories()).map(({ id, url, versions }) => {
+			const ranges = oracleDatabaseRanges(versions, scheme);
+			return {
+				id,
+				url,
+				affects: (version) => ranges.some((range) => inInterval(version, range, scheme))
+			};
+		});
+	}
 	return (await loadRubyAdvisories()).map((advisory) => ({
 		id: advisory.id,
 		aliases: advisory.aliases,
@@ -501,7 +533,9 @@ async function endOfLife(name: string): Promise<Lifecycle> {
 export const db: Ecosystem = {
 	scheme: schemeOf,
 	async listReleases(name) {
-		const product = sourceOf(name).releases;
+		const source = sourceOf(name);
+		if (source.feed === 'oracle-database') return listOracleReleases();
+		const product = source.releases;
 		const data = await requestJson<ReleaseData>(
 			`https://raw.githubusercontent.com/endoflife-date/release-data/main/releases/${product}.json`
 		);

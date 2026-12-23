@@ -6,9 +6,13 @@ import { pep440Scheme } from '#lib/versions/pep440.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { fetchRecord } from './cve-list.ts';
 import { githubHeaders, request, requestJson } from './http.ts';
+import { loadMariaDbAdvisories } from './mariadb-advisories.ts';
+import { mysqlAffected } from './mysql-advisories.ts';
 import { searchNvd } from './nvd.ts';
 import { isNodeAffected, loadNodeCore } from './node-core.ts';
+import { loadOracleDatabaseAdvisories, oracleDatabaseRanges } from './oracle-database.ts';
 import { loadOracleJava } from './oracle-java.ts';
+import { affectedBeforeRedisFix, loadRedisFixes } from './redis-advisories.ts';
 import { isRubyAffected, loadRubyAdvisories } from './ruby-advisories.ts';
 import { loadRustsecAdvisories } from './rustsec.ts';
 
@@ -67,51 +71,29 @@ const nginx: Reader = async (version, scheme) => {
 	return affected;
 };
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const CPU_FIRST_YEAR = new Date().getFullYear() - 2;
-let cpuRows: Promise<{ id: string; versions: string }[]> | undefined;
+let redisIds: Set<string> | undefined;
 
-/**
- * Oracle 보안 공지(Critical Patch Update)의 MySQL 표.
- * 마지막 칸이 `MySQL Server: 8.4.0-8.4.12, 9.7.0-9.7.3; MySQL Cluster: ...` 또는 `8.0.42 and prior` 꼴이다.
- */
-async function loadCpuRows() {
-	const pages: string[] = [];
-	for (let year = CPU_FIRST_YEAR; year <= new Date().getFullYear(); year++) {
-		// 분기 공지(1, 4, 7, 10월)는 cpu, 그 사이 달의 공지는 cspu로 시작한다. 없는 달은 건너뛴다.
-		MONTHS.forEach((month, index) => pages.push(`${index % 3 === 0 ? 'cpu' : 'cspu'}${month}${year}`));
-	}
-	const htmls = await Promise.all(
-		pages.map((page) => text(`https://www.oracle.com/security-alerts/${page}.html`).catch(() => ''))
-	);
-	if (htmls.every((html) => html === '')) throw new Error('Oracle 보안 공지를 하나도 받지 못했다');
-	return htmls.flatMap((html) =>
-		[...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].flatMap(([, row]) => {
-			const cells = [...row.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(([, cell]) =>
-				plain(cell).trim()
-			);
-			const id = CVE.exec(cells[0] ?? '')?.[0];
-			if (!id || !cells[1]?.includes('MySQL Server')) return [];
-			const last = cells.findLast((cell) => cell !== '') ?? '';
-			const server = /MySQL Server:([^;]*)/.exec(last)?.[1] ?? (last.includes(':') ? '' : last);
-			return [{ id, versions: server }];
-		})
-	);
-}
-
-const mysql: Reader = async (version, scheme) => {
-	cpuRows ??= loadCpuRows();
-	const affected = new Set<string>();
-	for (const { id, versions } of await cpuRows) {
-		const entries = versions
-			.split(',')
-			.map((entry) => ({ version: entry.trim(), status: 'affected' }))
-			.filter((entry) => entry.version);
-		const { intervals } = toCveIntervals(entries, scheme);
-		if (intervals.some((interval) => inInterval(version, interval, scheme))) affected.add(id);
-	}
-	return [...affected];
+const redis: Reader = async (version, scheme) => {
+	const fixes = await loadRedisFixes(scheme);
+	redisIds ??= new Set(fixes.keys());
+	return affectedBeforeRedisFix(fixes, version, scheme);
 };
+
+/** 수집과 같은 공지에서 대상 버전을 직접 판정하여 저장된 범위와 맞춰 본다. */
+const mariadb: Reader = async (version, scheme) =>
+	(await loadMariaDbAdvisories()).flatMap(({ id, fixed }) => {
+		const first = fixed.filter((item) => scheme.line(item) === scheme.line(version))
+			.sort(scheme.compare)[0];
+		return first && scheme.compare(version, first) < 0 ? [id] : [];
+	});
+
+const oracleDatabase: Reader = async (version, scheme) => [
+	...new Set((await loadOracleDatabaseAdvisories()).flatMap(({ id, versions }) =>
+		oracleDatabaseRanges(versions, scheme).some((range) => inInterval(version, range, scheme))
+			? [id]
+			: []
+	))
+];
 
 type GithubAdvisory = {
 	cve_id: string | null;
@@ -335,6 +317,13 @@ export async function isOutsideAdvisoryScope(
 	line: string,
 	scheme: VersionScheme
 ): Promise<boolean> {
+	if (name === 'Redis') {
+		const record = await fetchRecord(id);
+		const products = (record?.containers.cna.affected ?? []).map((entry) => entry.product?.trim().toLowerCase());
+		// 릴리스 노트에는 Redis 서버와 선택 모듈의 수정 사항이 함께 적힌다.
+		return !products.includes('redis') &&
+			products.some((product) => product === 'redisbloom' || product === 'redistimeseries');
+	}
 	if (name !== '.NET') return false;
 	const record = await fetchRecord(id);
 	if (!record || !namesNoRuntimeVersion(record.containers.cna.affected ?? [], line, scheme)) return false;
@@ -350,7 +339,10 @@ const READERS: Record<string, Reader> = {
 	'.NET': dotnet,
 	PostgreSQL: postgresql,
 	nginx,
-	MySQL: mysql,
+	MySQL: mysqlAffected,
+	MariaDB: mariadb,
+	'Oracle Database': oracleDatabase,
+	Redis: redis,
 	PHP: githubRepository('php/php-src'),
 	'Node.js': nodeCore,
 	Ruby: ruby,
@@ -368,6 +360,7 @@ export async function knownVendorIds(name: string): Promise<Set<string> | undefi
 		return new Set((await pythonAdvisories).map(({ id }) => id));
 	}
 	if (name === 'Rust') return rustIds;
+	if (name === 'Redis') return redisIds;
 	// JDK에 같이 든 라이브러리(libpng, Little CMS)의 취약점은 Oracle이 번호를 내지 않아 Oracle 기록에 없다.
 	if (name === 'Java') return new Set((await loadOracleJava()).map(({ id }) => id));
 	if (name === '.NET' && dotnetChannels) {

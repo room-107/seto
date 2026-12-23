@@ -325,6 +325,7 @@ export async function buildPackage(
 					related.flatMap((pkg) => pkg.vulnerabilities.map((vulnerability) => vulnerability.id))
 				).size
 			},
+			...(target.db?.advisoryScope ? { advisoryScope: target.db.advisoryScope } : {}),
 			registryUrl: ecosystem.registryUrl(target.name)
 		}
 	};

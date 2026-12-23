@@ -147,6 +147,10 @@
 		<PackageScope {base} optional={optional.map((pkg) => pkg.name)} hasIndependent={independent.length > 0} />
 	{/if}
 
+	{#if summary.advisoryScope}
+		<Panel variant="notice" tag="div">{m.package.advisoryScope[summary.advisoryScope]}</Panel>
+	{/if}
+
 	<Panel fill>
 		<Toolbar title={m.package.versions} count={data ? visible.length : undefined}>
 			<SearchField label={m.package.search} value={query.q} oninput={(q) => onpatch({ q })} />

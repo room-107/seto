@@ -29,7 +29,11 @@ export class HttpError extends Error {
 }
 
 /** 동시 요청 수를 제한하고, 일시적인 실패(네트워크, 429, 5xx)는 간격을 늘려 가며 다시 시도한다. */
-export async function request(url: string, init: RequestInit = {}): Promise<Response> {
+export async function request(
+	url: string,
+	init: RequestInit = {},
+	{ identify = true } = {}
+): Promise<Response> {
 	return withSlot(async () => {
 		let lastError: unknown;
 		for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -37,7 +41,7 @@ export async function request(url: string, init: RequestInit = {}): Promise<Resp
 			try {
 				const response = await fetch(url, {
 					...init,
-					headers: { 'user-agent': USER_AGENT, ...init.headers },
+					headers: identify ? { 'user-agent': USER_AGENT, ...init.headers } : init.headers,
 					signal: AbortSignal.timeout(60_000)
 				});
 				if (response.ok) return response;

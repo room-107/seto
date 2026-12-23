@@ -1,4 +1,4 @@
-import type { EcosystemId } from '#lib/data/types.ts';
+import type { AdvisoryScope, EcosystemId } from '#lib/data/types.ts';
 import type { LanguageId, RoleId } from '#lib/roles.ts';
 
 /**
@@ -53,14 +53,20 @@ export type DbSource = {
 	announcements?: string;
 	/** 영향 범위의 경계를 시험판(3.14.0a1)으로 적는 제품. 시험판 표시를 떼고 읽는다. */
 	prereleaseBounds?: boolean;
+	/** Oracle의 상한만 있는 범위는 같은 계열이다. Redis는 NVD의 분기별 분석 범위도 쓴다. */
+	rangePolicy?: 'series' | 'redis';
+	/** 화면에 표시할 보안 공지 집계 범위. */
+	advisoryScope?: AdvisoryScope;
 	/**
 	 * 영향 범위를 CVE 기록 대신 얻는 곳. Node.js는 CVE 기록에 계열만 적혀 있고, Ruby는 같이 든
 	 * 기본 라이브러리의 취약점이 그 라이브러리 이름으로만 올라 있어서 각자의 취약점 목록을 쓴다.
 	 * Java는 CVE 기록에 계열마다 버전 하나만 적혀 있어서 OpenJDK의 공지를 쓴다.
 	 */
-	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk';
+	feed?: 'nodejs-core' | 'ruby-advisory-db' | 'openjdk' | 'mariadb' | 'oracle-database';
 	/** CVE 기록의 affected에 이 이름이 있고 products는 없으면 다른 제품의 취약점이라 뺀다. */
 	otherProducts?: string[];
+	/** 배포자 이름으로 구별하는 동명 패키지. */
+	otherVendors?: string[];
 	/**
 	 * 제조사가 보안 공지를 올리는 GitHub 저장소. CVE 기록에 제조사 값이 없으면 공지의 범위를 쓴다.
 	 * 패키지 이름이 products에 든 공지만 본다.
@@ -305,16 +311,58 @@ export const targets: Target[] = [
 		name: 'MySQL',
 		slug: 'mysql',
 		role: 'database',
-		excluded:
-			'Oracle 공지는 MySQL에 든 curl, OpenSSL의 CVE도 MySQL 취약점으로 적는데, 그 CVE 기록에는 MySQL이 없어 표에서 빠진다',
 		icon: 'mysql',
 		db: {
 			releases: 'mysql',
 			series: 'minor',
+			rangePolicy: 'series',
+			advisoryScope: 'mysql-server',
 			cpes: ['oracle:mysql', 'mysql:mysql', 'oracle:mysql_server'],
 			cnas: [{ source: 'secalert_us@oracle.com', keyword: 'MySQL Server' }],
 			products: ['MySQL Server', 'MySQL'],
+			otherProducts: [
+				'mysql cluster', 'mysql ndb cluster', 'mysql shell', 'mysql client', 'mysql connectors',
+				'mysql installer', 'curl', 'https://github.com/curl/curl', 'openssl', 'node', 'xstream',
+				'spring framework', 'enterprise manager base platform', 'protobuf', 'dojo', 'nghttp2',
+				'hibernate-validator'
+			],
 			advisoryHost: 'www.oracle.com',
+			advisories: 'https://www.oracle.com/security-alerts/'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'MariaDB',
+		slug: 'mariadb',
+		role: 'database',
+		icon: 'mariadb',
+		db: {
+			releases: 'mariadb',
+			series: 'minor',
+			feed: 'mariadb',
+			advisoryScope: 'mariadb-server',
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'mariadb.com/docs/server/security/cve/',
+			advisories: 'https://mariadb.com/docs/server/security/cve/community-server'
+		}
+	},
+	{
+		ecosystem: 'db',
+		name: 'Oracle Database',
+		slug: 'oracle-database',
+		role: 'database',
+		db: {
+			releases: 'oracle-database',
+			series: 'major',
+			feed: 'oracle-database',
+			advisoryScope: 'oracle-database',
+			verifyAllVersions: true,
+			cpes: [],
+			cnas: [],
+			products: [],
+			advisoryHost: 'www.oracle.com/security-alerts/',
 			advisories: 'https://www.oracle.com/security-alerts/'
 		}
 	},
@@ -323,17 +371,19 @@ export const targets: Target[] = [
 		name: 'Redis',
 		slug: 'redis',
 		role: 'database',
-		excluded:
-			'제조사 공지(GitHub 보안 공지)의 버전 범위가 All, TBD로 적혀 있어 표와 대조할 수 없다',
 		icon: 'redis',
 		db: {
 			releases: 'redis',
 			series: 'minor',
+			rangePolicy: 'redis',
+			advisoryScope: 'redis-server',
 			cpes: ['redis:redis', 'redislabs:redis'],
 			cnas: [{ source: 'security-advisories@github.com', keyword: 'Redis' }],
 			products: ['redis'],
-			advisoryHost: 'github.com',
-			advisories: 'https://github.com/redis/redis/security/advisories'
+			otherProducts: ['langchainjs', 'redisbloom', 'redistimeseries'],
+			otherVendors: ['@langchain'],
+			advisoryHost: 'github.com/redis/redis',
+			advisories: 'https://github.com/redis/redis/releases'
 		}
 	},
 	{

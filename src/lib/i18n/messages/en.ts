@@ -72,6 +72,12 @@ export const en: Messages = {
 		total: 'Vulnerabilities on record',
 		viewOn: (registry) => `View on ${registry}`,
 		vendorAdvisories: 'vendor security advisories',
+		advisoryScope: {
+			'mysql-server': 'Covers MySQL Server itself, excluding bundled third-party libraries and separate products.',
+			'redis-server': 'Covers Redis Server, excluding optional modules such as RedisBloom and RedisTimeSeries.',
+			'mariadb-server': 'Uses the MariaDB Community Server list and counts earlier versions only in release lines with a published fix.',
+			'oracle-database': 'Shows Oracle Database RUs with verified release dates. Covers Database Server advisories from the last three calendar years.'
+		},
 		status: { label: 'Known vulnerabilities', affected: 'Affected', clean: 'Clean' },
 		viewRelated: 'View related packages',
 		scope: {

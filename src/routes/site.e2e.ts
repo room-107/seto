@@ -223,6 +223,22 @@ test.describe('한국어 화면', () => {
 			await expect(page.getByRole('dialog').locator('.row-action').first()).toBeVisible();
 		});
 	}
+
+	for (const { slug, name, scope } of [
+		{ slug: 'mysql', name: 'MySQL', scope: 'MySQL Server 자체만 집계합니다.' },
+		{ slug: 'redis', name: 'Redis', scope: 'Redis 서버만 집계합니다.' },
+		{ slug: 'mariadb', name: 'MariaDB', scope: 'MariaDB Community Server의 공식 목록' },
+		{ slug: 'oracle-database', name: 'Oracle Database', scope: '출시일을 확인한 Oracle Database RU' }
+	]) {
+		test(`${name}: 홈에서 찾아 서버의 집계 범위와 버전을 확인한다`, async ({ page }) => {
+			await page.goto(`/ko?q=${encodeURIComponent(name)}`);
+			await page.getByRole('link', { name, exact: true }).click();
+			await expect(page).toHaveURL(new RegExp(`/ko/${slug}$`));
+			await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+			await expect(page.locator('.panel.notice').filter({ hasText: scope })).toBeVisible();
+			await expect(versionRows(page).first()).toBeVisible();
+		});
+	}
 });
 
 test.describe('지원 종료', () => {
