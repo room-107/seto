@@ -437,6 +437,7 @@
 <LibraryListDialog
 	row={openedLibrary}
 	cve={openedCve}
+	lead={m.check.osv.listLead}
 	onselect={(cve) => (openedCve = cve)}
 	onclose={closeList}
 />

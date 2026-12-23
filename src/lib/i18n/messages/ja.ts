@@ -146,6 +146,8 @@ export const ja: Messages = {
 	dialog: {
 		translation: { note: '機械翻訳', showOriginal: '原文を表示', showTranslated: '翻訳を表示' },
 		listOf: (name) => `${name} の一覧`,
+		loading: '脆弱性を読み込んでいます。',
+		loadFailed: '脆弱性を読み込めませんでした。',
 		known: (count) => `既知の脆弱性${count}件`,
 		registered: (count) => `これまでに登録された脆弱性${count}件`,
 		safe: '推奨バージョン',

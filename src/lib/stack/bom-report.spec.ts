@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackageData, Vulnerability } from '#lib/data/types.ts';
-import { buildBomReport, splitBom } from './bom-report.ts';
+import { buildBomReport, librariesToAsk, splitBom } from './bom-report.ts';
 import type { StackCatalog } from './catalog.ts';
 import { libraryKey, type LibraryCheck } from './libraries.ts';
 
@@ -117,8 +117,14 @@ describe('buildBomReport', () => {
 		);
 		expect(shown(result)).toEqual(['c:* 1 2', 'b:one 1 1', 'a:* 1 0', 'a:old 0 0']);
 		const [row] = result.rows;
-		expect('packages' in row && row.packages?.get('CVE-2')).toBe('c:one, c:two');
+		expect('packages' in row && row.packages?.get('CVE-2')).toEqual(['c:one', 'c:two']);
 	});
+
+	/** 권장 버전을 정하려면 더 물어야 하는 `이름@버전`. */
+	const toAsk = (entries: Record<string, string>, answers: Record<string, LibraryCheck>) =>
+		librariesToAsk(split(entries).libraries, checksOf(answers)).map(
+			({ name, version }) => `${name}@${version}`
+		);
 
 	it('답을 받지 못한 것이 섞이면 취약점이 없다고 적지 않고 확인 못 함에 넣는다', () => {
 		const result = report(
@@ -126,8 +132,11 @@ describe('buildBomReport', () => {
 			{ 'a:one@1': clean, 'a:two@1': { status: 'failed' } }
 		);
 		expect(result.rows).toEqual([]);
-		// b:one은 아직 묻는 중이다.
-		expect(result.unchecked.map(({ name, reason }) => [name, reason])).toEqual([['a:two', 'failed']]);
+		// b:one은 수집한 결과에 없다.
+		expect(result.unchecked.map(({ name, reason }) => [name, reason])).toEqual([
+			['a:two', 'failed'],
+			['b:one', 'failed']
+		]);
 	});
 
 	it('공개되지 않은 아티팩트는 묶음에서 빼고 따로 알린다', () => {
@@ -154,32 +163,28 @@ describe('buildBomReport', () => {
 	it('묶은 아티팩트가 모두 깨끗하다고 확인한 버전만 권한다', () => {
 		const bom = { 'a:one': '1.0', 'a:two': '1.0' };
 		const first = { 'a:one@1.0': affected(['CVE-1'], '1.2'), 'a:two@1.0': affected(['CVE-2'], '1.1') };
-		const asked = report(bom, first);
-		expect(asked.rows[0]).not.toHaveProperty('safe');
-		expect(asked.ask).toEqual([{ source: 'maven', name: 'a:two', version: '1.2' }]);
+		expect(report(bom, first).rows[0]).not.toHaveProperty('safe');
+		expect(toAsk(bom, first)).toEqual(['a:two@1.2']);
 
-		expect(report(bom, { ...first, 'a:two@1.2': clean })).toMatchObject({
-			ask: [],
-			rows: [{ safe: '1.2' }]
-		});
+		const settled = { ...first, 'a:two@1.2': clean };
+		expect(toAsk(bom, settled)).toEqual([]);
+		expect(report(bom, settled).rows[0]).toMatchObject({ safe: '1.2' });
 		// 그 버전에 다른 취약점이 있으면 그것을 고친 버전을 이어서 본다.
-		expect(report(bom, { ...first, 'a:two@1.2': affected(['CVE-3'], '2.0') }).ask).toEqual([
-			{ source: 'maven', name: 'a:one', version: '2.0' }
+		expect(toAsk(bom, { ...first, 'a:two@1.2': affected(['CVE-3'], '2.0') })).toEqual([
+			'a:one@2.0'
 		]);
 		expect(
 			report(bom, { ...first, 'a:two@1.2': affected(['CVE-3'], '2.0'), 'a:one@2.0': clean }).rows[0]
 		).toMatchObject({ saferLine: '2.0' });
-		const unknown = report(bom, { ...first, 'a:two@1.2': { status: 'failed' } });
-		expect(unknown.ask).toEqual([]);
-		expect(unknown.rows[0]).not.toHaveProperty('safe');
+		const unknown: Record<string, LibraryCheck> = { ...first, 'a:two@1.2': { status: 'failed' } };
+		expect(toAsk(bom, unknown)).toEqual([]);
+		expect(report(bom, unknown).rows[0]).not.toHaveProperty('safe');
 	});
 
 	it('고친 버전이 없는 취약점이 섞이면 권하지 않는다', () => {
-		const result = report(
-			{ 'a:one': '1.0', 'a:two': '1.0' },
-			{ 'a:one@1.0': affected(['CVE-1'], '1.2'), 'a:two@1.0': affected(['CVE-2']) }
-		);
-		expect(result.ask).toEqual([]);
-		expect(result.rows[0]).not.toHaveProperty('safe');
+		const bom = { 'a:one': '1.0', 'a:two': '1.0' };
+		const answers = { 'a:one@1.0': affected(['CVE-1'], '1.2'), 'a:two@1.0': affected(['CVE-2']) };
+		expect(toAsk(bom, answers)).toEqual([]);
+		expect(report(bom, answers).rows[0]).not.toHaveProperty('safe');
 	});
 });

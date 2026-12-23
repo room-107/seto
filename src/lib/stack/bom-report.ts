@@ -16,7 +16,7 @@ import {
 } from './report.ts';
 
 /**
- * BOM이 정하는 버전들의 취약점. 등록된 제품은 제품 화면의 표로, 나머지는 OSV의 답으로 판정한다.
+ * BOM이 정하는 버전들의 취약점. 등록된 제품은 제품 화면의 표로, 나머지는 수집할 때 받은 OSV의 답으로 판정한다.
  * BOM에는 아티팩트가 천 개 넘게 있어서 그룹과 버전이 같은 것은 한 줄로 묶는다.
  */
 
@@ -76,6 +76,18 @@ const targetOf = (library: Library, checks: LibraryChecks): string | undefined =
 	return check?.status === 'affected' ? (check.safe ?? check.saferLine) : undefined;
 };
 
+/** 그룹과 버전이 같은 것끼리 묶는다. */
+function unitsOf(libraries: Library[]): Map<string, Library[]> {
+	const units = new Map<string, Library[]>();
+	for (const library of libraries) {
+		const unit = unitOf(library);
+		const members = units.get(unit);
+		if (members) members.push(library);
+		else units.set(unit, [library]);
+	}
+	return units;
+}
+
 /**
  * 취약점이 있는 아티팩트들을 함께 옮길 버전. 하나라도 그 버전에서 확인되지 않으면 ask에 적고 권하지 않는다.
  */
@@ -107,6 +119,15 @@ function commonTarget(
 	return none;
 }
 
+/** 함께 옮길 버전을 정하려면 더 물어야 하는 것. 수집할 때 답이 다 모일 때까지 이어서 묻는다. */
+export const librariesToAsk = (libraries: Library[], checks: LibraryChecks): Library[] =>
+	[...unitsOf(libraries).values()].flatMap((members) => {
+		const affected = members.filter(
+			(library) => checks.get(libraryKey(library))?.status === 'affected'
+		);
+		return affected.length ? commonTarget(affected, checks).ask : [];
+	});
+
 /** 한 줄로 묶을 아티팩트들. 하나뿐이면 그 이름을, 여럿이면 `io.netty:*`처럼 적는다. */
 const labelOf = (libraries: Library[]) =>
 	libraries.length === 1 ? libraries[0].name : `${groupOf(libraries[0].name)}:*`;
@@ -136,17 +157,15 @@ function toRow(libraries: Library[], checks: LibraryChecks, target?: string): Li
 		files: [],
 		...(target ? (sameLine ? { safe: target } : { saferLine: target }) : {}),
 		...(libraries.length > 1
-			? { packages: new Map([...found].map(([id, { packages }]) => [id, packages.join(', ')])) }
+			? { packages: new Map([...found].map(([id, { packages }]) => [id, packages])) }
 			: {})
 	};
 }
 
 export type BomReport = {
 	rows: StackRow[];
-	/** 확인하지 못한 아티팩트. 아직 답을 기다리는 것은 넣지 않는다. */
+	/** 확인하지 못한 아티팩트. */
 	unchecked: UnregisteredRow[];
-	/** 권장 버전을 정하려면 더 물어야 하는 것. */
-	ask: Library[];
 };
 
 export function buildBomReport(
@@ -158,23 +177,13 @@ export function buildBomReport(
 	const { rows, unknown } = buildReport(products, data, catalog);
 	/** 같은 번호의 제품 줄이 이미 있는 그룹. 걸린 것이 없으면 줄을 따로 만들지 않는다. */
 	const present = new Set(products.map(({ name, written }) => unitOf({ name, version: written })));
-	const units = new Map<string, Library[]>();
-	for (const library of libraries) {
-		const unit = unitOf(library);
-		const members = units.get(unit);
-		if (members) members.push(library);
-		else units.set(unit, [library]);
-	}
-	const ask: Library[] = [];
 	const statusOf = (library: Library) => checks.get(libraryKey(library))?.status;
-	for (const [unit, members] of units) {
+	for (const [unit, members] of unitsOf(libraries)) {
 		const having = (status: ReturnType<typeof statusOf>) =>
 			members.filter((library) => statusOf(library) === status);
 		const affected = having('affected');
 		if (affected.length) {
-			const target = commonTarget(affected, checks);
-			ask.push(...target.ask);
-			rows.push(toRow(affected, checks, target.version));
+			rows.push(toRow(affected, checks, commonTarget(affected, checks).version));
 			continue;
 		}
 		const clean = having('clean');
@@ -185,7 +194,7 @@ export function buildBomReport(
 
 	const unchecked = libraries.flatMap((library): UnregisteredRow[] => {
 		const status = statusOf(library);
-		if (status !== 'failed' && status !== 'unlisted') return [];
+		if (status === 'affected' || status === 'clean') return [];
 		return [
 			{
 				ids: [library.name],
@@ -194,7 +203,7 @@ export function buildBomReport(
 				written: library.version,
 				files: [],
 				library,
-				reason: status === 'failed' ? 'failed' : 'unpublished'
+				reason: status === 'unlisted' ? 'unpublished' : 'failed'
 			}
 		];
 	});
@@ -212,7 +221,6 @@ export function buildBomReport(
 				})
 			),
 			...unchecked
-		],
-		ask
+		]
 	};
 }

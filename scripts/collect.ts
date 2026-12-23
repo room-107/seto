@@ -9,9 +9,12 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BrandIconData, PackageData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
 import { FEED_RECORDS_FILE, updateRecords, type FeedRecords } from '#lib/feed/records.ts';
-import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
+import { readLockstep } from '#lib/server/site-index.ts';
+import { buildCatalog } from '#lib/server/stack-catalog.ts';
+import { findDuplicateSlugs, findFileLikeSlugs, slugOf, targets, type Target } from '../seto.config.ts';
+import { createOsvAsk, updateBomChecks } from './collect/bom-checks.ts';
 import { updateBoms } from './collect/bom-files.ts';
-import { buildPackage, described, type SharedSources } from './collect/build-package.ts';
+import { buildPackage, described, enrich, type SharedSources } from './collect/build-package.ts';
 import { loadCweNames } from './collect/cwe.ts';
 import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
 import { loadPom } from './collect/ecosystems/maven.ts';
@@ -68,12 +71,15 @@ async function collect(target: Target, sources: SharedSources) {
 	return built.summary;
 }
 
+const bomWarning = (slug: string) => (text: string) =>
+	console.warn(`::warning::${slug} BOM: ${text}`);
+
 /** 새로 나온 정식 버전의 BOM만 받아 푼다. 실패해도 지난 결과를 그대로 두고 알리기만 한다. */
 async function collectBoms(bom: string, { slug, versions }: PackageData) {
 	const [group, artifact] = bom.split(':');
+	const warn = bomWarning(slug);
 	const resolve = createBomResolver(loadPom);
 	const stable = versions.filter(({ prerelease }) => !prerelease).map(({ version }) => version);
-	const warn = (text: string) => console.warn(`::warning::${slug} BOM: ${text}`);
 	try {
 		const { added, failed, incomplete } = await updateBoms(
 			path.join(DATA_DIR, 'boms', slug),
@@ -90,6 +96,33 @@ async function collectBoms(bom: string, { slug, versions }: PackageData) {
 		for (const [version, count] of incomplete) warn(`${version}에서 의존성 ${count}개의 버전을 풀지 못해 뺐다`);
 	} catch (error) {
 		warn(error instanceof Error ? error.message : String(error));
+	}
+}
+
+/**
+ * BOM에 나온 것 가운데 등록되지 않은 아티팩트를 OSV에서 확인한다. 무엇이 등록됐는지는 다른 대상의 수집이
+ * 모두 끝나야 알 수 있다. 빌드가 만드는 이름표(stack.json)와 같은 자료로 나눈다.
+ */
+async function checkBoms(slugs: string[], packages: PackageSummary[], sources: SharedSources) {
+	const catalog = buildCatalog(targets, packages, {}, await readLockstep(packages));
+	const ask = await createOsvAsk();
+	for (const slug of slugs) {
+		const warn = bomWarning(slug);
+		const started = Date.now();
+		try {
+			const { checked, kept, failed } = await updateBomChecks(
+				path.join(DATA_DIR, 'boms', slug),
+				catalog,
+				(found) => ({ ...enrich(found, sources), epss: sources.epss.get(found.id) }),
+				ask
+			);
+			const seconds = Math.round((Date.now() - started) / 1000);
+			console.log(`${slug} BOM: 의존성 버전 ${checked}개를 OSV에서 확인(${seconds}초)`);
+			if (kept) warn(`답을 받지 못한 의존성 버전 ${kept}개는 지난 결과를 유지했다`);
+			if (failed) warn(`의존성 버전 ${failed}개는 확인하지 못했다`);
+		} catch (error) {
+			warn(error instanceof Error ? error.message : String(error));
+		}
 	}
 }
 
@@ -173,6 +206,10 @@ await writeFile(
 		)
 	)
 );
+
+// 새 취약점은 옛 버전의 의존성에도 생기므로 매번 전부 다시 묻는다.
+const withBom = targets.filter((target) => target.bom && (!only || only.has(keyOf(target))));
+if (withBom.length) await checkBoms(withBom.map(slugOf), packages, sources);
 
 // 원문이 바뀐 항목의 옛 번역이 화면에 남지 않게, 화면용 번역 파일을 지금 데이터에 맞춰 다시 만든다.
 for (const { language, translated, total } of await buildTranslatedFiles()) {

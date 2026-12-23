@@ -153,6 +153,8 @@ export const en: Messages = {
 	dialog: {
 		translation: { note: 'Machine translation', showOriginal: 'Show original', showTranslated: 'Show translation' },
 		listOf: (name) => `${name} list`,
+		loading: 'Loading the vulnerability.',
+		loadFailed: 'Could not load the vulnerability.',
 		known: (count) => `${count} known ${plural(count, 'vulnerability', 'vulnerabilities')}`,
 		registered: (count) => `${count} ${plural(count, 'vulnerability', 'vulnerabilities')} on record`,
 		safe: 'Recommended version',

@@ -84,7 +84,7 @@ async function loadVulnerabilities(
 }
 
 /** 출처가 주지 않는 정보를 붙인다. 실제 공격 목록(KEV)은 CVE 번호로, 약점 이름은 CWE 번호로 찾는다. */
-function enrich(vulnerability: Vulnerability, sources: SharedSources): Vulnerability {
+export function enrich(vulnerability: Vulnerability, sources: SharedSources): Vulnerability {
 	const kev = vulnerability.id.startsWith('CVE-') ? sources.kev.get(vulnerability.id) : undefined;
 	return {
 		...vulnerability,

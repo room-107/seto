@@ -148,6 +148,8 @@ export const ko = {
 	dialog: {
 		translation: { note: '기계 번역', showOriginal: '원문 보기', showTranslated: '번역 보기' },
 		listOf: (name: string) => `${name} 목록`,
+		loading: '취약점을 불러오는 중입니다.',
+		loadFailed: '취약점을 불러오지 못했습니다.',
 		known: (count: number) => `알려진 취약점 ${count}건`,
 		registered: (count: number) => `지금까지 등록된 취약점 ${count}건`,
 		safe: '권장 버전',

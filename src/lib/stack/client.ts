@@ -1,7 +1,13 @@
 import { asset, resolve } from '$app/paths';
-import type { PackageData } from '#lib/data/types.ts';
+import type { PackageData, Vulnerability } from '#lib/data/types.ts';
 import { TRANSLATED_LOCALES, type Locale } from '#lib/i18n/locales.ts';
 import type { TranslatedTexts } from '#lib/view/localize.ts';
+import {
+	readBomChecks,
+	type BomChecksFile,
+	type BomDetails,
+	type BomVulnerabilities
+} from './bom-checks.ts';
 import { bomLine, readBom, type BomContents, type BomFile } from './bom.ts';
 import type { StackCatalog } from './catalog.ts';
 import { libraryKey, type Library, type LibraryCheck, type LibraryChecks } from './libraries.ts';
@@ -75,10 +81,36 @@ export function createStackClient(locale: Locale) {
 	}
 
 	const bomFile = memoize((path) => getJson<BomFile>(urlOf(path)));
+	const bomChecksFile = memoize((path) => getJson<BomChecksFile>(urlOf(path)));
+	const bomVulnerabilities = memoize((slug) =>
+		getJson<BomVulnerabilities>(urlOf(`boms/${slug}/checks/vulnerabilities.json`))
+	);
+	const bomDetails = memoize((path) => getJson<BomDetails>(urlOf(path)));
 
 	/** 그 버전의 BOM이 정하는 의존성. 아직 수집하지 않은 버전이면 undefined다. */
 	const bom = async (slug: string, version: string): Promise<BomContents | undefined> =>
 		readBom(await bomFile(`boms/${slug}/${bomLine(version)}.json`), version);
+
+	/** 그 버전이 든 계열의 의존성을 수집할 때 OSV에서 확인한 결과. */
+	const bomChecks = async (slug: string, version: string): Promise<LibraryChecks> => {
+		const [file, vulnerabilities] = await Promise.all([
+			bomChecksFile(`boms/${slug}/checks/${bomLine(version)}.json`),
+			bomVulnerabilities(slug)
+		]);
+		return readBomChecks(file, vulnerabilities);
+	};
+
+	/** 목록에 있는 취약점에 상세 글을 붙인다. name은 걸린 아티팩트다. */
+	const bomVulnerability = async (
+		slug: string,
+		name: string,
+		vulnerability: Vulnerability
+	): Promise<Vulnerability> => {
+		const details = await bomDetails(`boms/${slug}/checks/details/${name.split(':')[0]}.json`);
+		const detail = details[name]?.[vulnerability.id];
+		if (!detail) throw new Error(`${name} ${vulnerability.id}`);
+		return { ...vulnerability, ...detail };
+	};
 
 	const bootBom = (version: string) => bom(BOOT_SLUG, version);
 
@@ -93,5 +125,15 @@ export function createStackClient(locale: Locale) {
 		}
 	}
 
-	return { catalog: readCatalog, product, products, texts, bom, bootBom, libraries };
+	return {
+		catalog: readCatalog,
+		product,
+		products,
+		texts,
+		bom,
+		bomChecks,
+		bomVulnerability,
+		bootBom,
+		libraries
+	};
 }

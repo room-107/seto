@@ -5,7 +5,7 @@ import type { StackItem } from './items.ts';
 import { parseRange, writtenFloor } from './ranges.ts';
 import type { StackSource } from './types.ts';
 
-/** 등록되지 않아 OSV에 직접 물어보는 라이브러리. 화면은 여기까지만 알고, 묻는 일은 osv.ts가 한다. */
+/** 등록되지 않아 OSV에 물어보는 라이브러리. 화면은 여기까지만 알고, 묻는 일은 osv.ts가 한다. */
 
 export type LibrarySource = Exclude<StackSource, 'docker' | 'runtime'>;
 
@@ -51,17 +51,15 @@ export function libraryOf({ slug, source, name, pin, written }: StackItem): Libr
 export const allowSending = (items: StackItem[]): StackItem[] =>
 	items.map((item) => (libraryOf(item) ? { ...item, send: true } : item));
 
-/** 아직 결과가 없거나 실패한 라이브러리. 겹치는 것은 한 번만 넣는다. */
-export function withoutResult(libraries: Library[], checks: LibraryChecks): Library[] {
-	const found = new Map(libraries.map((library) => [libraryKey(library), library]));
+/** 보내도 되는 것 가운데 아직 결과가 없거나 실패한 라이브러리. 겹치는 것은 한 번만 넣는다. */
+export function librariesToCheck(items: StackItem[], checks: LibraryChecks): Library[] {
+	const found = new Map(
+		items
+			.filter(({ send }) => send)
+			.flatMap((item) => libraryOf(item) ?? [])
+			.map((library) => [libraryKey(library), library])
+	);
 	return [...found].flatMap(([key, library]) =>
 		(checks.get(key)?.status ?? 'failed') === 'failed' ? [library] : []
 	);
 }
-
-/** 보내도 되는 것 가운데 아직 결과가 없거나 실패한 라이브러리. */
-export const librariesToCheck = (items: StackItem[], checks: LibraryChecks): Library[] =>
-	withoutResult(
-		items.filter(({ send }) => send).flatMap((item) => libraryOf(item) ?? []),
-		checks
-	);
