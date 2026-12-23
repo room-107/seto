@@ -1,24 +1,29 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
 import { supportedOn, type Lifecycle } from '#lib/judge/lifecycle.ts';
+import { isOpenjdkAffected } from '#lib/judge/openjdk.ts';
 import { toLineIntervals } from '#lib/judge/runs.ts';
 import { supplementBelow } from '#lib/judge/supplement.ts';
 import { dottedScheme } from '#lib/versions/dotted.ts';
+import { jdkScheme } from '#lib/versions/jdk.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets, type DbSource } from '../../../seto.config.ts';
-import type { Ecosystem } from '../ecosystem.ts';
+import { ADOPTOPENJDK_RELEASES } from '../adoptopenjdk.ts';
+import type { Ecosystem, Release } from '../ecosystem.ts';
 import {
 	CVSS_SEVERITIES,
 	fetchRecord,
 	pickMetric,
 	recordMetrics,
 	weaknessesOf,
+	type CveContainer,
 	type CveRecord,
 	type CvssMetric
 } from '../cve-list.ts';
 import { requestJson } from '../http.ts';
 import { isNodeAffected, loadNodeCore } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
+import { loadOpenjdkAdvisories, openjdkAdvisoryUrl } from '../openjdk.ts';
 import { pickReferences } from '../references.ts';
 import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { excerpt, firstSentence } from '../text.ts';
@@ -29,7 +34,7 @@ import { knownVendorIds, queryVendorAdvisories } from '../vendor-advisories.ts';
  * 제조사가 적은 값을 쓴다. 제조사 값이 없는 옛 기록만 NVD의 분석 범위로 채운다.
  */
 
-const SERIES: Record<DbSource['series'], (parts: number[]) => string> = {
+const SERIES: Record<Exclude<DbSource['series'], 'jdk'>, (parts: number[]) => string> = {
 	major: ([major]) => String(major),
 	minor: ([major, minor = 0]) => `${major}.${minor}`,
 	postgresql: ([major, minor = 0]) => (major >= 10 ? String(major) : `${major}.${minor}`),
@@ -44,6 +49,7 @@ function sourceOf(name: string): DbSource {
 
 function schemeOf(name: string): VersionScheme {
 	const source = sourceOf(name);
+	if (source.series === 'jdk') return jdkScheme;
 	return dottedScheme(SERIES[source.series], { stripPrerelease: source.prereleaseBounds });
 }
 
@@ -96,6 +102,12 @@ function nvdRanges(
 	return { intervals, exact: [...new Set(exact)] };
 }
 
+/** CVE 기록의 제목과 설명. 제목이 없으면 설명의 첫 문장을 제목으로 쓴다. */
+function describe(id: string, cna: CveContainer | undefined): { title: string; description?: string } {
+	const description = cna?.descriptions?.find((item) => item.lang.startsWith('en'))?.value.trim();
+	return { title: cna?.title?.trim() || (description ? firstSentence(description) : id), description };
+}
+
 type Built = { vulnerability?: Vulnerability; reason?: 'rejected' | 'other-product' | 'no-versions' };
 
 function build(
@@ -133,7 +145,7 @@ function build(
 		}
 	}
 	const metric = pickMetric([...recordMetrics(record), ...nvdMetrics(nvd)]);
-	const description = cna.descriptions?.find((item) => item.lang.startsWith('en'))?.value.trim();
+	const { title, description } = describe(id, cna);
 	const advisory = (cna.references ?? []).find((reference) => {
 		try {
 			return new URL(reference.url).host === source.advisoryHost;
@@ -147,7 +159,7 @@ function build(
 			id,
 			sourceId: id,
 			aliases: [],
-			title: cna.title?.trim() || (description ? firstSentence(description) : id),
+			title,
 			summary: description ? excerpt(description) : undefined,
 			severity: label && label in CVSS_SEVERITIES ? CVSS_SEVERITIES[label] : 'unknown',
 			cvss: metric
@@ -185,20 +197,30 @@ function severityOfScore(score: number): KnownSeverity {
 	return 'low';
 }
 
-/** 버전마다 영향 여부를 알려 주는 목록의 한 항목. Node.js와 Ruby가 이런 목록을 낸다. */
+/**
+ * 버전마다 영향 여부를 알려 주는 목록의 한 항목. Node.js와 Ruby, OpenJDK가 이런 목록을 낸다.
+ * 제목과 설명이 없는 목록(OpenJDK)은 CVE 기록에서 얻는다.
+ */
 type FeedItem = {
 	id: string;
 	aliases?: string[];
-	title: string;
+	title?: string;
 	description?: string;
 	severity?: string;
 	score?: number;
+	/** 목록이 적은 CVSS. CVE 기록에 CVSS가 없을 때만 쓴다. */
+	cvss?: Vulnerability['cvss'];
 	date?: string;
 	url?: string;
 	affects: (version: string) => boolean;
 };
 
-async function feedItems(source: DbSource, scheme: VersionScheme, name: string): Promise<FeedItem[]> {
+async function feedItems(
+	source: DbSource,
+	scheme: VersionScheme,
+	name: string,
+	releases: Release[]
+): Promise<FeedItem[]> {
 	if (source.feed === 'nodejs-core') {
 		const entries = await loadNodeCore();
 		const unnumbered = entries.filter((entry) => !entry.cve?.length).length;
@@ -213,6 +235,18 @@ async function feedItems(source: DbSource, scheme: VersionScheme, name: string):
 				affects: (version: string) => isNodeAffected(version, entry)
 			}))
 		);
+	}
+	if (source.feed === 'openjdk') {
+		const released = new Map(releases.map((release) => [release.version, release.released]));
+		return (await loadOpenjdkAdvisories()).map((entry) => ({
+			id: entry.id,
+			score: entry.cvss?.score,
+			cvss: entry.cvss,
+			date: entry.date,
+			url: openjdkAdvisoryUrl(entry.date),
+			affects: (version: string) =>
+				isOpenjdkAffected({ version, released: released.get(version) ?? '' }, entry)
+		}));
 	}
 	return (await loadRubyAdvisories()).map((advisory) => ({
 		id: advisory.id,
@@ -237,14 +271,17 @@ async function loadFromFeed(
 	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
 ): Promise<Vulnerability[]> {
 	const releases = (await db.listReleases(name)).releases
-		.map((release) => scheme.normalize(release.version))
-		.filter((version) => version !== undefined)
-		.sort(scheme.compare)
-		.map((version) => ({ version, line: scheme.line(version) }));
+		.map((release) => ({ ...release, version: scheme.normalize(release.version) }))
+		.filter((release): release is Release => release.version !== undefined)
+		.sort((a, b) => scheme.compare(a.version, b.version));
 	const byId = new Map<string, { item: FeedItem; intervals: Interval[] }>();
-	for (const item of await feedItems(source, scheme, name)) {
+	for (const item of await feedItems(source, scheme, name, releases)) {
 		const intervals = toLineIntervals(
-			releases.map((release) => ({ ...release, affected: item.affects(release.version) }))
+			releases.map(({ version }) => ({
+				version,
+				line: scheme.line(version),
+				affected: item.affects(version)
+			}))
 		);
 		const known = byId.get(item.id);
 		if (known) known.intervals.push(...intervals);
@@ -257,13 +294,15 @@ async function loadFromFeed(
 			const record = isCve ? await fetchRecord(item.id) : undefined;
 			const metric = record ? pickMetric(recordMetrics(record)) : undefined;
 			const score = metric?.baseScore ?? item.score;
+			const text = describe(item.id, record?.containers.cna);
+			const summary = item.description ?? (item.title ? undefined : text.description);
 			const label = metric?.baseSeverity?.toUpperCase();
 			return {
 				id: item.id,
 				sourceId: item.id,
 				aliases: item.aliases ?? [],
-				title: item.title,
-				summary: item.description ? excerpt(item.description) : undefined,
+				title: item.title ?? text.title,
+				summary: summary ? excerpt(summary) : undefined,
 				severity:
 					FEED_SEVERITIES[item.severity?.toLowerCase() ?? ''] ??
 					(label && label in CVSS_SEVERITIES
@@ -273,7 +312,7 @@ async function loadFromFeed(
 							: 'unknown'),
 				cvss: metric
 					? { score: metric.baseScore, version: metric.version, vector: metric.vectorString }
-					: undefined,
+					: item.cvss,
 				epss: epss.get(item.id),
 				published: record?.cveMetadata.datePublished?.slice(0, 10) ?? item.date ?? '',
 				modified: record?.cveMetadata.dateUpdated?.slice(0, 10),
@@ -305,24 +344,38 @@ type ReleaseData = { versions: Record<string, { name: string; date: string }> };
 /** endoflife.date의 계열 목록. eol은 종료일이거나, 날짜 없이 끝났는지만 적은 참·거짓이다. */
 type Cycle = { cycle: string | number; eol: string | boolean };
 
+/** endoflife.date의 목록이 시작되기 전에 다른 이름으로 나온 버전. */
+const EARLIER_RELEASES: Record<string, Release[]> = { 'eclipse-temurin': ADOPTOPENJDK_RELEASES };
+
 async function endOfLife(name: string): Promise<Lifecycle> {
 	const cycles = await requestJson<Cycle[]>(
 		`https://endoflife.date/api/${sourceOf(name).releases}.json`
 	);
-	return Object.fromEntries(cycles.map(({ cycle, eol }) => [String(cycle), eol]));
+	// 이전 이름으로만 나오고 이어지지 않은 계열(JDK 9, 10, 12~15)은 지원이 끝났다.
+	const ended = (EARLIER_RELEASES[sourceOf(name).releases] ?? []).map(
+		({ version }) => [schemeOf(name).line(version), true] as const
+	);
+	return Object.fromEntries([
+		...ended,
+		...cycles.map(({ cycle, eol }) => [String(cycle), eol] as const)
+	]);
 }
 
 export const db: Ecosystem = {
 	scheme: schemeOf,
 	async listReleases(name) {
+		const product = sourceOf(name).releases;
 		const data = await requestJson<ReleaseData>(
-			`https://raw.githubusercontent.com/endoflife-date/release-data/main/releases/${sourceOf(name).releases}.json`
+			`https://raw.githubusercontent.com/endoflife-date/release-data/main/releases/${product}.json`
 		);
 		return {
-			releases: Object.values(data.versions).map((version) => ({
-				version: version.name,
-				released: version.date
-			}))
+			releases: [
+				...(EARLIER_RELEASES[product] ?? []),
+				...Object.values(data.versions).map((version) => ({
+					version: version.name,
+					released: version.date
+				}))
+			]
 		};
 	},
 	async loadVulnerabilities(name, epss) {

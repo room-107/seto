@@ -1,0 +1,68 @@
+import type { Release } from './ecosystem.ts';
+
+/**
+ * Eclipse Temurin의 이전 이름인 AdoptOpenJDK가 낸 정식 버전(HotSpot).
+ * Temurin의 목록은 2021년 7월부터라 8u202나 11.0.2가 없다. 그 앞을 이 목록으로 채운다.
+ * AdoptOpenJDK는 2021년 7월에 끝나서 더 늘지 않는다. 출처가 배포 파일까지 수백 MB로 답해서
+ * 수집할 때마다 받지 않고 적어 둔다.
+ * 출처: https://github.com/AdoptOpenJDK/openjdk8-binaries/releases (9~16은 숫자만 다르다)
+ */
+export const ADOPTOPENJDK_RELEASES: Release[] = [
+	{ version: '9.0.4+11', released: '2018-08-08' },
+	{ version: '11+28', released: '2018-10-03' },
+	{ version: '9+181', released: '2018-10-07' },
+	{ version: '8u181-b13', released: '2018-10-16' },
+	{ version: '8u192-b12', released: '2018-10-20' },
+	{ version: '11.0.1+13', released: '2018-10-21' },
+	{ version: '8u191-b12', released: '2018-11-08' },
+	{ version: '10.0.2+13.1', released: '2018-11-27' },
+	{ version: '8u202-b08', released: '2019-01-18' },
+	{ version: '11.0.2+7', released: '2019-01-21' },
+	{ version: '11.0.2+9', released: '2019-01-29' },
+	{ version: '12+33', released: '2019-03-22' },
+	{ version: '11.0.3+7', released: '2019-04-18' },
+	{ version: '8u212-b03', released: '2019-04-18' },
+	{ version: '12.0.1+12', released: '2019-04-21' },
+	{ version: '8u212-b04', released: '2019-06-06' },
+	{ version: '8u222-b10', released: '2019-07-17' },
+	{ version: '11.0.4+11', released: '2019-07-18' },
+	{ version: '12.0.2+10', released: '2019-07-18' },
+	{ version: '11.0.4+11.2', released: '2019-08-06' },
+	{ version: '12.0.2+10.2', released: '2019-08-06' },
+	{ version: '11.0.4+11.4', released: '2019-08-23' },
+	{ version: '12.0.2+10.3', released: '2019-09-19' },
+	{ version: '13+33', released: '2019-09-19' },
+	{ version: '11.0.5+10', released: '2019-10-21' },
+	{ version: '8u232-b09', released: '2019-10-21' },
+	{ version: '13.0.1+9', released: '2019-10-26' },
+	{ version: '11.0.6+10', released: '2020-01-15' },
+	{ version: '13.0.2+8', released: '2020-01-20' },
+	{ version: '8u242-b08', released: '2020-01-21' },
+	{ version: '14+36', released: '2020-03-18' },
+	{ version: '11.0.7+10', released: '2020-04-15' },
+	{ version: '11.0.7+10.1', released: '2020-04-17' },
+	{ version: '8u252-b09', released: '2020-04-17' },
+	{ version: '14.0.1+7', released: '2020-04-20' },
+	{ version: '8u252-b09.1', released: '2020-04-22' },
+	{ version: '11.0.7+10.2', released: '2020-04-23' },
+	{ version: '14.0.1+7.1', released: '2020-04-23' },
+	{ version: '11.0.8+10', released: '2020-07-15' },
+	{ version: '14.0.2+12', released: '2020-07-16' },
+	{ version: '8u262-b10', released: '2020-07-16' },
+	{ version: '8u265-b01', released: '2020-07-30' },
+	{ version: '15+36', released: '2020-09-17' },
+	{ version: '11.0.9+11', released: '2020-10-23' },
+	{ version: '15.0.1+9', released: '2020-10-23' },
+	{ version: '8u272-b10', released: '2020-10-23' },
+	{ version: '11.0.9+11.1', released: '2020-10-25' },
+	{ version: '8u275-b01', released: '2020-11-11' },
+	{ version: '11.0.9.1+1', released: '2020-11-12' },
+	{ version: '15.0.1+9.1', released: '2020-12-01' },
+	{ version: '8u282-b08', released: '2021-01-21' },
+	{ version: '11.0.10+9', released: '2021-01-22' },
+	{ version: '15.0.2+7', released: '2021-01-22' },
+	{ version: '16+36', released: '2021-03-16' },
+	{ version: '11.0.11+9', released: '2021-04-21' },
+	{ version: '8u292-b10', released: '2021-04-21' },
+	{ version: '16.0.1+9', released: '2021-04-23' }
+];
