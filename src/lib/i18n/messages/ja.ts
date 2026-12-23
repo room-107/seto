@@ -275,12 +275,11 @@ export const ja: Messages = {
 		description: (name) => `${name} に新しく登録された脆弱性です。`,
 		baseOnly: 'オプションモジュールと関連パッケージの脆弱性は含みません。',
 		heading: (name) => `${name} の新しい脆弱性を購読`,
-		lead: '新しい脆弱性が登録されるとRSSでお知らせします。ログインは不要で、1日1回更新します。',
+		lead: '新しい脆弱性が登録されるとRSSでお知らせします。',
 		address: 'RSSリーダーに登録するアドレス',
 		slack: 'Slackチャンネルに貼り付けるコマンド',
 		copy: 'コピー',
-		copied: 'コピーしました',
-		view: 'フィードを開く'
+		copied: 'コピーしました'
 	},
 	range: {
 		from: (version) => `${version} 以上`,

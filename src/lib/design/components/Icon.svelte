@@ -11,6 +11,11 @@
 		arrowRight: { size: 16, stroke: 1.6, paths: ['M3 8h10', 'm9 4 4 4-4 4'] },
 		caret: { size: 16, stroke: 1.6, paths: ['m4 6 4 4 4-4'] },
 		check: { size: 16, stroke: 1.8, paths: ['m3.5 8.5 3 3 6-6.5'] },
+		compare: {
+			size: 16,
+			stroke: 1.6,
+			paths: ['M3 5.25h10', 'm10.5 2.75 2.5 2.5-2.5 2.5', 'M13 10.75H3', 'm5.5 8.25-2.5 2.5 2.5 2.5']
+		},
 		globe: {
 			size: 16,
 			stroke: 1.5,
@@ -25,6 +30,7 @@
 			stroke: 1.4,
 			paths: ['M1.75 7a5.25 5.25 0 1 0 10.5 0a5.25 5.25 0 1 0-10.5 0', 'M7 6.5v3.25', 'M7 4.4v.01']
 		},
+		list: { size: 16, stroke: 1.6, paths: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5', 'M2.75 4v.01', 'M2.75 8v.01', 'M2.75 12v.01'] },
 		megaphone: {
 			size: 16,
 			stroke: 1.5,

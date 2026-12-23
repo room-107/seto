@@ -292,12 +292,11 @@ export const en: Messages = {
 		description: (name) => `Newly recorded vulnerabilities in ${name}.`,
 		baseOnly: 'Vulnerabilities in optional modules and related packages are not included.',
 		heading: (name) => `Subscribe to new ${name} vulnerabilities`,
-		lead: 'Get new vulnerabilities by RSS as they are recorded. No login needed, updated once a day.',
+		lead: 'Get new vulnerabilities by RSS as they are recorded.',
 		address: 'Address for your RSS reader',
 		slack: 'Command to paste into a Slack channel',
 		copy: 'Copy',
-		copied: 'Copied',
-		view: 'Open feed'
+		copied: 'Copied'
 	},
 	range: {
 		from: (version) => `${version} or later`,

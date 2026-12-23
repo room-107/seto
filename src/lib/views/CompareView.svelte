@@ -27,12 +27,10 @@
 		summary: PackageSummary;
 		data: PackageData;
 		query: PackageQuery;
-		/** 버전 표로 돌아가는 주소. */
-		backHref: string;
 		onpatch: (patch: QueryPatch) => void;
 	};
 
-	let { summary, data, query, backHref, onpatch }: Props = $props();
+	let { summary, data, query, onpatch }: Props = $props();
 
 	const m = useMessages();
 
@@ -192,10 +190,7 @@
 {/snippet}
 
 <Panel>
-	<div class="top">
-		<SectionTitle title={m.compare.open} />
-		<Button variant="text" href={backHref}>{m.compare.back}</Button>
-	</div>
+	<div class="top"><SectionTitle title={m.compare.open} /></div>
 	{#if data.versions.length < 2}
 		<p class="guide">{m.compare.single}</p>
 	{:else}
@@ -322,10 +317,6 @@
 
 <style>
 	.top {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-4);
 		margin-bottom: var(--space-4);
 	}
 

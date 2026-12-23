@@ -44,7 +44,8 @@
 	}
 
 	// 빌드 중에는 쿼리를 읽을 수 없고 버전 목록도 받지 않는다. 미리 만든 화면에는 머리만 들어간다.
-	const query = $derived(readPackageQuery(browser ? page.url.searchParams : NO_PARAMS));
+	const params = $derived(browser ? page.url.searchParams : NO_PARAMS);
+	const query = $derived(readPackageQuery(params));
 	const loading = $derived(browser ? loadPackage(data.dataPath) : undefined);
 
 	const title = $derived(
@@ -54,7 +55,7 @@
 	);
 
 	const hrefOf = (change: QueryPatch) =>
-		`${page.url.pathname}${patchSearch(page.url.searchParams, change)}`;
+		`${page.url.pathname}${patchSearch(params, change)}`;
 
 	function patch(change: QueryPatch) {
 		void goto(hrefOf(change), {

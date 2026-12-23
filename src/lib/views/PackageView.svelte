@@ -10,6 +10,7 @@
 	import {
 		Button,
 		EmptyState,
+		Icon,
 		MultiSelect,
 		PackageLogo,
 		Panel,
@@ -89,22 +90,22 @@
 		)
 	);
 
-	/** 비교 화면. 공유한 주소의 뜻이 데이터가 바뀌어도 그대로이게 권장 버전도 주소에 적는다. */
-	const compareHref = $derived.by(() => {
-		if (!data || data.versions.length < 2) return undefined;
-		const { versions } = data;
-		return (from: string) =>
-			hrefOf({
-				view: 'compare',
-				from,
-				to: recommendedOf(versions.find((entry) => entry.version === from)),
-				at: '',
-				in: '',
-				rel: false,
-				cve: ''
-			});
-	});
+	/** 버튼이 늦게 나타나 옆 버튼을 밀지 않게, 데이터를 받기 전에는 비교할 수 있다고 본다. */
+	const comparable = $derived(!data || data.versions.length > 1);
+
+	/** 비교 화면의 주소. 공유한 주소의 뜻이 데이터가 바뀌어도 그대로이게 권장 버전도 주소에 적는다. */
+	const compareFrom = (from: string) =>
+		hrefOf({
+			view: 'compare',
+			from,
+			to: recommendedOf(data?.versions.find((entry) => entry.version === from)),
+			at: '',
+			in: '',
+			rel: false,
+			cve: ''
+		});
 	const comparing = $derived(query.view === 'compare');
+	const listHref = $derived(hrefOf({ view: undefined, from: '', to: '', rel: false, cve: '' }));
 
 	const rows = $derived(data ? toRows(data) : []);
 	const filtered = $derived(data ? filterRows(rows, data, query) : []);
@@ -136,7 +137,7 @@
 	<Panel>
 		<div class="heading">
 			<PackageLogo {icon} size="lg" />
-			<div>
+			<div class="title">
 				<h1>{summary.name}</h1>
 				<p class="facts">
 					<span>{m.package.latest} <b>{summary.latest}</b></span>
@@ -169,6 +170,15 @@
 					copiedLabel={m.common.copied}
 					{title}
 				/>
+				{#if comparing}
+					<a class="control" href={listHref} aria-label={m.compare.back}>
+						<Icon name="list" /><span class="action-label">{m.compare.back}</span>
+					</a>
+				{:else if comparable}
+					<a class="control" href={compareFrom('')} aria-label={m.compare.open}>
+						<Icon name="compare" /><span class="action-label">{m.compare.open}</span>
+					</a>
+				{/if}
 			</div>
 		</div>
 		{#if !comparing}
@@ -197,7 +207,6 @@
 			{data}
 			{query}
 			{onpatch}
-			backHref={hrefOf({ view: undefined, from: '', to: '', rel: false, cve: '' })}
 		/>
 	{:else}
 		<Panel fill>
@@ -219,7 +228,6 @@
 							Object.fromEntries(showOptions.map(({ value }) => [value, values.includes(value)]))
 						)}
 				/>
-				{#if compareHref}<Button href={compareHref('')}>{m.compare.open}</Button>{/if}
 			</Toolbar>
 			{#if failed}
 				<EmptyState message={m.package.loadFailed}>
@@ -266,7 +274,7 @@
 </main>
 
 {#if data && !comparing}
-	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} {compareHref} />
+	<VulnerabilityDialog {summary} {data} {query} {onpatch} {scoped} compareHref={comparable ? compareFrom : undefined} />
 {/if}
 
 <style>
@@ -281,6 +289,11 @@
 		gap: var(--space-2);
 		margin-left: auto;
 		align-self: flex-start;
+	}
+
+	.actions a {
+		text-decoration: none;
+		color: var(--color-text-secondary);
 	}
 
 	.facts {
@@ -305,9 +318,34 @@
 		color: var(--color-text-muted);
 	}
 
+	/* 좁은 화면에서는 이름 옆이 좁아 설명을 아래 줄에 화면 너비로 둔다. */
 	@media (max-width: 760px) {
 		.heading {
-			align-items: flex-start;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			gap: var(--space-3);
+		}
+
+		.title {
+			display: contents;
+		}
+
+		h1 {
+			overflow-wrap: anywhere;
+		}
+
+		.actions {
+			grid-area: 1 / 3;
+			align-self: center;
+		}
+
+		.facts {
+			grid-column: 1 / -1;
+			margin-top: 0;
+		}
+
+		.action-label {
+			display: none;
 		}
 	}
 </style>
