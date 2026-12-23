@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
 import { inInterval, isAffected } from '#lib/judge/affected.ts';
+import { isConfirmedFixed } from '#lib/judge/confirmed-fix.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
 import { targets } from '../seto.config.ts';
 import { isPublishedCve } from './collect/cve-list.ts';
@@ -130,13 +131,14 @@ for (const target of targets) {
 		const fromSource = new Set(sourceIds.map((id) => indexOfId.get(id)));
 		const inTable = new Set(entry.vulns);
 		const notInTable = sourceIds.filter((id) => !inTable.has(indexOfId.get(id) ?? -1));
-		const expected = notInTable.filter((id) =>
-			isAboveKnownUpperBound(
-				entry.version,
-				data.vulnerabilities[indexOfId.get(id) ?? -1],
-				ecosystem.scheme(target.name)
-			)
-		);
+		const expected = notInTable.filter((id) => {
+			const vulnerability = data.vulnerabilities[indexOfId.get(id) ?? -1];
+			const scheme = ecosystem.scheme(target.name);
+			return (
+				isAboveKnownUpperBound(entry.version, vulnerability, scheme) ||
+				isConfirmedFixed(entry.version, vulnerability, target.github?.confirmedFixes ?? [], scheme)
+			);
+		});
 		// 제조사 공지에는 있지만 CVE 공식 기록이 아직 공개되지 않은 취약점은 표에 넣을 수 없다. 예외로 센다.
 		// .NET의 릴리스 메타데이터는 SDK와 NuGet 패키지만의 CVE도 섞어 적는다. 이것도 예외로 센다.
 		if (target.ecosystem === 'db') {
@@ -182,7 +184,7 @@ for (const target of targets) {
 		} else if (expected.length) {
 			exceptions++;
 			console.log(
-				`예외 ${key} ${entry.version}: 알려진 상한, Go 경로 차이, 공개 전 CVE 기록, 대상이 아닌 번호 또는 공지 목록에 아직 없음 [${expected}]`
+				`예외 ${key} ${entry.version}: 알려진 상한, 설정에 적은 수정 버전, Go 경로 차이, 공개 전 CVE 기록, 대상이 아닌 번호 또는 공지 목록에 아직 없음 [${expected}]`
 			);
 		} else {
 			console.log(`일치 ${key} ${entry.version}: ${entry.vulns.length}건`);

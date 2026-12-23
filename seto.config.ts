@@ -1,4 +1,5 @@
 import type { AdvisoryScope, EcosystemId } from '#lib/data/types.ts';
+import type { ConfirmedFix } from '#lib/judge/confirmed-fix.ts';
 import type { LanguageId, RoleId } from '#lib/roles.ts';
 
 /**
@@ -42,8 +43,15 @@ export type Target = {
  * - modules: 출처가 같은 제품의 취약점을 올리는 다른 이름. 저장소를 옮긴 제품에 쓴다(Gitea).
  *   제품과 다른 번호를 쓰는 이름은 넣지 않는다(github.com/moby/moby/v2는 2.0.0-beta.31이다)
  * - tagPrefix: 태그에서 버전 앞에 붙는 말(`docker-v29.0.0`의 `docker-`)
+ * - confirmedFixes: 기록에 고친 버전이 없어 끝이 열려 있지만 제조사가 릴리스 노트에 고쳤다고 적은 번호.
+ *   범위를 좁히는 예외라서 하나씩 확인하고 근거 주소를 적는다. 쓸모가 없어지면 수집할 때 알려 준다
  */
-export type GithubProduct = { repository: string; modules?: string[]; tagPrefix?: string };
+export type GithubProduct = {
+	repository: string;
+	modules?: string[];
+	tagPrefix?: string;
+	confirmedFixes?: ConfirmedFix[];
+};
 
 /**
  * 제조사 공지를 읽는 곳.
@@ -899,7 +907,19 @@ export const targets: Target[] = [
 		slug: 'docker',
 		icon: 'docker',
 		label: 'Docker',
-		github: { repository: 'moby/moby', modules: ['github.com/moby/moby'], tagPrefix: 'docker-' },
+		github: {
+			repository: 'moby/moby',
+			modules: ['github.com/moby/moby'],
+			tagPrefix: 'docker-',
+			// 기록은 28.5.2에서 끝난 옛 모듈(docker/docker)에 고친 버전이 없어 23.0.0 이상 전부라고 적었다.
+			confirmedFixes: [
+				{
+					id: 'CVE-2026-115539',
+					fixed: '29.9.3',
+					source: 'https://github.com/moby/moby/releases/tag/docker-v29.9.3'
+				}
+			]
+		},
 		vendor: [
 			{ kind: 'github', repository: 'moby/moby', products: ['Docker Engine', 'docker-ce'] },
 			cve('security@docker.com', 'Docker Engine')

@@ -7,6 +7,7 @@ import type {
 } from '#lib/data/types.ts';
 import { inInterval, isAffected } from '#lib/judge/affected.ts';
 import { mergeBundled } from '#lib/judge/bundled.ts';
+import { applyConfirmedFixes } from '#lib/judge/confirmed-fix.ts';
 import { endedOn } from '#lib/judge/lifecycle.ts';
 import { isLockstep } from '#lib/judge/lockstep.ts';
 import { withSaferVersions } from '#lib/judge/safe.ts';
@@ -68,7 +69,14 @@ async function loadVulnerabilities(
 	const published = (await releases).releases
 		.map((release) => scheme.normalize(release.version))
 		.filter((version) => version !== undefined);
-	return withVendorRanges(target, name, scheme, all, published);
+	const ranged = await withVendorRanges(target, name, scheme, all, published);
+	const fixes = name === target.name ? (target.github?.confirmedFixes ?? []) : [];
+	const { vulnerabilities, unused } = applyConfirmedFixes(ranged, fixes, scheme);
+	for (const { id } of unused) {
+		// `::warning::`은 GitHub Actions가 실행 결과 첫 화면에 띄우는 표시다.
+		console.warn(`::warning::${name}: ${id}의 confirmedFixes가 쓰이지 않았다. 출처를 보고 설정에서 지운다`);
+	}
+	return vulnerabilities;
 }
 
 /** 출처가 주지 않는 정보를 붙인다. 실제 공격 목록(KEV)은 CVE 번호로, 약점 이름은 CWE 번호로 찾는다. */
