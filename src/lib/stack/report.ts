@@ -10,7 +10,7 @@ import type { StackCatalog, StackProduct } from './catalog.ts';
 import type { StackItem } from './items.ts';
 import { libraryKey, libraryOf, type Library, type LibraryChecks } from './libraries.ts';
 import type { Open, OpenReason, Pin } from './types.ts';
-import { findListed, matchPin } from './versions.ts';
+import { findListed, matchPin, type Match } from './versions.ts';
 
 /** 제품의 주소 이름마다 받은 데이터. failed는 받지 못한 것이다. */
 export type StackData = ReadonlyMap<string, PackageData | 'failed'>;
@@ -22,6 +22,8 @@ type CheckedRow = {
 	version: string;
 	stats: VulnerabilityStats;
 	vulnerabilities: Vulnerability[];
+	/** 범위로 적혀 있어 가장 낮은 버전으로 확인한 것이면 그 글. 실제로 쓰는 버전은 더 높을 수 있다. */
+	ranges: string[];
 	files: string[];
 };
 
@@ -33,8 +35,16 @@ export type ListedRow = CheckedRow & {
 	modules: RelatedHit[];
 	/** 권장 버전의 선택 모듈에 남은 취약점 수. */
 	modulesAfter: number;
-	/** 사용자가 버전을 고른 줄. ids는 그렇게 고른 스택만이다. */
-	editable?: { ids: string[]; origin: StackItem['origin']; candidates: string[] };
+	/** 가장 낮은 버전에는 걸린 것이 없지만 범위 안의 다른 버전에는 있다. */
+	affectedInRange?: true;
+	/** 버전을 바꿀 수 있는 줄. ids는 사용자가 고르거나 범위로 적힌 스택만이다. */
+	editable?: {
+		ids: string[];
+		origin: StackItem['origin'];
+		candidates: string[];
+		/** 고르기 전으로 돌리면 가는 곳. 손으로 넣은 것은 돌릴 수 없다. */
+		reset?: 'floor' | 'unknown';
+	};
 	addedAt?: number;
 };
 
@@ -95,13 +105,16 @@ const modulesOf = (row: StackRow): RelatedHit[] => (isListed(row) ? row.modules 
 export const isAffected = (row: StackRow): boolean =>
 	row.vulnerabilities.length > 0 || modulesOf(row).length > 0;
 
-/** 지원이 끝난 계열은 새 취약점을 평가받지 않아, 걸린 것이 없어도 없다고 적지 않는다. */
+/**
+ * 걸린 것이 없어도 없다고 적지 않는 줄. 지원이 끝난 계열은 새 취약점을 평가받지 않고,
+ * 범위로 적힌 것은 실제로 쓰는 버전에 취약점이 있을 수 있다.
+ */
 export const isUnassessed = (row: StackRow): boolean =>
-	isListed(row) && !isAffected(row) && Boolean(row.entry.eol);
+	isListed(row) && !isAffected(row) && Boolean(row.entry.eol || row.affectedInRange);
 
 const isExploited = (row: StackRow) => row.vulnerabilities.some(({ kev }) => kev);
 
-/** 앞에 놓을 순서. 실제 공격, 가장 높은 심각도, 선택 모듈만 걸린 줄, 지원이 끝난 줄, 심각도별 건수 순이고 같으면 등록된 제품이 먼저다. */
+/** 앞에 놓을 순서. 실제 공격, 가장 높은 심각도, 선택 모듈만 걸린 줄, 없다고 할 수 없는 줄, 심각도별 건수 순이고 같으면 등록된 제품이 먼저다. */
 function rankOf(row: StackRow): number[] {
 	const { counts } = row.stats;
 	return [
@@ -124,13 +137,29 @@ function compareRows(a: StackRow, b: StackRow): number {
 	return at < 0 ? 0 : left[at] - right[at];
 }
 
+const hasAny = (data: PackageData, entry: VersionEntry) =>
+	entry.vulns.length > 0 || relatedAt(data, entry).length > 0;
+
+function isAnyAffected(data: PackageData, versions: string[]): boolean {
+	const wanted = new Set(versions);
+	return data.versions.some((entry) => wanted.has(entry.version) && hasAny(data, entry));
+}
+
 function toRow(
 	item: StackItem,
 	product: StackProduct,
 	data: PackageData,
 	entry: VersionEntry,
-	candidates: string[]
+	match: Match
 ): ListedRow {
+	const ranged = 'floor' in match;
+	const atFloor = ranged && item.picked === undefined;
+	const candidates =
+		'candidates' in match
+			? match.candidates
+			: data.versions
+					.filter((each) => !each.prerelease || each === entry)
+					.map(({ version }) => version);
 	const vulnerabilities = entry.vulns.map((index) => data.vulnerabilities[index]);
 	const recommended = recommendedOf(entry);
 	return {
@@ -143,9 +172,20 @@ function toRow(
 		vulnerabilities,
 		modules: relatedAt(data, entry),
 		modulesAfter: recommended ? modulesLeft(data, recommended) : 0,
+		ranges: atFloor ? [item.written] : [],
+		...(atFloor && !hasAny(data, entry) && isAnyAffected(data, candidates)
+			? { affectedInRange: true }
+			: {}),
 		files: item.files,
-		...(item.origin === 'hand' || item.picked !== undefined
-			? { editable: { ids: [item.id], origin: item.origin, candidates } }
+		...(item.origin === 'hand' || item.picked !== undefined || ranged
+			? {
+					editable: {
+						ids: [item.id],
+						origin: item.origin,
+						candidates,
+						...(item.origin === 'hand' ? {} : { reset: ranged ? 'floor' : 'unknown' })
+					}
+				}
 			: {}),
 		...(item.addedAt === undefined ? {} : { addedAt: item.addedAt })
 	};
@@ -153,7 +193,16 @@ function toRow(
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
-/** 적힌 모양만 다른 같은 버전(v1.2.0, 1.2.0)은 한 줄로 합친다. */
+const mergeChecked = (a: CheckedRow, b: CheckedRow) => ({
+	ids: [...a.ids, ...b.ids],
+	ranges: union(a.ranges, b.ranges),
+	files: union(a.files, b.files)
+});
+
+/**
+ * 적힌 모양만 다른 같은 버전(v1.2.0, 1.2.0)은 한 줄로 합친다. 한 파일에는 버전이, 다른 파일에는 그 버전에서
+ * 시작하는 범위가 적혀 있어도 한 줄이고, 범위로 적힌 쪽은 더 높을 수 있으므로 ranges를 남긴다.
+ */
 function mergeRows(a: ListedRow, b: ListedRow): ListedRow {
 	const editable =
 		a.editable && b.editable
@@ -161,8 +210,8 @@ function mergeRows(a: ListedRow, b: ListedRow): ListedRow {
 			: (a.editable ?? b.editable);
 	return {
 		...a,
-		ids: [...a.ids, ...b.ids],
-		files: union(a.files, b.files),
+		...mergeChecked(a, b),
+		...(a.affectedInRange || b.affectedInRange ? { affectedInRange: true } : {}),
 		...(editable ? { editable } : {})
 	};
 }
@@ -207,23 +256,18 @@ function judge(
 
 	const match = matchPin(found, item.pin, item.written);
 	const picked = item.picked === undefined ? undefined : findListed(found, item.picked);
-	const version = picked ?? ('version' in match ? match.version : undefined);
+	const known = 'version' in match ? match.version : 'floor' in match ? match.floor : undefined;
+	const version = picked ?? known;
 	const entry = found.versions.find((candidate) => candidate.version === version);
 	if (!entry) {
-		if ('version' in match) return unknown({ reason: 'unlisted' });
+		if (!('reason' in match)) return unknown({ reason: 'unlisted' });
 		const choices = new Set(match.candidates);
 		const retired =
 			choices.size > 0 &&
 			found.versions.every(({ version: each, eol }) => eol || !choices.has(each));
 		return unknown({ ...match, ...(retired ? { eol: true } : {}) });
 	}
-	const candidates =
-		'version' in match
-			? found.versions
-					.filter((each) => !each.prerelease || each === entry)
-					.map(({ version: each }) => each)
-			: match.candidates;
-	return toRow(item, product, found, entry, candidates);
+	return toRow(item, product, found, entry, match);
 }
 
 /** 등록되지 않은 스택 하나. OSV에서 확인한 결과가 있으면 그 줄이고, 아니면 까닭과 함께 돌려준다. */
@@ -241,6 +285,7 @@ function judgeUnregistered(item: StackItem, checks: LibraryChecks): LibraryRow |
 			library,
 			stats: summarize(vulnerabilities),
 			vulnerabilities,
+			ranges: library.range === undefined ? [] : [library.range],
 			files,
 			...(affected?.safe ? { safe: affected.safe } : {}),
 			...(affected?.saferLine ? { saferLine: affected.saferLine } : {})
@@ -277,7 +322,7 @@ export function buildReport(
 ): StackReport {
 	const products = new Map(catalog.products.map((product) => [product.slug, product]));
 	const rows = new Map<string, ListedRow>();
-	const libraries: LibraryRow[] = [];
+	const libraries = new Map<string, LibraryRow>();
 	const unknown = new Map<string, UnknownRow>();
 	const unregistered: UnregisteredRow[] = [];
 
@@ -285,8 +330,11 @@ export function buildReport(
 		const judged = judge(item, item.slug ? products.get(item.slug) : undefined, data);
 		if (!judged) {
 			const row = judgeUnregistered(item, checks);
-			if ('stats' in row) libraries.push(row);
-			else unregistered.push(row);
+			if ('stats' in row) {
+				const key = libraryKey(row.library);
+				const same = libraries.get(key);
+				libraries.set(key, same ? { ...same, ...mergeChecked(same, row) } : row);
+			} else unregistered.push(row);
 		} else if ('entry' in judged) {
 			const key = `${judged.product.slug}\n${judged.entry.version}`;
 			const same = rows.get(key);
@@ -300,7 +348,7 @@ export function buildReport(
 		}
 	}
 	return {
-		rows: [...rows.values(), ...libraries].toSorted(compareRows),
+		rows: [...rows.values(), ...libraries.values()].toSorted(compareRows),
 		// 버전만 고르면 확인할 수 있는 것을 앞에 둔다.
 		unknown: [...unknown.values()].toSorted(
 			(a, b) => Number(isPickable(b)) - Number(isPickable(a))

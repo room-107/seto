@@ -385,6 +385,8 @@ export const en: Messages = {
 			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in ${name} ${version}`,
 		openModules: (name, version, count) =>
 			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in optional modules of ${name} ${version}`,
+		floor: 'Lowest in range',
+		affectedInRange: 'Affected in other versions',
 		allVersions: (name) => `All versions of ${name}`,
 		safe: {
 			shortSafe: (version) => `Use ${version}`,

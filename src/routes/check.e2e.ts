@@ -344,7 +344,7 @@ test.describe('등록되지 않은 라이브러리', () => {
 		'zz-bad': '1.0.0',
 		'zz-good': '2.0.0',
 		'zz-in-house': '3.0.0',
-		'zz-range': '^4.0.0'
+		'zz-range': '<4.0.0'
 	});
 
 	test('저장소를 점검하면 OSV에서 확인해, 걸린 것과 없는 것을 위 표에 넣는다', async ({ page }) => {
@@ -361,7 +361,7 @@ test.describe('등록되지 않은 라이브러리', () => {
 		await expect(rowOf(known(page), 'zz-good')).toContainText('알려진 취약점 없음');
 		await expect(known(page).getByRole('link')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /^알려진 취약점 없음/ })).toContainText('1');
-		// 정확한 버전이 없는 것은 묻지 않는다.
+		// 가장 낮은 버전도 알 수 없는 것은 묻지 않는다.
 		expect(osv.sent.join()).not.toContain('zz-range');
 
 		// 공개된 버전인지 알 수 없는 것은 취약점이 없다고 하지 않는다.
@@ -425,7 +425,7 @@ test.describe('등록되지 않은 라이브러리', () => {
 			.setInputFiles([
 				fileOf(
 					'package.json',
-					manifest({ react: version, '@sveltejs/adapter-static': '4.0.1', 'lodash-es': '^4.0.0' })
+					manifest({ react: version, '@sveltejs/adapter-static': '4.0.1', 'lodash-es': '<4.0.0' })
 				)
 			]);
 		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
@@ -529,6 +529,159 @@ test.describe('등록되지 않은 라이브러리', () => {
 	});
 });
 
+test.describe('범위로 적힌 버전', () => {
+	const stable = (data: PackageData) => data.versions.filter((entry) => !entry.prerelease);
+	const pickFiles = (page: Page, ...files: ReturnType<typeof fileOf>[]) =>
+		page.locator('input[type=file]').setInputFiles(files);
+	const picker = (page: Page, name: string) => page.getByRole('combobox', { name: `${name} 버전` });
+	const mark = '최소 버전 기준';
+
+	test('잠금 파일이 없는 저장소는 최소 버전으로 확인하고, 확인 못 함에는 움직이는 태그만 남는다', async ({
+		page
+	}) => {
+		const ranges = {
+			'aws-sdk': '^2.1623.0',
+			axios: '^1.6.8',
+			'body-parser': '^1.20.2',
+			cors: '^2.8.5',
+			dotenv: '^16.4.5',
+			express: '^4.19.2',
+			jsonwebtoken: '^9.0.2',
+			multer: '^1.4.5-lts.1',
+			mysql2: '^3.9.7',
+			nodemon: '^3.1.0',
+			sequelize: '^6.37.3'
+		};
+		await serveRepository(page, {
+			'backend/package.json': manifest(ranges),
+			'docker-compose.yml': 'services:\n  web:\n    image: nginx:latest\n'
+		});
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+
+		await expect(unknown(page).locator('tbody tr')).toHaveCount(1);
+		await expect(rowOf(unknown(page), 'nginx')).toContainText('latest는 고정된 버전이 아님');
+		await expect(folded(page)).toHaveCount(0);
+		await expect(known(page).locator('tbody tr')).toHaveCount(Object.keys(ranges).length);
+		for (const [slug, range] of Object.entries(ranges)) {
+			const data = await load(page, `npm/${slug}`);
+			const { version, vulns } = find(data, (entry) => entry.version === range.slice(1));
+			const row = rowOf(known(page), range);
+			await expect(row).toContainText(mark);
+			await expect(row).toContainText(version);
+			await expect(row.locator('td').nth(4)).toHaveText(String(vulns.length));
+		}
+	});
+
+	test('적힌 범위를 올려 보고, 버전을 고르면 표시가 없어지고, 되돌리면 다시 붙는다', async ({
+		page
+	}) => {
+		const react = await load(page, 'npm/react');
+		const versions = stable(react).filter(({ line }) => line === '18');
+		const [newest, lowest] = [versions[0].version, versions.at(-1)?.version ?? ''];
+		await open(page);
+		await pickFiles(page, fileOf('package.json', manifest({ react: '^18.0.0' })));
+
+		const row = rowOf(known(page), 'React');
+		await row.getByText(mark, { exact: true }).hover();
+		await expect(row.getByRole('tooltip')).toHaveText('^18.0.0');
+		await row.getByText(mark, { exact: true }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+
+		const select = picker(page, 'React');
+		// 가장 낮은 버전을 그대로 골라도 정해진 버전이다.
+		for (const version of [newest, lowest]) {
+			await select.selectOption({ label: version, value: version });
+			await expect(select).toHaveValue(version);
+			await expect(select).toBeFocused();
+			await expect(row.locator('.subline').getByText(mark)).toHaveCount(0);
+		}
+		await select.selectOption({ label: mark });
+		await expect(row.locator('.subline').getByText(mark)).toHaveCount(1);
+		await expect(select.locator('option:checked')).toHaveText(lowest);
+		await expect(page.getByText('확인 못 함으로 옮겼습니다.')).toHaveCount(0);
+	});
+
+	test('최소 버전에만 취약점이 없으면 취약점 없음이라고 하지 않는다', async ({ page }) => {
+		const data = await load(page, 'npm/graphql');
+		const versions = stable(data);
+		const { version } = find(
+			data,
+			(entry) =>
+				!entry.prerelease &&
+				!entry.vulns.length &&
+				versions
+					.slice(0, versions.indexOf(entry))
+					.some((above) => above.line === entry.line && above.vulns.length > 0)
+		);
+		await open(page);
+		await pickFiles(page, fileOf('package.json', manifest({ graphql: `^${version}` })));
+		const row = rowOf(known(page), data.name);
+		await expect(row).toContainText('다른 버전에 취약점 있음');
+		await expect(row).toContainText(mark);
+		await expect(row).not.toContainText('알려진 취약점 없음');
+		await expect(page.getByRole('button', { name: /^알려진 취약점 없음/ })).toBeDisabled();
+
+		// 정확히 그 버전이면 없다고 적는다.
+		await picker(page, data.name).selectOption({ value: version });
+		await expect(row).toContainText('알려진 취약점 없음');
+	});
+
+	test('올린 파일의 등록되지 않은 라이브러리는 누른 뒤에만 최소 버전으로 묻고, 공유해도 같다', async ({
+		page
+	}) => {
+		const osv = await serveOsv(page, { published: ['zz-loose@6.0.0', 'zz-cargo@1.0.3'] });
+		const next = find(await load(page, 'npm/next'), isAffected);
+		await open(page);
+		await pickFiles(
+			page,
+			fileOf('package.json', manifest({ 'zz-loose': '^6.0.0', next: `^${next.version}` })),
+			fileOf('Cargo.toml', '[dependencies]\nzz-cargo = "1.0.3"\n')
+		);
+		await expect(folded(page)).toHaveText('아직 등록되지 않은 스택 2개');
+		await page.waitForLoadState('networkidle');
+		expect(osv.sent).toEqual([]);
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), 'zz-loose')).toContainText(mark);
+		await expect(rowOf(known(page), 'zz-loose')).toContainText('6.0.0');
+
+		const texts = () =>
+			known(page)
+				.locator('tbody tr')
+				.evaluateAll((rows) =>
+					rows.map((row) => [
+						row.querySelector('td')?.textContent?.trim(),
+						row.textContent?.includes('최소 버전 기준'),
+						...[...row.querySelectorAll('td.num')].map((cell) => cell.textContent?.trim())
+					])
+				);
+		const mine = await texts();
+		expect(mine.map(([, marked]) => marked)).toEqual([true, true, true]);
+		await page.getByRole('button', { name: '공유', exact: true }).click();
+		const link = await page.getByRole('dialog').getByText('#v=').innerText();
+		const { pathname, hash } = new URL(link);
+		await page.goto('about:blank');
+		await page.goto(pathname + hash);
+		await expect(known(page).locator('tbody tr')).toHaveCount(3);
+		expect(await texts()).toEqual(mine);
+		await expect(rowOf(known(page), 'next')).toContainText(next.version);
+		await expect(page.locator('#unknown')).toHaveCount(0);
+	});
+
+	test('이미 공유한 링크의 범위도 최소 버전으로 보여준다', async ({ page }) => {
+		const react = await load(page, 'npm/react');
+		const lowest = stable(react)
+			.filter(({ line }) => line === '18')
+			.at(-1);
+		await page.goto('/ko/check#v=1&u=react@^18.0.0~range,nginx@latest~floating.latest&n=2');
+		const row = rowOf(known(page), 'React');
+		await expect(row).toContainText(lowest?.version ?? '');
+		await expect(row).toContainText(mark);
+		await expect(unknown(page).locator('tbody tr')).toHaveCount(1);
+		await expect(rowOf(unknown(page), 'nginx')).toBeVisible();
+	});
+});
+
 test.describe('결과 표의 너비', () => {
 	const NAMES = [
 		'@opentelemetry/zz-instrumentation-lambda-extension',
@@ -556,10 +709,11 @@ test.describe('결과 표의 너비', () => {
 			await serveRepository(page, {
 				[PATHS[0]]: manifest({
 					next: next.version,
-					react: '^19.0.0',
+					vue: '^3.0.0',
+					react: '<19.0.0',
 					...Object.fromEntries(NAMES.map((name) => [name, '1.0.0']))
 				}),
-				[PATHS[1]]: manifest({ next: next.version, react: '^19.0.0' }),
+				[PATHS[1]]: manifest({ next: next.version, react: '<19.0.0' }),
 				'mobile/android/app/build.gradle.kts': `dependencies {\n  implementation("com.squareup.okhttp3:okhttp:${okhttp.version}")\n}\n`
 			});
 			await page.setViewportSize({ width: 1280, height: 900 });
@@ -569,7 +723,7 @@ test.describe('결과 표의 너비', () => {
 
 			const tables = page.locator('.table-scroll');
 			const rows = tables.first().locator('tbody tr');
-			await expect(rows).toHaveCount(2);
+			await expect(rows).toHaveCount(3);
 			await page.evaluate(() => document.fonts.ready);
 			const measure = () =>
 				tables.evaluateAll((boxes) =>
@@ -588,7 +742,7 @@ test.describe('결과 표의 너비', () => {
 			]);
 
 			answer();
-			await expect(rows).toHaveCount(4);
+			await expect(rows).toHaveCount(5);
 			expect(await measure()).toEqual(before);
 
 			await page.setViewportSize({ width: 1440, height: 900 });
@@ -811,10 +965,11 @@ test.describe('결과에 파일 더하기', () => {
 		const range = fileOf('package.json', manifest({ next: `^${version.split('.')[0]}.0.0` }));
 		await open(page);
 		await pick(page, range);
-		await expect(rowOf(unknown(page), 'next')).toBeVisible();
+		await expect(rowOf(known(page), 'next')).toContainText('최소 버전 기준');
 		await addFiles(page, fileOf('package-lock.json', lockOf({ next: version })));
 		await expect(rowOf(known(page), 'next')).toContainText(version);
-		await expect(unknown(page)).toHaveCount(0);
+		await expect(known(page)).not.toContainText('최소 버전 기준');
+		await expect(known(page).getByRole('combobox')).toHaveCount(0);
 
 		await page.reload();
 		await addFiles(page, fileOf('package.json', manifest({ next: version, vue: '3.0.0' })));
@@ -872,7 +1027,7 @@ test.describe('공유 링크', () => {
 		await serveRepository(page, {
 			'apps/storefront/package.json': manifest({
 				next: version,
-				react: '^19.0.0',
+				react: '<19.0.0',
 				'no-such-library-in-seto': '1.0.0'
 			})
 		});

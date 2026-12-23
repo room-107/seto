@@ -27,9 +27,8 @@ export type StackItem = {
 	files: string[];
 };
 
-/** 화면과 링크에 들어가는 글자의 길이. 파일에 무엇이 적혀 있어도 이보다 길게 두지 않는다. */
+/** 화면과 링크에 들어가는 이름의 길이. 파일에 무엇이 적혀 있어도 이보다 길게 두지 않는다. */
 const MAX_NAME = 120;
-const MAX_WRITTEN = 80;
 
 const versionKey = ({ pin, written }: Pick<StackItem, 'pin' | 'written'>) =>
 	pin.kind === 'version' ? pin.version : written;
@@ -53,7 +52,7 @@ export function toItems(
 			source: entry.source,
 			name: entry.name.slice(0, MAX_NAME),
 			...(slug ? { slug } : {}),
-			written: entry.written.replace(/\s+/g, ' ').slice(0, MAX_WRITTEN),
+			written: entry.written.replace(/\s+/g, ' ').slice(0, LIMITS.written),
 			pin
 		};
 		// 같은 제품의 다른 패키지(react, react-dom)는 버전이 같으면 한 줄이다.

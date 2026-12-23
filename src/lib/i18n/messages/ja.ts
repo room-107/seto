@@ -365,6 +365,8 @@ export const ja: Messages = {
 		openVulnerabilities: (name, version, count) => `${name} ${version} の脆弱性${count}件を見る`,
 		openModules: (name, version, count) =>
 			`${name} ${version} のオプションモジュールの脆弱性${count}件を見る`,
+		floor: '最小バージョン基準',
+		affectedInRange: '別バージョンに脆弱性あり',
 		allVersions: (name) => `${name} のすべてのバージョン`,
 		safe: {
 			shortSafe: (version) => `推奨 ${version}`,

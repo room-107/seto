@@ -148,9 +148,10 @@ describe('toItems', () => {
 		).items;
 		expect(buildReport(alone, data, catalog).unregistered).toMatchObject([
 			{ name: 'kit-server', reason: 'waiting', written: '2.0.0' },
-			{ name: 'kit-server', reason: 'range', written: '^2.0.0' }
+			{ name: 'kit-server', reason: 'waiting', written: '^2.0.0' }
 		]);
-		expect(librariesToCheck(allowSending(alone), new Map())).toEqual([
+		// 범위의 가장 낮은 버전이 이미 있는 버전이면 한 번만 묻는다.
+		expect(librariesToCheck(allowSending(alone), new Map())).toMatchObject([
 			{ source: 'npm', name: 'kit-server', version: '2.0.0' }
 		]);
 	});
@@ -229,7 +230,7 @@ describe('buildReport', () => {
 			declared('docker', 'store', '16'),
 			declared('docker', 'store', 'latest'),
 			declared('docker', 'geo/store', '16-3.4'),
-			declared('npm', 'kit', '^1.0.0', { kind: 'open', reason: 'range' }),
+			declared('npm', 'kit', '<2.0.0', { kind: 'open', reason: 'range' }),
 			declared('npm', 'kit', '7.0.0'),
 			declared('docker', 'inside.example.com/store', '16.1', { kind: 'open', reason: 'registry' })
 		);
@@ -309,7 +310,7 @@ describe('등록되지 않은 라이브러리', () => {
 		[key('broken', '4.0.0'), { status: 'failed' }]
 	]);
 
-	it('버전이 하나로 정해진 라이브러리만 묻고, 등록된 제품과 이미지는 묻지 않는다', () => {
+	it('버전이나 범위의 가장 낮은 버전을 아는 라이브러리만 묻고, 등록된 제품과 이미지는 묻지 않는다', () => {
 		const names = (list: ReturnType<typeof librariesToCheck>) => list.map(({ name }) => name);
 		// 보내도 된다고 하기 전에는 아무것도 묻지 않는다.
 		expect(librariesToCheck(items, new Map())).toEqual([]);
@@ -319,10 +320,15 @@ describe('등록되지 않은 라이브러리', () => {
 			'good',
 			'inside',
 			'broken',
-			'later'
+			'later',
+			'loose'
 		]);
 		// 답을 받은 것은 다시 묻지 않고, 실패한 것은 다시 묻는다.
-		expect(names(librariesToCheck(allowed, checks))).toEqual(['broken', 'later']);
+		expect(names(librariesToCheck(allowed, checks))).toEqual([
+			'broken',
+			'later',
+			'loose'
+		]);
 	});
 
 	it('확인한 것만 위 표에 넣고, 확인하지 못한 것은 까닭과 함께 남긴다', () => {
@@ -337,7 +343,7 @@ describe('등록되지 않은 라이브러리', () => {
 			['broken', 'failed'],
 			['inside', 'unpublished'],
 			['later', 'waiting'],
-			['loose', 'range'],
+			['loose', 'waiting'],
 			['some/image', 'notLibrary']
 		]);
 		const counted = [...report.rows, ...report.unknown, ...report.unregistered];
@@ -371,8 +377,8 @@ describe('등록되지 않은 라이브러리', () => {
 		['docker:inside/app@1.0.0', 'notLibrary'],
 		['runtime:tool@1.0.0', 'notLibrary'],
 		['npm:late@latest', 'series'],
-		['npm:late@^1.0.0', 'series'],
-		['npm:late@1.x', 'series']
+		['npm:late@<2.0.0', 'series'],
+		['npm:late@*', 'series']
 	])('손댄 링크의 o에 든 %s는 저절로 보내지 않는다', (text, reason) => {
 		const shared = decodeShare(`#v=1&o=${text}&n=1`, catalog);
 		expect(librariesToCheck(shared?.items ?? [], new Map())).toEqual([]);
@@ -394,6 +400,183 @@ describe('등록되지 않은 라이브러리', () => {
 			'kit 1.1.0'
 		]);
 		expect(librariesToCheck(allowSending(shared?.items ?? []), new Map())).toEqual([]);
+	});
+});
+
+describe('범위로 적힌 것', () => {
+	const ranged = (name: string, written: string, file = 'a', source: StackSource = 'npm') =>
+		declared(source, name, written, { kind: 'open', reason: 'range' }, file);
+	/** 받은 사람이 보는 결과. */
+	const received = (report: ReturnType<typeof reportOf>, checks?: LibraryChecks) => {
+		const link = encodeShare(report);
+		expect(isStorable(link)).toBe(true);
+		const items = decodeShare(`#${link}`, catalog)?.items ?? [];
+		return { link, items, report: buildReport(items, data, catalog, checks) };
+	};
+	const shown = ({ rows, unknown, unregistered }: ReturnType<typeof reportOf>) => ({
+		rows: rows.map(({ name, version, ranges, vulnerabilities }) => [
+			name,
+			version,
+			ranges,
+			vulnerabilities.length
+		]),
+		unknown: unknown.map(({ name, reason }) => [name, reason]),
+		unregistered: unregistered.map(({ name, reason, written }) => [name, reason, written])
+	});
+
+	it('가장 낮은 버전으로 판정하고 적힌 범위를 남긴다', () => {
+		const report = reportOf(ranged('kit', '^1.0.0'));
+		expect(report.unknown).toEqual([]);
+		expect(report.rows).toMatchObject([
+			{
+				version: '1.0.0',
+				ranges: ['^1.0.0'],
+				editable: { candidates: ['1.1.0', '1.0.0'], reset: 'floor' }
+			}
+		]);
+		const same = reportOf(declared('npm', 'kit', '1.0.0'));
+		expect(report.rows[0].vulnerabilities).toEqual(same.rows[0].vulnerabilities);
+	});
+
+	it('버전을 고르면 범위의 표시가 없어지고, 가장 낮은 버전을 골라도 그렇다', () => {
+		const { items } = toItems([ranged('kit', '^1.0.0')], catalog);
+		for (const version of ['1.1.0', '1.0.0']) {
+			const picked = items.map((item): StackItem => ({ ...item, picked: version }));
+			const { rows } = buildReport(picked, data, catalog);
+			expect(rows).toMatchObject([{ version, ranges: [], editable: { reset: 'floor' } }]);
+		}
+	});
+
+	it('다른 파일에 같은 버전이 적혀 있으면 한 줄로 합쳐 표시를 남기고, 다른 버전이면 나눈다', () => {
+		const together = reportOf(
+			declared('npm', 'kit', '1.0.0', undefined, 'a'),
+			ranged('kit', '^1.0.0', 'b'),
+			ranged('kit', '~1.0.0', 'c')
+		);
+		expect(together.rows).toMatchObject([
+			{ version: '1.0.0', ranges: ['^1.0.0', '~1.0.0'], files: ['a', 'b', 'c'] }
+		]);
+		const [row] = together.rows;
+		// 버전을 바꾸면 범위로 적힌 것만 바뀐다.
+		expect(isListed(row) && row.editable?.ids).toEqual(row.ids.slice(1));
+
+		const apart = reportOf(declared('npm', 'kit', '1.1.0'), ranged('kit', '^1.0.0', 'b'));
+		expect(shown(apart).rows).toEqual([
+			['KIT', '1.0.0', ['^1.0.0'], 2],
+			['KIT', '1.1.0', [], 0]
+		]);
+	});
+
+	it('가장 낮은 버전에만 취약점이 없으면 없는 줄로 세지 않는다', () => {
+		const later: PackageData = {
+			...kit,
+			versions: [entry('1.2.0', []), entry('1.1.0', [0]), entry('1.0.0', [])],
+			related: []
+		};
+		const rowsOf = (written: string) =>
+			buildReport(
+				toItems([ranged('kit', written)], catalog).items,
+				new Map([['kit', later]]),
+				catalog
+			).rows;
+		const risky = rowsOf('^1.0.0');
+		expect(risky).toMatchObject([{ version: '1.0.0', vulnerabilities: [], affectedInRange: true }]);
+		expect(filterByStatus(risky, 'clean')).toEqual([]);
+		expect(filterByStatus(risky, 'affected')).toEqual([]);
+
+		// 취약점이 범위 밖의 버전에만 있으면 없는 줄이다.
+		for (const written of ['~1.0.0', '^1.2.0']) {
+			const clean = rowsOf(written);
+			expect(clean[0]).not.toHaveProperty('affectedInRange');
+			expect(filterByStatus(clean, 'clean')).toHaveLength(1);
+		}
+	});
+
+	it('등록되지 않은 라이브러리는 적힌 가장 낮은 버전으로 묻고, 같은 버전은 한 줄로 합친다', () => {
+		const { items } = toItems(
+			[
+				ranged('loose', '^6.0.0'),
+				ranged('loose', '~6.0.0', 'b'),
+				declared('npm', 'loose', '6.0.0', undefined, 'c'),
+				ranged('any', '<5')
+			],
+			catalog
+		);
+		expect(librariesToCheck(items, new Map())).toEqual([]);
+		expect(librariesToCheck(allowSending(items), new Map())).toMatchObject([
+			{ name: 'loose', version: '6.0.0' }
+		]);
+		const checks: LibraryChecks = new Map([
+			[libraryKey({ source: 'npm', name: 'loose', version: '6.0.0' }), { status: 'clean' }]
+		]);
+		const { rows, unregistered } = buildReport(items, data, catalog, checks);
+		expect(rows).toMatchObject([
+			{ name: 'loose', version: '6.0.0', ranges: ['^6.0.0', '~6.0.0'], files: ['a', 'b', 'c'] }
+		]);
+		expect(unregistered).toMatchObject([{ name: 'any', reason: 'range' }]);
+	});
+
+	it('공유받은 쪽도 같은 줄과 같은 표시를 본다', () => {
+		const { items } = toItems(
+			[
+				ranged('kit', '^1.0.0'),
+				ranged('kit', '~1.0.0', 'b'),
+				declared('npm', 'kit', '1.1.0'),
+				ranged('kit', '<1.0.0'),
+				ranged('loose', '^6.0.0'),
+				ranged('partial', '1.2'),
+				ranged('tokio-like', '1.0.3', 'Cargo.toml', 'crates'),
+				declared('crates', 'tokio-like', '2.0.0'),
+				declared('npm', 'several', '^1.0.0', { kind: 'open', reason: 'ambiguous' }),
+				ranged('unasked', '^7.0.0')
+			],
+			catalog
+		);
+		const clean = (source: 'npm' | 'crates', name: string, version: string) =>
+			[libraryKey({ source, name, version }), { status: 'clean' }] as const;
+		const checks: LibraryChecks = new Map([
+			clean('npm', 'loose', '6.0.0'),
+			clean('npm', 'partial', '1.2.0'),
+			clean('crates', 'tokio-like', '1.0.3'),
+			clean('crates', 'tokio-like', '2.0.0')
+		]);
+		const mine = buildReport(items, data, catalog, checks);
+		const theirs = received(mine, checks);
+		const plain = shown(mine);
+		expect(shown(theirs.report)).toEqual({
+			...plain,
+			// 버전으로도 읽히는 범위는 범위로만 읽히게 바꿔 적는다.
+			rows: plain.rows.map(([name, version, ranges, count]) => [
+				name,
+				version,
+				name === 'partial' ? ['1.2.x'] : version === '1.0.3' ? ['^1.0.3'] : ranges,
+				count
+			])
+		});
+		// 보낸 쪽이 확인하지 않은 것은 저절로 보내지 않는다.
+		expect(librariesToCheck(theirs.items, new Map()).map(({ name }) => name)).toEqual([
+			'loose',
+			'partial',
+			'tokio-like',
+			'tokio-like'
+		]);
+		expect(encodeShare(theirs.report)).toBe(theirs.link);
+	});
+
+	it('이미 공유한 1판 링크의 범위도 가장 낮은 버전으로 읽는다', () => {
+		const text = '#v=1&s=kit@2.0.0&u=kit@^1.0.0~range,npm:loose@%5E6.0.0~unsupported&n=3';
+		const shared = decodeShare(text, catalog);
+		expect(shared?.incomplete).toBe(false);
+		const report = buildReport(shared?.items ?? [], data, catalog);
+		expect(shown(report)).toEqual({
+			rows: [
+				['KIT', '1.0.0', ['^1.0.0'], 2],
+				['KIT', '2.0.0', [], 0]
+			],
+			unknown: [],
+			unregistered: [['loose', 'waiting', '^6.0.0']]
+		});
+		expect(librariesToCheck(shared?.items ?? [], new Map())).toEqual([]);
 	});
 });
 

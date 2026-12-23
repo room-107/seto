@@ -7,20 +7,19 @@
 		/** 스택의 이름. */
 		name: string;
 		versions: string[];
-		/** 고른 버전. 아직 없으면 빈 글자다. */
+		/** 고른 버전. 아직 고르지 않았으면 빈 글자다. */
 		value: string;
 		/** 이미 목록에 있어 고를 수 없는 버전. */
 		used: ReadonlySet<string>;
-		/** 버전을 모르는 처음 상태로 돌릴 수 있는지. */
-		clearable?: boolean;
+		/** 고르지 않은 상태를 적는 글. 없으면 그 상태로 돌릴 수 없다. */
+		initial?: string;
 		/** 고른 뒤에 초점을 되돌릴 때 찾는 이름. */
 		id: string;
 		wide?: boolean;
 		onchange: (version: string) => void;
 	};
 
-	let { name, versions, value, used, clearable = false, id, wide = false, onchange }: Props =
-		$props();
+	let { name, versions, value, used, initial, id, wide = false, onchange }: Props = $props();
 
 	const m = useMessages();
 </script>
@@ -33,11 +32,9 @@
 		{value}
 		onchange={(event) => onchange(event.currentTarget.value)}
 	>
-		{#if clearable}
-			<option value="">{value ? m.check.picker.unknown : m.check.picker.choose}</option>
-		{/if}
+		{#if initial}<option value="">{initial}</option>{/if}
 		{#each versions as version (version)}
-			<option disabled={version !== value && used.has(version)}>{version}</option>
+			<option disabled={used.has(version)}>{version}</option>
 		{/each}
 	</select>
 	<span class="caret"><Icon name="caret" /></span>
@@ -80,6 +77,19 @@
 
 		.wide {
 			width: 126px;
+		}
+
+		/* 긴 버전(1.4.5-lts.1)이 잘리지 않을 만큼만 넓힌다. */
+		@supports (field-sizing: content) {
+			.picker:not(.wide) {
+				width: fit-content;
+				min-width: 100px;
+				max-width: 126px;
+			}
+
+			select {
+				field-sizing: content;
+			}
 		}
 
 		select {

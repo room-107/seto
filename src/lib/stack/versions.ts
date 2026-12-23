@@ -2,10 +2,19 @@ import type { PackageData } from '#lib/data/types.ts';
 import { SCHEMES } from '#lib/versions/index.ts';
 import { compareWithoutBuild } from '#lib/versions/jdk.ts';
 import type { VersionScheme } from '#lib/versions/scheme.ts';
+import { hasFloor, isInRange, parseRange } from './ranges.ts';
 import type { Open, Pin } from './types.ts';
 
-/** 적힌 버전을 제품의 버전 목록에서 찾은 결과. 하나로 정해지지 않으면 까닭과 고를 수 있는 버전이 있다. */
-export type Match = { version: string } | (Open & { candidates: string[] });
+/**
+ * 적힌 버전을 제품의 버전 목록에서 찾은 결과. candidates는 고를 수 있는 버전이다.
+ * - version: 하나로 정해진 버전
+ * - floor: 범위로 적혀 있고, 그 범위에 드는 가장 낮은 버전
+ * - 나머지: 정해지지 않은 까닭
+ */
+export type Match =
+	| { version: string }
+	| { floor: string; candidates: string[] }
+	| (Open & { candidates: string[] });
 
 type Listed = Pick<PackageData, 'ecosystem' | 'versions'>;
 
@@ -91,85 +100,24 @@ export function matchTag(data: Listed, written: string): Match {
 	return listed ? { version: listed } : { reason: 'unlisted', candidates: all };
 }
 
-type Bound = { operator: string; version: string };
+const lowestOf = (versions: string[], { compare, normalize }: VersionScheme) =>
+	versions.reduce((lowest, version) =>
+		compare(normalize(version) ?? version, normalize(lowest) ?? lowest) < 0 ? version : lowest
+	);
 
-const OPERATOR =
-	/(\^|~>|~=|~|>=|<=|!=|==|=|>|<)?\s*v?(\d+(?:\.(?:\d+|[xX*]))*(?:[-+.]?[A-Za-z][\w.+-]*)?|\d+)/g;
-
-/** 자리 하나를 올린 버전. `1.2.3`의 첫 자리를 올리면 `2`다. */
-const bump = (parts: string[], at: number) =>
-	[...parts.slice(0, at), String(Number(parts[at] ?? 0) + 1)].join('.');
-
-/** `^1.2`, `~> 7.1`, `>=2,<3`을 위아래 경계로 푼다. 풀 줄 모르는 표기가 있으면 undefined다. */
-function boundsOf(range: string, ecosystem: Listed['ecosystem']): Bound[] | undefined {
-	if (/\|\||\s-\s|[[\]()]/.test(range)) return undefined;
-	const bounds: Bound[] = [];
-	for (const [, written = '', version] of range.matchAll(OPERATOR)) {
-		// Cargo는 숫자만 적으면 `^`고, Composer의 `~`는 마지막 자리만 풀어 준다.
-		const operator =
-			ecosystem === 'crates' && !written
-				? '^'
-				: ecosystem === 'packagist' && written === '~'
-					? '~>'
-					: written;
-		const wild = /\.[xX*]/.exec(version);
-		const base = wild ? version.slice(0, wild.index) : version;
-		const parts = base
-			.split(/[-+]/)[0]
-			.split('.')
-			.filter((part) => /^\d+$/.test(part));
-		if (!parts.length) return undefined;
-		const upTo = (at: number) =>
-			bounds.push({ operator: '>=', version: base }, { operator: '<', version: bump(parts, at) });
-		const firstNonZero = Math.max(
-			0,
-			parts.findIndex((part) => part !== '0')
-		);
-		if (wild) upTo(parts.length - 1);
-		else if (operator === '^') upTo(Math.min(firstNonZero, parts.length - 1));
-		else if (operator === '~') upTo(Math.min(1, parts.length - 1));
-		else if (operator === '~=' || operator === '~>') upTo(Math.max(0, parts.length - 2));
-		else if (operator === '' || operator === '=' || operator === '==') {
-			if (parts.length >= 3) bounds.push({ operator: '==', version: base });
-			else upTo(parts.length - 1);
-		} else bounds.push({ operator, version: base });
-	}
-	return bounds.length ? bounds : undefined;
-}
-
-/** 적힌 범위에 드는 버전만 고르게 한다. 범위를 다 풀지 못하면 전부 보여준다. */
-export function candidatesIn(data: Listed, range: string): string[] {
-	const all = stableVersions(data);
-	const scheme = schemeOf(data);
-	const bounds = boundsOf(range, data.ecosystem);
-	if (!scheme || !bounds) return all;
-	const tests = bounds.map(({ operator, version }) => ({
-		operator,
-		key: scheme.normalize(version)
-	}));
-	if (tests.some(({ key }) => key === undefined)) return all;
-	const fitting = all.filter((version) => {
-		const key = scheme.normalize(version);
-		if (key === undefined) return false;
-		return tests.every((test) => {
-			const order = scheme.compare(key, test.key as string);
-			switch (test.operator) {
-				case '>=':
-					return order >= 0;
-				case '>':
-					return order > 0;
-				case '<=':
-					return order <= 0;
-				case '<':
-					return order < 0;
-				case '!=':
-					return order !== 0;
-				default:
-					return order === 0;
-			}
-		});
-	});
-	return fitting.length ? fitting : all;
+/**
+ * 범위로 적힌 버전. 목록에서 범위에 드는 가장 낮은 버전을 찾는다.
+ * 아래쪽이 정해지지 않았으면 고르게 하고, 범위에 드는 버전이 없으면 전부 보여준다.
+ */
+function matchRange(data: Listed, written: string): Match {
+	const range = parseRange(written, data.ecosystem);
+	const candidates = range
+		? data.versions.filter((entry) => isInRange(range, entry)).map(({ version }) => version)
+		: [];
+	if (!range || !candidates.length) return { reason: 'range', candidates: stableVersions(data) };
+	return hasFloor(range)
+		? { floor: lowestOf(candidates, range.scheme), candidates }
+		: { reason: 'range', candidates };
 }
 
 export function matchPin(data: Listed, pin: Pin, written: string): Match {
@@ -181,10 +129,11 @@ export function matchPin(data: Listed, pin: Pin, written: string): Match {
 		case 'tag':
 			return matchTag(data, pin.tag);
 		case 'open':
+			if (pin.reason === 'range') return matchRange(data, written);
 			return {
 				reason: pin.reason,
 				...(pin.detail === undefined ? {} : { detail: pin.detail }),
-				candidates: pin.reason === 'range' ? candidatesIn(data, written) : stableVersions(data)
+				candidates: stableVersions(data)
 			};
 	}
 }

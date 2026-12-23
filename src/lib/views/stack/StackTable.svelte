@@ -17,7 +17,7 @@
 	import { count, wrappable } from '../cells.svelte';
 	import FileList from './FileList.svelte';
 	import StackName from './StackName.svelte';
-	import { sourceText } from './text.ts';
+	import { nothingText, sourceText } from './text.ts';
 	import VersionPicker from './VersionPicker.svelte';
 
 	type Props = {
@@ -36,6 +36,10 @@
 
 	const m = useMessages();
 	const lang = useLocale();
+
+	/** 이 줄의 버전은 이미 쓰는 것으로 치지 않는다. 범위로 적힌 줄에서 가장 낮은 버전을 골라 확정할 수 있다. */
+	const usedElsewhere = ({ product, version }: ListedRow) =>
+		new Set([...usedBy(product.slug)].filter((each) => each !== version));
 
 	const isFresh = (row: StackRow) => Boolean(fresh) && row.ids.includes(fresh);
 
@@ -88,24 +92,37 @@
 	{/if}
 {/snippet}
 
+{#snippet floor({ ranges }: StackRow)}
+	{#if ranges.length}
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (적힌 범위를 보려다 줄이 열리지 않게 막기만 한다) -->
+		<span class="subline" onclick={(event) => event.stopPropagation()}>
+			<Tooltip text={ranges.join(', ')}>{m.check.floor}</Tooltip>
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet version(row: ListedRow)}
 	{#if row.editable && onpick}
-		{const { ids, origin, candidates } = $derived(row.editable)}
+		{const { ids, candidates, reset } = $derived(row.editable)}
+		{const atFloor = $derived(row.ranges.length > 0)}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (버전을 고르다가 줄이 열리지 않게 막기만 한다) -->
-		<span onclick={(event) => event.stopPropagation()}>
+		<span class="pick" onclick={(event) => event.stopPropagation()}>
 			<VersionPicker
 				id={ids[0]}
 				name={row.name}
 				versions={candidates}
-				value={row.version}
-				used={usedBy(row.product.slug)}
-				clearable={origin === 'file'}
+				value={atFloor ? '' : row.version}
+				used={usedElsewhere(row)}
+				initial={atFloor
+					? row.version
+					: reset && { floor: m.check.floor, unknown: m.check.picker.unknown }[reset]}
 				onchange={(next) => onpick(row, next)}
 			/>
 		</span>
 	{:else}
 		{row.version}
 	{/if}
+	{@render floor(row)}
 	{#if row.entry.eol}<span class="subline">{m.package.eol.label}</span>{/if}
 	{#if isMoving(row)}<span class="subline inline-safe">{shortSafe(row)}</span>{/if}
 {/snippet}
@@ -135,7 +152,7 @@
 	{#if vulnerabilities.length}
 		<SeverityBadge level={stats.top} />{#if vulnerabilities.some(({ kev }) => kev)}{@render kevTag()}{/if}
 	{:else}
-		<span class="muted">{isListed(row) && row.entry.eol ? m.package.eol.label : m.common.noKnown}</span>
+		<span class="muted">{nothingText(row, m)}</span>
 		{#if modules.length}
 			<span class="subline">
 				<span class="strong">{m.check.moduleCount(modules.length)}</span>
@@ -221,6 +238,7 @@
 				{:else}
 					<td class="strong">
 						{row.version}
+						{@render floor(row)}
 						{#if row.safe}
 							<span class="subline inline-safe">{m.check.safe.shortSafe(row.safe)}</span>
 						{:else if row.saferLine}
@@ -286,6 +304,11 @@
 		font-weight: var(--font-weight-semibold);
 		line-height: 1.45;
 		vertical-align: 1px;
+	}
+
+	.pick:not(:last-child) {
+		display: block;
+		margin-bottom: var(--space-1);
 	}
 
 	.fresh td {

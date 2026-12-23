@@ -67,7 +67,7 @@
 								versions={row.candidates}
 								value=""
 								used={usedBy(row.product.slug)}
-								clearable
+								initial={m.check.picker.choose}
 								wide
 								onchange={(version) => onpick?.(row, version)}
 							/>

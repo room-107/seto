@@ -1,6 +1,7 @@
 import { identify, type StackCatalog } from './catalog.ts';
 import type { StackItem } from './items.ts';
 import { libraryOf } from './libraries.ts';
+import { explicitRange, parseRange, writtenFloor } from './ranges.ts';
 import { isListed, type StackReport, type UnknownRow } from './report.ts';
 import {
 	DETAIL,
@@ -34,16 +35,25 @@ const detailOf = (detail: string | undefined) =>
 export function encodeShare({ rows, unknown, unregistered }: StackReport): string {
 	const known = rows
 		.filter(isListed)
-		.map(({ product, entry }): ShareEntry => ({
-			list: 's',
-			name: product.slug,
-			written: entry.version
+		.flatMap(({ product, entry, ranges }): ShareEntry[] => {
+			const name = product.slug;
+			// 범위를 적으면 받는 쪽이 가장 낮은 버전을 다시 찾아 같은 줄과 같은 표시를 보여준다.
+			return ranges.length
+				? ranges.map((written) => ({ list: 'u', name, written, reason: 'range' }))
+				: [{ list: 's', name, written: entry.version }];
+		});
+	const checked = rows.flatMap((row): ShareEntry[] => {
+		if (isListed(row) || !NAME.test(row.name) || !EXACT.test(row.version)) return [];
+		const { name, version, ranges, library } = row;
+		const { source } = library;
+		const texts = ranges.map((range) => (EXACT.test(range) ? explicitRange(range, source) : range));
+		return (texts.length ? texts : [version]).map((written) => ({
+			list: 'o',
+			source,
+			name,
+			written
 		}));
-	const checked = rows.flatMap((row): ShareEntry[] =>
-		!isListed(row) && NAME.test(row.name) && EXACT.test(row.version)
-			? [{ list: 'o', source: row.library.source, name: row.name, written: row.version }]
-			: []
-	);
+	});
 	const open = unknown
 		.filter((row) => !isWithheld(row))
 		.map(({ product, source, name, written, reason, detail }): ShareEntry => ({
@@ -55,13 +65,15 @@ export function encodeShare({ rows, unknown, unregistered }: StackReport): strin
 		}));
 	const others = unregistered
 		.filter(({ name }) => NAME.test(name))
-		.map(({ source = 'npm', name, written, library }): ShareEntry => ({
+		.map(({ source = 'npm', name, written, library, reason }): ShareEntry => ({
 			list: 'u',
 			source,
 			name,
 			written: readable(written),
-			reason: UNREGISTERED,
-			...detailOf(library?.version)
+			// 까닭이 없으면 받는 쪽이 적힌 범위의 가장 낮은 버전으로 읽는다. 잠금 파일에 버전이 여러 개면 그것이 아니다.
+			...(reason === 'ambiguous'
+				? { reason }
+				: { reason: UNREGISTERED, ...(library?.range ? {} : detailOf(library?.version)) })
 		}));
 	return writeShare([...known, ...checked, ...open, ...others]);
 }
@@ -73,6 +85,13 @@ export type SharedStack = {
 };
 
 type Unregistered = { source: StackSource; name: string; written: string; version?: string };
+
+/** 받은 글이 그 생태계의 범위이고 가장 낮은 버전을 알 수 있는지. */
+function isRange(source: StackSource, written: string): boolean {
+	const range =
+		source === 'docker' || source === 'runtime' ? undefined : parseRange(written, source);
+	return range !== undefined && writtenFloor(range) !== undefined;
+}
 
 /** 링크를 만들 때는 등록되지 않았던 것. 그사이 등록됐으면 그 제품으로 읽는다. */
 function toUnregistered(
@@ -86,7 +105,7 @@ function toUnregistered(
 			? { kind: 'version', version }
 			: source === 'docker' || source === 'runtime'
 				? { kind: 'tag', tag: written }
-				: { kind: 'open', reason: 'series' };
+				: { kind: 'open', reason: isRange(source, written) ? 'range' : 'series' };
 	return {
 		id,
 		origin: 'file',
@@ -108,7 +127,7 @@ function toItem(entry: ShareEntry, id: string, catalog: StackCatalog): StackItem
 		return { id, origin: 'file', name, slug: name, written, pin, files: [] };
 	}
 	if (entry.list === 'o') {
-		// 라이브러리의 정확한 버전일 때만 저절로 보낸다. 손댄 링크의 다른 것은 확인하지 못한 줄로 남긴다.
+		// 라이브러리의 버전이나 범위일 때만 저절로 보낸다. 손댄 링크의 다른 것은 확인하지 못한 줄로 남긴다.
 		const exact = EXACT.test(written) ? { version: written } : {};
 		const item = toUnregistered({ source: entry.source, name, written, ...exact }, id, catalog);
 		return libraryOf(item) ? { ...item, send: true } : item;

@@ -40,6 +40,7 @@
 		type StackReport,
 		type StackRow
 	} from '#lib/stack/report.ts';
+	import { libraryKey } from '#lib/stack/libraries.ts';
 	import { createShareLink } from '#lib/stack/share-link.ts';
 	import { encodeShare } from '#lib/stack/share.ts';
 	import type { TranslatedTexts } from '#lib/view/localize.ts';
@@ -119,11 +120,14 @@
 	);
 	const unavailable = $derived(report.unknown.some(({ reason }) => reason === 'unavailable'));
 
-	const askable = $derived(
-		report.unregistered.flatMap(({ library, reason }) =>
-			library && reason === 'waiting' ? [library] : []
-		)
-	);
+	/** 범위와 버전으로 따로 적혀 있어도 같은 버전이면 한 번만 보낸다. */
+	const askable = $derived([
+		...new Map(
+			report.unregistered.flatMap(({ library, reason }) =>
+				library && reason === 'waiting' ? [[libraryKey(library), library]] : []
+			)
+		).values()
+	]);
 	const failed = $derived(report.unregistered.filter(({ reason }) => reason === 'failed').length);
 	const checked = $derived(report.rows.filter((row) => !isListed(row)).length);
 	/** 이름과 버전이 가는 곳. 걸린 것이 없으면 공개된 버전인지도 묻는다. */
@@ -202,12 +206,13 @@
 		const [id] = row.editable?.ids ?? row.ids;
 		actions?.pick(row, version);
 		await tick();
-		const changed = version ? showRow(id) : undefined;
+		// 범위로 적힌 것은 고르기 전으로 돌려도 가장 낮은 버전으로 위 표에 남는다.
+		const changed = showRow(id);
 		await tick();
 		focusPicker(id);
 		notice?.show(
 			changed
-				? m.check.notices.changed(row.product.name, version, verdictOf(changed, m))
+				? m.check.notices.changed(row.product.name, changed.version, verdictOf(changed, m))
 				: m.check.notices.returned(row.product.name)
 		);
 	}

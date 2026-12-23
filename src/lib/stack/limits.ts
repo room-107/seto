@@ -10,6 +10,8 @@ export const LIMITS = {
 	totalBytes: 40_000_000,
 	/** 한 번에 표에 넣는 스택 수. */
 	items: 500,
+	/** 파일에 적힌 버전의 길이. 무엇이 적혀 있어도 이보다 길게 두지 않는다. */
+	written: 80,
 	/** 공유 링크의 길이. */
 	linkLength: 60_000
 } as const;

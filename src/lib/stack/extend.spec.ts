@@ -159,7 +159,7 @@ describe('파일 더하기', () => {
 			librariesToCheck(session.items, new Map()).map(({ name, version }) => `${name} ${version}`);
 		const first = start(repository([manifest({ a: '1.0.0', c: '^3.0.0' })]));
 		const next = add(first, picked([manifest({ a: '1.0.0', inside: '1.0.0', b: '2.0.0' })]));
-		expect(sent(next)).toEqual(['a 1.0.0']);
+		expect(sent(next)).toEqual(['a 1.0.0', 'c 3.0.0']);
 
 		// 누른 동의는 그때 있던 것에만 미친다.
 		const agreed = {
@@ -167,7 +167,7 @@ describe('파일 더하기', () => {
 			session: { ...next.session, items: allowSending(next.session.items) }
 		};
 		const later = add(agreed, picked([manifest({ inside: '1.0.0', secret: '1.0.0' })]));
-		expect(sent(later)).toEqual(['a 1.0.0', 'inside 1.0.0', 'b 2.0.0']);
+		expect(sent(later)).toEqual(['a 1.0.0', 'c 3.0.0', 'inside 1.0.0', 'b 2.0.0']);
 
 		// 저장소의 범위라도 버전은 올린 잠금 파일에서 왔다.
 		expect(sent(add(first, picked([lock({ a: '1.0.0', c: '3.1.0' })])))).not.toContain('c 3.1.0');

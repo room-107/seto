@@ -1,20 +1,14 @@
 import semver from 'semver';
 import { field, fieldsOf, parseToml, textOf } from '../parse.ts';
+import { cargoRange } from '../ranges.ts';
 import type { Declared, InputFile, Pin } from '../types.ts';
 import { open, version } from './pins.ts';
 import type { LockedVersions } from './python.ts';
 
-/** Cargo에서 `1.2`는 `^1.2`다. */
-const asRange = (requirement: string) =>
-	requirement
-		.split(',')
-		.map((part) => (/^\s*\d/.test(part) ? `^${part.trim()}` : part.trim()))
-		.join(' ');
-
 function pinOf(requirement: string, locked: ReadonlySet<string> | undefined): Pin {
 	if (locked) {
 		const all = [...locked];
-		const range = asRange(requirement);
+		const range = cargoRange(requirement);
 		const fitting =
 			all.length > 1 && semver.validRange(range)
 				? all.filter((candidate) => semver.satisfies(candidate, range))

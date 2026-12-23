@@ -13,12 +13,18 @@ export function filesText(files: string[], m: Messages, shown = SHOWN_FILES): st
 		: names;
 }
 
-/** 한 줄의 결과를 짧은 말로. 지원이 끝난 계열은 걸린 것이 없어도 없다고 적지 않는다. */
+/** 걸린 것이 없는 줄에 적는 말. 없다고 할 수 없으면 그 까닭을 적는다. */
+export function nothingText(row: StackRow, m: Messages): string {
+	if (!isListed(row)) return m.common.noKnown;
+	if (row.entry.eol) return m.package.eol.label;
+	return row.affectedInRange ? m.check.affectedInRange : m.common.noKnown;
+}
+
+/** 한 줄의 결과를 짧은 말로. */
 export function verdictOf(row: StackRow, m: Messages): string {
 	if (row.vulnerabilities.length) return m.check.verdict.affected(row.vulnerabilities.length);
-	if (!isListed(row)) return m.common.noKnown;
-	if (row.modules.length) return m.check.verdict.modules(row.modules.length);
-	return row.entry.eol ? m.package.eol.label : m.common.noKnown;
+	if (isListed(row) && row.modules.length) return m.check.verdict.modules(row.modules.length);
+	return nothingText(row, m);
 }
 
 /** 등록된 제품이 아닌 스택의 이름 아래에 적는, 그 이름이 있는 곳. */

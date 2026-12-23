@@ -365,6 +365,10 @@ export const ko = {
 			`${name} ${version} 취약점 ${count}건 보기`,
 		openModules: (name: string, version: string, count: number) =>
 			`${name} ${version} 선택 모듈 취약점 ${count}건 보기`,
+		/** 범위로 적혀 있어 그 범위의 가장 낮은 버전으로 확인했다. */
+		floor: '최소 버전 기준',
+		/** 가장 낮은 버전에는 없지만 범위 안의 다른 버전에는 취약점이 있다. */
+		affectedInRange: '다른 버전에 취약점 있음',
 		allVersions: (name: string) => `${name} 모든 버전`,
 		safe: {
 			shortSafe: (version: string) => `권장 ${version}`,
