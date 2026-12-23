@@ -69,9 +69,15 @@ function serve({ ids = {}, records = {}, published = [], down }: Server) {
 				package: { versions: Object.fromEntries(versions.map((each) => [each.split('@')[1], {}])) }
 			});
 		}
+		// deps.dev는 표기만 다른 같은 버전을 함께 물으면 모두 먼저 물은 표기로 적어 답한다.
+		const plain = ({ versionKey: { name, version } }: { versionKey: Record<string, string> }) =>
+			`${name}@${version.replace(/(?:\.0)+$/, '')}`;
 		return reply({
-			responses: body?.requests?.map((request) => ({
-				request,
+			responses: body?.requests?.map((request, _index, all) => ({
+				request:
+					request.versionKey.system === 'PYPI'
+						? all.find((each) => plain(each) === plain(request))
+						: request,
 				...(published.includes(`${request.versionKey.name}@${request.versionKey.version}`)
 					? { version: request }
 					: {})
@@ -125,6 +131,23 @@ describe('checkLibraries', () => {
 		expect(await check(npm('in-house'))).toEqual({ status: 'unlisted' });
 		expect(await check(php('one/php'))).toEqual({ status: 'clean' });
 		expect(await check(php('in/house'))).toEqual({ status: 'unlisted' });
+	});
+
+	it('자리가 모자란 버전은 배포한 표기로도 찾는다', async () => {
+		serve({ published: ['a@7.1.0', 'b@7', 'one/php@3.0.0'] });
+		const library = (source: Library['source'], name: string, version: string): Library => ({
+			source,
+			name,
+			version
+		});
+		expect(await check(library('rubygems', 'a', '7.1'))).toEqual({ status: 'clean' });
+		expect(await check(library('pypi', 'b', '7'))).toEqual({ status: 'clean' });
+		expect(await check(library('packagist', 'one/php', '3.0'))).toEqual({ status: 'clean' });
+		expect(await check(library('maven', 'a:a', '7.1'))).toEqual({ status: 'unlisted' });
+
+		serve({ published: ['b@7.0.0'] });
+		const both = await checkLibraries([library('pypi', 'b', '7.0'), library('pypi', 'b', '7.0.0')]);
+		expect([...both.values()]).toEqual([{ status: 'clean' }, { status: 'clean' }]);
 	});
 
 	it.each(['querybatch', 'GHSA-2', 'deps.dev'])(

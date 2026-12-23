@@ -312,23 +312,41 @@ async function findSafe(
 
 type Published = Map<string, boolean>;
 
+/** `2.1`과 `2.1.0`이 같은 버전이고, 배포하는 쪽이 어느 쪽으로든 적는 곳. */
+const LOOSE: ReadonlySet<LibrarySource> = new Set<LibrarySource>(['pypi', 'rubygems', 'packagist']);
+
+/** 공개된 버전은 배포한 표기로만 찾는다. `2.1`로 적혀 있으면 `2.1.0`으로도 묻는다. */
+function spellingsOf({ source, version }: Library): string[] {
+	if (!LOOSE.has(source) || !/^\d+(?:\.\d+)?$/.test(version)) return [version];
+	const missing = 3 - version.split('.').length;
+	return Array.from({ length: missing + 1 }, (_, count) => version + '.0'.repeat(count));
+}
+
 async function askDepsDev(libraries: readonly Library[], published: Published): Promise<void> {
-	const nameIn = ({ source, name, version }: Library) =>
-		[ECOSYSTEMS[source].deps, name, version].join('\n');
-	const byName = new Map(libraries.map((library) => [nameIn(library), libraryKey(library)]));
-	const requests = libraries.map(({ source, name, version }) => ({
-		versionKey: { system: ECOSYSTEMS[source].deps, name, version }
-	}));
+	const loose = new Set([...LOOSE].map((source) => ECOSYSTEMS[source].deps));
+	/** 표기만 다른 같은 버전을 함께 물으면 답에는 그 가운데 하나만 적혀 온다. */
+	const nameIn = (system = '', name = '', version = '') =>
+		[system, name, loose.has(system) ? version.replace(/(?:\.0)+$/, '') : version].join('\n');
+	const byName = new Map<string, Set<string>>();
+	for (const library of libraries) {
+		const name = nameIn(ECOSYSTEMS[library.source].deps, library.name, library.version);
+		byName.set(name, (byName.get(name) ?? new Set()).add(libraryKey(library)));
+	}
+	const requests = libraries.flatMap((library) =>
+		spellingsOf(library).map((version) => ({
+			versionKey: { system: ECOSYSTEMS[library.source].deps, name: library.name, version }
+		}))
+	);
 	let pageToken: string | undefined;
 	for (let page = 0; page < MAX_PAGES && (page === 0 || pageToken); page++) {
 		const answer = await requestJson(DEPS, { requests, ...(pageToken ? { pageToken } : {}) });
 		for (const response of listOf(field(answer, 'responses'))) {
 			const asked = field(field(response, 'request'), 'versionKey');
-			const key = byName.get(
-				['system', 'name', 'version'].map((part) => textAt(asked, part)).join('\n')
-			);
+			const name = nameIn(textAt(asked, 'system'), textAt(asked, 'name'), textAt(asked, 'version'));
 			const found = field(field(response, 'version'), 'versionKey') !== undefined;
-			if (key !== undefined) published.set(key, found);
+			for (const key of byName.get(name) ?? []) {
+				published.set(key, found || published.get(key) === true);
+			}
 		}
 		pageToken = textAt(answer, 'nextPageToken');
 	}
@@ -348,8 +366,12 @@ async function askPackagist(library: Library, published: Published): Promise<voi
 	if (response.status === 404) published.set(key, false);
 	if (!response.ok) return;
 	const versions = fieldsOf(field(field(await response.json(), 'package'), 'versions'));
-	const plain = library.version.replace(/^v/i, '');
-	published.set(key, Object.hasOwn(versions, plain) || Object.hasOwn(versions, `v${plain}`));
+	const plain = { ...library, version: library.version.replace(/^v/i, '') };
+	const listed = spellingsOf(plain).flatMap((version) => [version, `v${version}`]);
+	published.set(
+		key,
+		listed.some((version) => Object.hasOwn(versions, version))
+	);
 }
 
 /** 공개된 버전인지. 답을 받지 못한 것은 넣지 않는다. */
