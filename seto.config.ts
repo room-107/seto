@@ -30,7 +30,8 @@ export type Target = {
 	github?: GithubProduct;
 	db?: DbSource;
 	/**
-	 * 사이트에 내보내지 않는 이유. 검증을 통과하지 못했거나 버전 목록이 멈춘 대상이다.
+	 * 사이트에 내보내지 않는 이유. 검증을 통과하지 못했거나, 버전 목록이 멈췄거나,
+	 * 후속 제품으로 바뀐 대상이다.
 	 * 지우고 다시 수집하면 공개된다.
 	 */
 	excluded?: string;
@@ -148,6 +149,9 @@ const HASHICORP = 'security@hashicorp.com';
  */
 const stopped = (last: string, actual: string) =>
 	`버전 목록이 ${last}에서 멈췄다. 실제 최신은 ${actual}`;
+
+/** 배포자가 후속 제품으로 옮기라고 알린 대상을 숨기는 이유. 2026-12-23에 확인했다. */
+const replaced = (reason: string, successor: string) => `${reason}. 후속은 ${successor}`;
 
 /** Maven은 `그룹:아티팩트`로 등록돼 있고 주소에는 아티팩트 이름만 쓴다. */
 const maven = (name: string, icon?: string, slug = name.split(':')[1]): Target => ({
@@ -1477,7 +1481,7 @@ export const targets: Target[] = [
 	of('nuget', 'backend', 'MySqlConnector', { slug: 'mysqlconnector', icon: 'mysql' }),
 	of('nuget', 'backend', 'System.Data.SqlClient', { slug: 'system-data-sqlclient', icon: 'dotnet' }),
 	of('nuget', 'backend', 'Microsoft.Data.Sqlite', { slug: 'microsoft-data-sqlite', icon: 'sqlite' }),
-	of('nuget', 'backend', 'Grpc.Core', { slug: 'grpc-core' }),
+	of('nuget', 'backend', 'Grpc.Core', { slug: 'grpc-core', excluded: replaced('유지보수만 하고 정식 버전은 2.46.6(2023)이 마지막이다', 'Grpc.Net.Client') }),
 	of('nuget', 'backend', 'Grpc.Net.Client', { slug: 'grpc-net-client' }),
 	of('nuget', 'backend', 'Hangfire.Core', { slug: 'hangfire-core' }),
 	of('nuget', 'backend', 'MassTransit', { slug: 'masstransit' }),
@@ -1496,7 +1500,7 @@ export const targets: Target[] = [
 	of('nuget', 'backend', 'AWSSDK.S3', { slug: 'awssdk-s3' }),
 	of('nuget', 'backend', 'Oracle.ManagedDataAccess.Core', { slug: 'oracle-manageddataaccess-core' }),
 	of('nuget', 'backend', 'Microsoft.Azure.Cosmos', { slug: 'microsoft-azure-cosmos', icon: 'dotnet' }),
-	of('nuget', 'backend', 'Elasticsearch.Net', { slug: 'elasticsearch-net', icon: 'elasticsearch' }),
+	of('nuget', 'backend', 'Elasticsearch.Net', { slug: 'elasticsearch-net', icon: 'elasticsearch', excluded: replaced('NuGet에 Legacy로 표시됐다', 'Elastic.Clients.Elasticsearch') }),
 	of('nuget', 'backend', 'RabbitMQ.Client', { slug: 'rabbitmq-client', icon: 'rabbitmq' }),
 	of('nuget', 'backend', 'Confluent.Kafka', { slug: 'confluent-kafka', icon: 'apachekafka' }),
 	of('nuget', 'backend', 'NServiceBus', { slug: 'nservicebus' }),
@@ -1542,7 +1546,7 @@ export const targets: Target[] = [
 	of('nuget', 'desktop', 'Microsoft.Web.WebView2', { slug: 'microsoft-web-webview2', icon: 'dotnet' }),
 	of('nuget', 'desktop', 'CefSharp.Common', { slug: 'cefsharp-common' }),
 	of('nuget', 'mobile', 'Microsoft.Maui.Controls', { slug: 'microsoft-maui-controls', icon: 'dotnet' }),
-	of('nuget', 'mobile', 'Xamarin.Forms', { slug: 'xamarin-forms' }),
+	of('nuget', 'mobile', 'Xamarin.Forms', { slug: 'xamarin-forms', excluded: replaced('2024-05-01에 지원이 끝났다', '.NET MAUI') }),
 
 	// 서버로 띄워 쓰는 인프라·운영 도구와 데이터베이스(쿠버네티스, Grafana, Loki, n8n 등). 2026-12-23에 더했다.
 	// 등록 이름이 저장소 주소라서(github.com/docker/docker) 화면에는 제품 이름(label)을 적는다.
