@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findDuplicateSlugs, findFileLikeSlugs, targets } from '../../seto.config.ts';
+import { findDuplicateSlugs, findFileLikeSlugs, slugOf, targets } from '../../seto.config.ts';
+import { LOCALES } from './i18n/locales.ts';
 
 describe('seto.config', () => {
 	it('주소에 쓰는 이름이 대상끼리 겹치지 않는다', () => {
@@ -20,5 +22,22 @@ describe('seto.config', () => {
 				{ ecosystem: 'db', name: 'Redis', role: 'server' }
 			])
 		).toEqual(['redis']);
+	});
+
+	// 종류 이름과 같은 주소(/ko/go)가 생기면 `/ko/go/*` 규칙이 그 페이지의 데이터 파일을 가로챈다.
+	it('옛 주소 리다이렉트가 패키지 페이지와 그 데이터 파일을 가로채지 않는다', () => {
+		const sources = readFileSync(new URL('../../static/_redirects', import.meta.url), 'utf8')
+			.split('\n')
+			.map((line) => line.trim())
+			.filter((line) => line && !line.startsWith('#'))
+			.map((line) => line.split(/\s+/)[0]);
+		const caught = (path: string) =>
+			sources.some((source) =>
+				source.endsWith('/*') ? path.startsWith(source.slice(0, -1)) : source === path
+			);
+		const paths = LOCALES.flatMap((lang) =>
+			targets.map(slugOf).flatMap((slug) => [`/${lang}/${slug}`, `/${lang}/${slug}/__data.json`])
+		);
+		expect(paths.filter(caught)).toEqual([]);
 	});
 });
