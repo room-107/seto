@@ -3,7 +3,15 @@ import type { EcosystemId } from '#lib/data/types.ts';
 /** 메인 목록을 거르는 두 기준. 역할은 설정에서 정하고, 언어는 저장소 종류에서 나온다(없으면 설정에서 준다). */
 
 /** 화면에 적는 이름은 메시지 파일에 있다. */
-export const ROLE_IDS = ['frontend', 'backend', 'common', 'server', 'runtime', 'mobile'] as const;
+export const ROLE_IDS = [
+	'frontend',
+	'backend',
+	'common',
+	'server',
+	'runtime',
+	'mobile',
+	'desktop'
+] as const;
 
 export type RoleId = (typeof ROLE_IDS)[number];
 

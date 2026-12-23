@@ -3,7 +3,7 @@ export const ko = {
 	site: {
 		title: 'SETO: 버전별 취약점',
 		description:
-			'자주 쓰는 기술 스택의 버전마다 걸리는 취약점(CVE)과 심각도, 안전한 버전을 표로 확인합니다.',
+			'자주 쓰는 기술 스택의 버전마다 걸리는 취약점(CVE)과 심각도, 권장 버전을 표로 확인합니다.',
 		language: '화면 언어',
 		ogImageAlt: 'SETO 로고: 초록 윗면의 상자'
 	},
@@ -33,7 +33,8 @@ export const ko = {
 		common: '공용',
 		server: '데이터베이스·서버',
 		runtime: '언어·런타임',
-		mobile: '모바일'
+		mobile: '모바일',
+		desktop: '데스크톱'
 	},
 	home: {
 		heading: '버전별 취약점',
@@ -61,7 +62,7 @@ export const ko = {
 	package: {
 		title: (name: string) => `${name} 버전별 취약점 · SETO`,
 		description: (name: string) =>
-			`${name}의 버전마다 걸리는 취약점(CVE)과 심각도, CVSS, EPSS, 안전한 버전.`,
+			`${name}의 버전마다 걸리는 취약점(CVE)과 심각도, CVSS, EPSS, 권장 버전.`,
 		latest: '최신 정식 버전',
 		latestAffected: (severity: string, count: number) => `${severity} 포함 ${count}건`,
 		total: '등록된 취약점 전체',
@@ -97,7 +98,7 @@ export const ko = {
 			total: '전체',
 			cvss: '최고 CVSS',
 			epss: '최고 EPSS',
-			safe: '안전한 버전'
+			safe: '권장 버전'
 		},
 		openVersion: (version: string, count: number) => `${version} 취약점 ${count}건 보기`,
 		noSafeInLine: '같은 메이저에 없음',
@@ -117,8 +118,8 @@ export const ko = {
 		listOf: (name: string) => `${name} 목록`,
 		known: (count: number) => `알려진 취약점 ${count}건`,
 		registered: (count: number) => `지금까지 등록된 취약점 ${count}건`,
-		safe: '안전한 버전',
-		noSafeInLine: '같은 메이저에 안전한 버전 없음',
+		safe: '권장 버전',
+		noSafeInLine: '같은 메이저에 권장 버전 없음',
 		saferLine: '상위 메이저',
 		eol: (date: string) =>
 			`이 계열은 ${date}에 지원이 끝났습니다. 그 뒤에 공개된 취약점은 여기에 없을 수 있습니다.`,

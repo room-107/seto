@@ -69,7 +69,7 @@
 			{:else}
 				<Dialog.Header>
 					<Dialog.Title>next 16.4.0-canary.63</Dialog.Title>
-					<p>알려진 취약점 {cveRows.length}건. 안전한 버전은 <b>16.4.5</b></p>
+					<p>알려진 취약점 {cveRows.length}건. 권장 버전은 <b>16.4.5</b></p>
 				</Dialog.Header>
 				<Dialog.Content flush>
 					<TableScroll variant="dialog" label="취약점 목록">

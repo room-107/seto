@@ -4,7 +4,7 @@ export const ja: Messages = {
 	site: {
 		title: 'SETO: バージョン別の脆弱性',
 		description:
-			'よく使う技術スタックの各バージョンに該当する脆弱性(CVE)と深刻度、安全なバージョンを表で確認できます。',
+			'よく使う技術スタックの各バージョンに該当する脆弱性(CVE)と深刻度、推奨バージョンを表で確認できます。',
 		language: '表示言語',
 		ogImageAlt: 'SETO のロゴ: 上面が緑の箱'
 	},
@@ -34,7 +34,8 @@ export const ja: Messages = {
 		common: '共通',
 		server: 'データベース・サーバー',
 		runtime: '言語・ランタイム',
-		mobile: 'モバイル'
+		mobile: 'モバイル',
+		desktop: 'デスクトップ'
 	},
 	home: {
 		heading: 'バージョン別の脆弱性',
@@ -62,7 +63,7 @@ export const ja: Messages = {
 	package: {
 		title: (name) => `${name} バージョン別の脆弱性 · SETO`,
 		description: (name) =>
-			`${name} の各バージョンに該当する脆弱性(CVE)と深刻度、CVSS、EPSS、安全なバージョン。`,
+			`${name} の各バージョンに該当する脆弱性(CVE)と深刻度、CVSS、EPSS、推奨バージョン。`,
 		latest: '最新安定版',
 		latestAffected: (severity, count) => `${severity} を含む${count}件`,
 		total: '登録済みの脆弱性 合計',
@@ -98,7 +99,7 @@ export const ja: Messages = {
 			total: '合計',
 			cvss: '最高 CVSS',
 			epss: '最高 EPSS',
-			safe: '安全なバージョン'
+			safe: '推奨バージョン'
 		},
 		openVersion: (version, count) => `${version} の脆弱性${count}件を見る`,
 		noSafeInLine: '同じメジャーにはなし',
@@ -118,8 +119,8 @@ export const ja: Messages = {
 		listOf: (name) => `${name} の一覧`,
 		known: (count) => `既知の脆弱性${count}件`,
 		registered: (count) => `これまでに登録された脆弱性${count}件`,
-		safe: '安全なバージョン',
-		noSafeInLine: '同じメジャーに安全なバージョンなし',
+		safe: '推奨バージョン',
+		noSafeInLine: '同じメジャーに推奨バージョンなし',
 		saferLine: '上位メジャー',
 		eol: (date) =>
 			`この系列は ${date} にサポートが終了しました。それ以降に公開された脆弱性はここにない場合があります。`,

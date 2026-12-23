@@ -6,7 +6,7 @@ export const en: Messages = {
 	site: {
 		title: 'SETO: Vulnerabilities by version',
 		description:
-			'The vulnerabilities (CVEs), severity and safe version for each version of a popular tech stack.',
+			'The vulnerabilities (CVEs), severity and recommended version for each version of a popular tech stack.',
 		language: 'Display language',
 		ogImageAlt: 'SETO logo: a box with a green top'
 	},
@@ -36,7 +36,8 @@ export const en: Messages = {
 		common: 'General',
 		server: 'Databases & servers',
 		runtime: 'Languages & runtimes',
-		mobile: 'Mobile'
+		mobile: 'Mobile',
+		desktop: 'Desktop'
 	},
 	home: {
 		heading: 'Vulnerabilities by version',
@@ -64,7 +65,7 @@ export const en: Messages = {
 	package: {
 		title: (name) => `${name} vulnerabilities by version · SETO`,
 		description: (name) =>
-			`Vulnerabilities (CVEs), severity, CVSS, EPSS and the safe version for each version of ${name}.`,
+			`Vulnerabilities (CVEs), severity, CVSS, EPSS and the recommended version for each version of ${name}.`,
 		latest: 'Latest stable',
 		latestAffected: (severity, count) => `${count} including ${severity}`,
 		total: 'Vulnerabilities on record',
@@ -101,7 +102,7 @@ export const en: Messages = {
 			total: 'Total',
 			cvss: 'Highest CVSS',
 			epss: 'Highest EPSS',
-			safe: 'Safe version'
+			safe: 'Recommended version'
 		},
 		openVersion: (version, count) =>
 			`View ${count} ${plural(count, 'vulnerability', 'vulnerabilities')} in ${version}`,
@@ -123,8 +124,8 @@ export const en: Messages = {
 		listOf: (name) => `${name} list`,
 		known: (count) => `${count} known ${plural(count, 'vulnerability', 'vulnerabilities')}`,
 		registered: (count) => `${count} ${plural(count, 'vulnerability', 'vulnerabilities')} on record`,
-		safe: 'Safe version',
-		noSafeInLine: 'No safe version in this major',
+		safe: 'Recommended version',
+		noSafeInLine: 'No recommended version in this major',
 		saferLine: 'Next major',
 		eol: (date) =>
 			`This release line reached end of life on ${date}. Vulnerabilities disclosed after that may not be listed here.`,

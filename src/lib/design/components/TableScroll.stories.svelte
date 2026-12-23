@@ -134,7 +134,7 @@
 								direction={directionOf('epss')}
 								onsort={() => toggleSort('epss')}
 							/>
-							<th>안전한 버전</th>
+							<th>권장 버전</th>
 							<th><span class="sr-only">열기</span></th>
 						</tr>
 					</thead>
