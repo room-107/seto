@@ -33,7 +33,7 @@ const packages = [
 	]),
 	summary('npm', 'express', 'backend', [['CVE-2024-29041', 'GHSA-rv95-896h-c2vc']]),
 	summary('pypi', 'django', 'backend'),
-	summary('db', 'PostgreSQL', 'server')
+	summary('db', 'PostgreSQL', 'database')
 ];
 const ids: IdIndex = Object.fromEntries(packages.map((item) => [item.slug, item.ids]));
 const names = (query: Parameters<typeof findPackages>[1]) =>

@@ -9,7 +9,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BrandIconData, PackageData, PackageSummary, SiteIndex } from '#lib/data/types.ts';
 import { findDuplicateSlugs, findFileLikeSlugs, targets, type Target } from '../seto.config.ts';
-import { buildPackage, type SharedSources } from './collect/build-package.ts';
+import { buildPackage, described, type SharedSources } from './collect/build-package.ts';
 import { loadCweNames } from './collect/cwe.ts';
 import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
 import { loadEpss } from './collect/epss.ts';
@@ -54,6 +54,17 @@ async function collect(target: Target, sources: SharedSources) {
 	return built.summary;
 }
 
+/**
+ * 다시 수집하지 않은 대상의 지난 요약. 이름, 역할, 언어, 아이콘은 지금 설정을 따른다.
+ * 일부만 수집해도(`--only`) 설정에서 바꾼 분류와 화면 이름이 목록에 반영된다.
+ */
+function reused(summary: PackageSummary | undefined, target: Target): PackageSummary | undefined {
+	if (!summary) return undefined;
+	// 새로 수집했을 때와 같은 순서로 적어, 일부만 수집해도 목록 파일의 줄이 달라지지 않게 한다.
+	const { ecosystem, slug, name: _name, role: _role, language: _language, icon: _icon, ...rest } = summary;
+	return { ecosystem, slug, ...described(target), ...rest };
+}
+
 const duplicates = findDuplicateSlugs(targets);
 if (duplicates.length) throw new Error(`주소 이름이 겹친다: ${duplicates.join(', ')}`);
 const fileLike = findFileLikeSlugs(targets);
@@ -73,14 +84,14 @@ const results = await Promise.all(
 			else await rm(path.join(DATA_DIR, `${key}.json`), { force: true });
 			return undefined;
 		}
-		if (only && !only.has(key)) return previous.get(key);
+		if (only && !only.has(key)) return reused(previous.get(key), target);
 		try {
 			const summary = await collect(target, sources);
 			console.log(`${key}: 버전 ${summary.stableCount + summary.prereleaseCount}개, 취약점 ${summary.total}건`);
 			return summary;
 		} catch (error) {
 			failures.push(`${key}: ${error instanceof Error ? error.message : String(error)}`);
-			return previous.get(key);
+			return reused(previous.get(key), target);
 		}
 	})
 );

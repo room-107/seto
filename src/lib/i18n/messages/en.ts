@@ -34,7 +34,8 @@ export const en: Messages = {
 		frontend: 'Frontend',
 		backend: 'Backend',
 		common: 'General',
-		server: 'Databases & servers',
+		database: 'Databases',
+		infra: 'Infrastructure',
 		runtime: 'Languages & runtimes',
 		mobile: 'Mobile',
 		desktop: 'Desktop'

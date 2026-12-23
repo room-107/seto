@@ -31,7 +31,8 @@ export const ko = {
 		frontend: '프론트엔드',
 		backend: '백엔드',
 		common: '공용',
-		server: '데이터베이스·서버',
+		database: '데이터베이스',
+		infra: '인프라',
 		runtime: '언어·런타임',
 		mobile: '모바일',
 		desktop: '데스크톱'

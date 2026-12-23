@@ -7,7 +7,8 @@ export const ROLE_IDS = [
 	'frontend',
 	'backend',
 	'common',
-	'server',
+	'database',
+	'infra',
 	'runtime',
 	'mobile',
 	'desktop'

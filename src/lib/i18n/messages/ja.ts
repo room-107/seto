@@ -32,7 +32,8 @@ export const ja: Messages = {
 		frontend: 'フロントエンド',
 		backend: 'バックエンド',
 		common: '共通',
-		server: 'データベース・サーバー',
+		database: 'データベース',
+		infra: 'インフラ',
 		runtime: '言語・ランタイム',
 		mobile: 'モバイル',
 		desktop: 'デスクトップ'

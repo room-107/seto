@@ -137,6 +137,16 @@ function withoutCoveredExact(vulnerability: Vulnerability, scheme: VersionScheme
 	return { ...vulnerability, exact: loose.length ? loose : undefined };
 }
 
+/** 요약에서 설정이 정하는 값. 수집 결과와 상관없이 대상 목록만 보고 안다. */
+export function described(target: Target): Pick<PackageSummary, 'name' | 'role' | 'language' | 'icon'> {
+	return {
+		name: target.label ?? target.name,
+		role: target.role,
+		...(target.language ? { language: target.language } : {}),
+		icon: target.icon
+	};
+}
+
 export type BuiltPackage = { data: PackageData; summary: PackageSummary };
 
 /** previous는 지난 수집 결과다. 그때 보충해 넣은 취약점을 이번에도 확인하는 데 쓴다. */
@@ -277,10 +287,7 @@ export async function buildPackage(
 		summary: {
 			ecosystem: target.ecosystem,
 			slug,
-			name: target.label ?? target.name,
-			role: target.role,
-			...(target.language ? { language: target.language } : {}),
-			icon: target.icon,
+			...described(target),
 			latest: latest.version,
 			latestReleased: latest.released,
 			latestSeverity: highestSeverity(latestVulns.map((index) => vulnerabilities[index].severity)),

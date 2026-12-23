@@ -19,7 +19,7 @@ describe('seto.config', () => {
 		expect(
 			findDuplicateSlugs([
 				{ ecosystem: 'npm', name: 'redis', role: 'backend' },
-				{ ecosystem: 'db', name: 'Redis', role: 'server' }
+				{ ecosystem: 'db', name: 'Redis', role: 'database' }
 			])
 		).toEqual(['redis']);
 	});
