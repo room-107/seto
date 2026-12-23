@@ -27,6 +27,11 @@ export type Ecosystem = {
 	queryAffectedIds(name: string, version: string): Promise<string[]>;
 	/** 대조하는 출처가 알고 있는 번호 전부. 출처가 늦게 채워지는 종류만 준다. queryAffectedIds 뒤에 부른다. */
 	knownIds?(name: string): Promise<Set<string> | undefined>;
+	/**
+	 * 대조하는 출처가 답하지만 그 버전에서는 표의 대상이 아닌 번호인지. 출처가 다른 제품을
+	 * 섞어 적는 종류만 준다.
+	 */
+	outOfScope?(name: string, id: string, version: string): Promise<boolean>;
 };
 
 type OsvBacked = Pick<Ecosystem, 'loadVulnerabilities' | 'queryAffectedIds'>;

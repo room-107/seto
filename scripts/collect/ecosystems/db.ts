@@ -1,5 +1,11 @@
 import type { Interval, KnownSeverity, Vulnerability } from '#lib/data/types.ts';
 import { toCveIntervals } from '#lib/judge/cve-record.ts';
+import {
+	addOmittedLines,
+	intervalsOfLines,
+	parseDotnetProduct,
+	readDotnetAffected
+} from '#lib/judge/dotnet.ts';
 import { supportedOn, type Lifecycle } from '#lib/judge/lifecycle.ts';
 import { toLineIntervals } from '#lib/judge/runs.ts';
 import { supplementBelow } from '#lib/judge/supplement.ts';
@@ -16,13 +22,18 @@ import {
 	type CveRecord,
 	type CvssMetric
 } from '../cve-list.ts';
+import { loadDotnetAnnouncements, type Advisory } from '../dotnet-announcements.ts';
 import { requestJson } from '../http.ts';
 import { isNodeAffected, loadNodeCore } from '../node-core.ts';
 import { searchNvd, type NvdCpeMatch, type NvdCve } from '../nvd.ts';
 import { pickReferences } from '../references.ts';
 import { isRubyAffected, loadRubyAdvisories } from '../ruby-advisories.ts';
 import { excerpt, firstSentence } from '../text.ts';
-import { knownVendorIds, queryVendorAdvisories } from '../vendor-advisories.ts';
+import {
+	isOutsideAdvisoryScope,
+	knownVendorIds,
+	queryVendorAdvisories
+} from '../vendor-advisories.ts';
 
 /**
  * 데이터베이스·서버. CVE 번호는 NVD에서 찾고, 영향 버전은 CVE 공식 기록(cvelistV5)에서
@@ -33,7 +44,8 @@ const SERIES: Record<DbSource['series'], (parts: number[]) => string> = {
 	major: ([major]) => String(major),
 	minor: ([major, minor = 0]) => `${major}.${minor}`,
 	postgresql: ([major, minor = 0]) => (major >= 10 ? String(major) : `${major}.${minor}`),
-	nodejs: ([major, minor = 0]) => (major >= 1 ? String(major) : `0.${minor}`)
+	nodejs: ([major, minor = 0]) => (major >= 1 ? String(major) : `0.${minor}`),
+	dotnet: ([major, minor = 0]) => (major >= 5 ? String(major) : `${major}.${minor}`)
 };
 
 function sourceOf(name: string): DbSource {
@@ -96,6 +108,90 @@ function nvdRanges(
 	return { intervals, exact: [...new Set(exact)] };
 }
 
+/**
+ * 제품 이름에 계열이 붙는 제품(.NET)의 범위. 번호를 낸 곳이 제조사면 그 기록이 말하는 제품이 전부다.
+ * NuGet 패키지나 SDK만의 취약점에 NVD가 런타임 CPE를 붙여 두어도 따르지 않고, 제조사가 버전을
+ * 적지 않은 계열만 NVD로 채운다. 기록에 아예 없는 계열은 제조사의 보안 공지로 채운다.
+ * 다른 기관이 낸 번호(HTTP/2, Brotli)는 NVD의 분석 범위를 쓴다.
+ */
+function versionedRanges(
+	record: CveRecord,
+	nvd: NvdCve | undefined,
+	source: DbSource,
+	scheme: VersionScheme,
+	lifecycle: Lifecycle,
+	advisory?: Advisory
+): Ranges | { reason: 'other-product' | 'no-versions' } {
+	const affected = readDotnetAffected(record.containers.cna.affected ?? [], source.products, scheme);
+	const { intervals, unstated } = affected;
+	// NVD가 `2.1`처럼 계열만 적은 값은 2.1.0 하나로 읽히므로 세 자리 버전만 받는다.
+	const analysed = nvdRanges(nvd, source, scheme);
+	const exact = analysed.exact.filter((version) => version.split('.').length === 3);
+	if (record.cveMetadata.assignerShortName !== 'microsoft') {
+		if (!analysed.intervals.length && !exact.length) return { reason: 'other-product' };
+		return { intervals: analysed.intervals, exact, fromVendor: false };
+	}
+	const filled = intervalsOfLines(analysed.intervals, unstated, scheme);
+	const assessed = supportedOn(lifecycle, record.cveMetadata.datePublished?.slice(0, 10) ?? '');
+	const older = supplementBelow(intervals, analysed.intervals, scheme, assessed);
+	const vendor = addOmittedLines(affected, advisory?.intervals ?? [], scheme);
+	const added = JSON.stringify(vendor) !== JSON.stringify(intervals);
+	const found = [...vendor, ...filled, ...older.filter((item) => !filled.includes(item))];
+	if (!found.length) {
+		const named = (record.containers.cna.affected ?? []).some((entry) =>
+			parseDotnetProduct(entry.product ?? '', source.products)
+		);
+		return { reason: named ? 'no-versions' : 'other-product' };
+	}
+	return {
+		intervals: found,
+		exact: exact.filter((version) => unstated.includes(scheme.line(version))),
+		fromVendor: vendor.length > 0,
+		reference: added ? advisory?.url : undefined
+	};
+}
+
+type Ranges = {
+	intervals: Interval[];
+	exact: string[];
+	fromVendor: boolean;
+	/** 범위를 채운 보안 공지. */
+	reference?: string;
+};
+
+/** 제품 이름이 설정과 같은 제품의 범위. */
+function namedRanges(
+	record: CveRecord,
+	nvd: NvdCve | undefined,
+	source: DbSource,
+	scheme: VersionScheme,
+	lifecycle: Lifecycle
+): Ranges | { reason: 'other-product' | 'no-versions' } {
+	const names = source.products.map((product) => product.toLowerCase());
+	const entries = (record.containers.cna.affected ?? []).filter((entry) =>
+		names.includes((entry.product ?? '').trim().toLowerCase())
+	);
+	const intervals = entries.flatMap(
+		(entry) => toCveIntervals(entry.versions ?? [], scheme).intervals
+	);
+	if (intervals.length) {
+		// 제조사가 평가하지 않은 옛 계열(공개 당시 지원이 끝난 계열)만 NVD의 분석 범위로 채운다.
+		const assessed = supportedOn(lifecycle, record.cveMetadata.datePublished?.slice(0, 10) ?? '');
+		const older = supplementBelow(
+			intervals,
+			nvdRanges(nvd, source, scheme).intervals,
+			scheme,
+			assessed
+		);
+		return { intervals: [...intervals, ...older], exact: [], fromVendor: true };
+	}
+	const analysed = nvdRanges(nvd, source, scheme);
+	if (!analysed.intervals.length && !analysed.exact.length) {
+		return { reason: entries.length || nvd?.configurations?.length ? 'no-versions' : 'other-product' };
+	}
+	return { ...analysed, fromVendor: false };
+}
+
 type Built = { vulnerability?: Vulnerability; reason?: 'rejected' | 'other-product' | 'no-versions' };
 
 function build(
@@ -105,33 +201,16 @@ function build(
 	source: DbSource,
 	scheme: VersionScheme,
 	lifecycle: Lifecycle,
-	epss: Parameters<Ecosystem['loadVulnerabilities']>[1]
+	epss: Parameters<Ecosystem['loadVulnerabilities']>[1],
+	advisories: ReadonlyMap<string, Advisory>
 ): Built {
 	if (!record || record.cveMetadata.state !== 'PUBLISHED') return { reason: 'rejected' };
 	const { cna } = record.containers;
-	const names = source.products.map((product) => product.toLowerCase());
-	const entries = (cna.affected ?? []).filter((entry) =>
-		names.includes((entry.product ?? '').trim().toLowerCase())
-	);
-	let intervals = entries.flatMap(
-		(entry) => toCveIntervals(entry.versions ?? [], scheme).intervals
-	);
-	let exact: string[] = [];
-	let fromVendor = true;
-	if (intervals.length) {
-		// 제조사가 평가하지 않은 옛 계열(공개 당시 지원이 끝난 계열)만 NVD의 분석 범위로 채운다.
-		const assessed = supportedOn(lifecycle, record.cveMetadata.datePublished?.slice(0, 10) ?? '');
-		intervals = [
-			...intervals,
-			...supplementBelow(intervals, nvdRanges(nvd, source, scheme).intervals, scheme, assessed)
-		];
-	} else {
-		({ intervals, exact } = nvdRanges(nvd, source, scheme));
-		fromVendor = false;
-		if (!intervals.length && !exact.length) {
-			return { reason: entries.length || nvd?.configurations?.length ? 'no-versions' : 'other-product' };
-		}
-	}
+	const ranges = source.versionedProducts
+		? versionedRanges(record, nvd, source, scheme, lifecycle, advisories.get(id))
+		: namedRanges(record, nvd, source, scheme, lifecycle);
+	if ('reason' in ranges) return { reason: ranges.reason };
+	const { intervals, exact, fromVendor, reference } = ranges;
 	const metric = pickMetric([...recordMetrics(record), ...nvdMetrics(nvd)]);
 	const description = cna.descriptions?.find((item) => item.lang.startsWith('en'))?.value.trim();
 	const advisory = (cna.references ?? []).find((reference) => {
@@ -157,7 +236,10 @@ function build(
 			published: record.cveMetadata.datePublished?.slice(0, 10) ?? '',
 			modified: record.cveMetadata.dateUpdated?.slice(0, 10),
 			weaknesses: weaknessesOf(cna),
-			references: pickReferences(cna.references ?? [], advisory ? [advisory.url] : []),
+			references: pickReferences(
+				cna.references ?? [],
+				[advisory?.url, reference].filter((url) => url !== undefined)
+			),
 			intervals,
 			exact: exact.length ? exact : undefined,
 			links: [
@@ -341,10 +423,14 @@ export const db: Ecosystem = {
 			for (const cve of await searchNvd(query)) found.set(cve.id, cve);
 		}
 		const lifecycle = await endOfLife(name);
+		const advisories = source.announcements
+			? await loadDotnetAnnouncements(source.announcements, scheme)
+			: new Map<string, Advisory>();
 		const built = await Promise.all(
-			[...found.values()].map(async (nvd) =>
-				build(nvd.id, await fetchRecord(nvd.id), nvd, source, scheme, lifecycle, epss)
-			)
+			[...found.values()].map(async (nvd) => {
+				const record = await fetchRecord(nvd.id);
+				return build(nvd.id, record, nvd, source, scheme, lifecycle, epss, advisories);
+			})
 		);
 		const skipped = built.filter((item) => item.reason === 'no-versions').length;
 		if (skipped) console.log(`${name}: 버전 정보가 없어 뺀 CVE ${skipped}건`);
@@ -356,5 +442,9 @@ export const db: Ecosystem = {
 	endOfLife,
 	registryUrl: (name) => sourceOf(name).advisories,
 	queryAffectedIds: (name, version) => queryVendorAdvisories(name, version, schemeOf(name)),
-	knownIds: knownVendorIds
+	knownIds: knownVendorIds,
+	outOfScope(name, id, version) {
+		const scheme = schemeOf(name);
+		return isOutsideAdvisoryScope(name, id, scheme.line(version), scheme);
+	}
 };
