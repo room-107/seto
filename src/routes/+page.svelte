@@ -26,11 +26,15 @@
 	}
 </script>
 
-<!-- 검색에는 언어별 주소만 올린다. 이 주소를 공유했을 때의 미리보기는 기본 언어로 보여준다. -->
+<!--
+	검색에는 언어별 주소만 올린다. 색인을 막는 대신 기본 언어의 홈을 대표 주소(canonical)로 알린다.
+	검색엔진 관리 도구에 등록한 주소가 여기라서, 색인 금지로 두면 사이트 전체를 읽지 말라는 신호로 보일 수 있다.
+	이 주소를 공유했을 때의 미리보기는 기본 언어로 보여준다.
+-->
 <svelte:head>
 	<title>{preview.title}</title>
 	<meta name="description" content={preview.description} />
-	<meta name="robots" content="noindex" />
+	<link rel="canonical" href="{SITE_ORIGIN}/{FALLBACK_LOCALE}" />
 	{#each LOCALES as lang (lang)}
 		<link rel="alternate" hreflang={lang} href="{SITE_ORIGIN}/{lang}" />
 	{/each}

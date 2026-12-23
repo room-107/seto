@@ -1,6 +1,8 @@
-<!-- 없는 주소나 실패한 화면의 안내. 없는 주소(404)에는 움직이는 그림을 같이 보여준다. -->
+<!-- 없는 주소(404)나 실패한 화면(500)의 안내. 움직이는 그림을 같이 보여준다. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import failedAnimated from '#lib/assets/failed.gif';
+	import failedStill from '#lib/assets/failed.png';
 	import notFoundAnimated from '#lib/assets/not-found.gif';
 	import notFoundStill from '#lib/assets/not-found.png';
 	import { Button } from '#lib/design/index.ts';
@@ -14,6 +16,12 @@
 	const lang = useLocale();
 	const missing = $derived(status === 404);
 	const text = $derived(missing ? m.error.notFound : m.error.failed);
+	// 그림에 숫자가 그려져 있다. 404가 아닌 실패는 모두 500 그림을 쓴다.
+	const picture = $derived(
+		missing
+			? { animated: notFoundAnimated, still: notFoundStill, alt: '404' }
+			: { animated: failedAnimated, still: failedStill, alt: '500' }
+	);
 </script>
 
 <svelte:head>
@@ -23,15 +31,11 @@
 
 <main>
 	<div class="box">
-		{#if missing}
-			<!-- 움직임을 줄이도록 설정한 사람에게는 멈춘 그림을 보여준다. -->
-			<picture>
-				<source srcset={notFoundStill} media="(prefers-reduced-motion: reduce)" />
-				<img src={notFoundAnimated} alt="404" width="640" height="320" />
-			</picture>
-		{:else}
-			<p class="status">{status}</p>
-		{/if}
+		<!-- 움직임을 줄이도록 설정한 사람에게는 멈춘 그림을 보여준다. -->
+		<picture>
+			<source srcset={picture.still} media="(prefers-reduced-motion: reduce)" />
+			<img src={picture.animated} alt={picture.alt} width="640" height="320" />
+		</picture>
 		<h1>{text.title}</h1>
 		<p class="message">{text.message}</p>
 		<Button href={resolve('/[lang=lang]', { lang })}>{m.error.home}</Button>
@@ -65,11 +69,6 @@
 		aspect-ratio: 640 / 185;
 		object-fit: cover;
 		object-position: center 44%;
-	}
-
-	.status {
-		font-size: var(--font-size-4xl);
-		font-weight: var(--font-weight-bold);
 	}
 
 	h1 {

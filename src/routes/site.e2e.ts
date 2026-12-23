@@ -343,6 +343,22 @@ test.describe('번역', () => {
 	});
 });
 
+test.describe('실패한 화면', () => {
+	// 리다이렉트가 Go 페이지의 데이터 요청을 홈으로 보냈을 때와 같은 상황을 만든다.
+	test('다른 페이지의 데이터가 오면 500 그림으로 안내하고 목록으로 돌아갈 수 있다', async ({ page }) => {
+		await page.goto('/ko');
+		await page.route('**/ko/react/__data.json*', async (route) => {
+			const home = new URL('/ko/__data.json', route.request().url()).href;
+			await route.fulfill({ response: await route.fetch({ url: home }) });
+		});
+		await page.locator('a[href$="/ko/react"]').first().click();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('문제가 생겼습니다');
+		await expect(page.getByRole('img', { name: '500' })).toBeVisible();
+		await page.getByRole('link', { name: '기술 스택 목록으로' }).click();
+		await expect(page).toHaveURL(/\/ko$/);
+	});
+});
+
 test.describe('없는 주소', () => {
 	test('언어 주소 안에서는 그 언어로 안내하고 목록으로 돌아갈 수 있다', async ({ browser }) => {
 		// 브라우저 언어가 달라도 주소의 언어를 따른다.
@@ -428,6 +444,13 @@ test.describe('공유와 검색엔진', () => {
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
 			/\/ko\/next\?status=affected$/
 		);
+	});
+
+	test('갈림길(/)은 색인을 막지 않고 기본 언어의 홈을 대표 주소로 알린다', async ({ request }) => {
+		// 브라우저로 열면 언어 주소로 넘어가므로 미리 만든 HTML을 그대로 읽는다.
+		const html = await (await request.get('/')).text();
+		expect(html).not.toContain('noindex');
+		expect(html).toMatch(/<link rel="canonical" href="https:\/\/[^"]+\/en"/);
 	});
 
 	test('패키지 화면에 미리보기와 검색엔진 정보가 있다', async ({ page }) => {
