@@ -8,7 +8,7 @@
 	import { slugsOf, type StackItem } from '#lib/stack/items.ts';
 	import { allowSending } from '#lib/stack/libraries.ts';
 	import { LibraryChecker } from '#lib/stack/library-checks.svelte.ts';
-	import { buildReport } from '#lib/stack/report.ts';
+	import { buildReport, type StackData } from '#lib/stack/report.ts';
 	import { loadShare } from '#lib/stack/share-link.ts';
 	import { decodeShare, isShare } from '#lib/stack/share.ts';
 	import type { CheckQuery, QueryPatch } from '#lib/view/query.ts';
@@ -30,7 +30,7 @@
 	// 공유한 쪽이 확인을 마친 것은 열자마자 다시 확인한다. 나머지는 회사 안의 이름일 수 있어 누른 뒤에만 보낸다.
 	const libraries = untrack(() => new LibraryChecker(client));
 
-	let attempt = $state(0);
+	let data = $state.raw<StackData>(new Map());
 	/** 나머지도 보내도 된다고 했다. */
 	let asked = false;
 	const permitted = (items: StackItem[]) => (asked ? allowSending(items) : items);
@@ -49,11 +49,14 @@
 		const [catalog, stack] = await Promise.all([client.catalog(), read(link, id)]);
 		const shared = decodeShare(stack, catalog);
 		if (!shared) return undefined;
-		const data = await client.products(slugsOf(shared.items));
-		void libraries.check(permitted(shared.items));
+		const [loaded] = await Promise.all([
+			client.products(slugsOf(shared.items)),
+			libraries.checkFirst(permitted(shared.items))
+		]);
+		// 그 사이에 다른 링크를 열었으면 그쪽의 데이터를 덮지 않는다.
+		if (link === hash && id === query.share) data = loaded;
 		return {
 			catalog,
-			data,
 			items: shared.items,
 			notes: shared.incomplete ? [m.check.notes.incomplete] : []
 		};
@@ -61,10 +64,12 @@
 
 	/** 필터를 바꿔도 다시 받지 않게 번호만 따로 본다. */
 	const id = $derived(query.share);
-	const opening = $derived.by(() => {
-		void attempt;
-		return open(hash, id);
-	});
+	const opening = $derived(open(hash, id));
+
+	/** 받지 못한 취약점 데이터만 다시 받는다. 나온 결과는 그대로 둔다. */
+	async function retry(items: StackItem[]) {
+		data = await client.products(slugsOf(items));
+	}
 </script>
 
 {#snippet failed(message: string)}
@@ -85,14 +90,14 @@
 	{#if result}
 		<StackResult
 			title={m.check.result.shared}
-			report={buildReport(result.items, result.data, result.catalog, libraries.results)}
-			data={result.data}
+			report={buildReport(result.items, data, result.catalog, libraries.results)}
+			{data}
 			icons={result.catalog.icons}
 			notes={result.notes}
 			textsOf={client.texts}
 			{query}
 			{onpatch}
-			onretry={() => attempt++}
+			onretry={() => void retry(result.items)}
 			pending={libraries.pending}
 			onask={() => ask(result.items)}
 			onrecheck={() => void libraries.check(permitted(result.items))}

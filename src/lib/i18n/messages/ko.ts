@@ -312,7 +312,7 @@ export const ko = {
 			/** "찾은 파일"에 적는, 이름이 없는 파일. */
 			source: '붙여넣은 내용'
 		},
-		loading: { label: '점검하는 중입니다', lead: '파일을 읽는 중입니다.' },
+		loading: { label: '점검하는 중입니다', lead: '파일을 읽는 중입니다.', checking: '취약점을 확인하는 중입니다.' },
 		errors: {
 			emptyAddress: '저장소 주소를 입력하세요.',
 			invalidAddress: 'GitHub 저장소 주소가 아닙니다.',

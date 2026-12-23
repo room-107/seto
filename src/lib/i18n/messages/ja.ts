@@ -312,7 +312,7 @@ export const ja: Messages = {
 			cancel: 'キャンセル',
 			source: '貼り付けた内容'
 		},
-		loading: { label: '点検しています', lead: 'ファイルを読み込んでいます。' },
+		loading: { label: '点検しています', lead: 'ファイルを読み込んでいます。', checking: '脆弱性を確認しています。' },
 		errors: {
 			emptyAddress: 'リポジトリの URL を入力してください。',
 			invalidAddress: 'GitHub リポジトリの URL ではありません。',

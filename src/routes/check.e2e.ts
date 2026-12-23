@@ -2,6 +2,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import type { PackageData, VersionEntry } from '#lib/data/types.ts';
 import { readBom, type BomFile } from '#lib/stack/bom.ts';
 import { CORS, serveOsv, type OsvAnswers } from './osv-server.ts';
+import { countChanges } from './row-counts.ts';
 
 // 건수와 버전 목록은 수집할 때마다 달라진다. 지금 데이터에서 버전을 찾아 쓴다.
 async function load(page: Page, path: string): Promise<PackageData> {
@@ -52,6 +53,25 @@ const advisory = (id: string, name: string, more: object = {}) => ({
 	],
 	...more
 });
+
+/** 돌려받은 함수를 부를 때까지 OSV의 답을 늦춘다. serveOsv 뒤에 부른다. */
+async function holdOsv(page: Page): Promise<() => void> {
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route('https://api.osv.dev/**', async (route) => {
+		await released;
+		await route.fallback();
+	});
+	return release;
+}
+
+/** 저장소를 점검하고, OSV의 답을 기다리는 시간이 지나게 한다. page.clock을 먼저 설치한다. */
+async function passFirstWait(page: Page, submit: () => Promise<void>) {
+	const asked = page.waitForRequest('https://api.osv.dev/**');
+	await submit();
+	await asked;
+	await page.clock.fastForward(10_000);
+}
 
 // 다른 테스트가 등록되지 않은 이름을 넣어도 진짜 OSV로 나가지 않게 한다.
 test.beforeEach(async ({ page }) => {
@@ -294,6 +314,68 @@ test.describe('내 스택 점검', () => {
 		await expect(
 			page.getByText('이름이 같은 파일이 있어 잠금 파일은 쓰지 않았습니다.')
 		).toBeVisible();
+	});
+});
+
+test.describe('표가 나오는 순서', () => {
+	const answers: OsvAnswers = {
+		ids: { 'zz-bad@1.0.0': [['GHSA-aaaa-1']] },
+		records: [advisory('GHSA-aaaa-1', 'zz-bad')],
+		published: ['zz-good@2.0.0']
+	};
+	const registered = async (page: Page) => find(await load(page, 'npm/next'), isAffected).version;
+	const stackOf = (next: string) => manifest({ next, 'zz-bad': '1.0.0', 'zz-good': '2.0.0' });
+
+	test('저장소는 OSV의 답까지 받아 한 번에 그린다', async ({ page }) => {
+		await serveOsv(page, answers);
+		await serveRepository(page, { 'package.json': stackOf(await registered(page)) });
+		const counts = await countChanges(page);
+		await open(page);
+		await checkAddress(page, 'github.com/example/shop');
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		expect(await counts()).toEqual([0, 3]);
+
+		// 새로 고쳐도 같다.
+		await page.reload();
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		expect(await counts()).toEqual([0, 3]);
+	});
+
+	test('공유 링크도 한 번에 그린다', async ({ page }) => {
+		await serveOsv(page, answers);
+		const counts = await countChanges(page);
+		await page.goto(
+			`/ko/check#v=1&s=next@${await registered(page)}&o=npm:zz-bad@1.0.0,npm:zz-good@2.0.0&n=3`
+		);
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		expect(await counts()).toEqual([0, 3]);
+	});
+
+	test('OSV가 늦으면 등록된 것부터 보여주고, 나머지는 한 번에 넣는다', async ({ page }) => {
+		await serveOsv(page, answers);
+		const answer = await holdOsv(page);
+		await serveRepository(page, { 'package.json': stackOf(await registered(page)) });
+		const counts = await countChanges(page);
+		await page.clock.install();
+		await open(page);
+		await passFirstWait(page, () => checkAddress(page, 'github.com/example/shop'));
+		await expect(page.getByText('라이브러리 2개를 OSV에서 확인하는 중').first()).toBeVisible();
+		expect(await counts()).toEqual([0, 1]);
+		answer();
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		expect(await counts()).toEqual([0, 1, 3]);
+	});
+
+	test('올린 파일은 바로 보여주고, 누른 뒤의 줄은 한 번에 들어온다', async ({ page }) => {
+		await serveOsv(page, answers);
+		const next = await registered(page);
+		const counts = await countChanges(page);
+		await open(page);
+		await page.locator('input[type=file]').setInputFiles([fileOf('package.json', stackOf(next))]);
+		await expect(known(page).locator('tbody tr')).toHaveCount(1);
+		await page.getByRole('button', { name: 'OSV에서 확인', exact: true }).click();
+		await expect(rowOf(known(page), 'zz-bad')).toBeVisible();
+		expect(await counts()).toEqual([0, 1, 3]);
 	});
 });
 
@@ -674,12 +756,8 @@ test.describe('결과 표의 너비', () => {
 			const okhttp = find(await load(page, 'maven/okhttp'), isAffected);
 			await serveOsv(page, { published: NAMES.map((name) => `${name}@1.0.0`) });
 			// 답이 늦게 와서 줄이 나중에 늘어난다.
-			let answer = () => {};
-			const waiting = new Promise<void>((resolve) => (answer = resolve));
-			await page.route('https://api.osv.dev/**', async (route) => {
-				await waiting;
-				await route.fallback();
-			});
+			const answer = await holdOsv(page);
+			await page.clock.install();
 			await serveRepository(page, {
 				[PATHS[0]]: manifest({
 					next: next.version,
@@ -693,7 +771,7 @@ test.describe('결과 표의 너비', () => {
 			await page.setViewportSize({ width: 1280, height: 900 });
 			await page.goto(`/${locale}/check`, { waitUntil: 'networkidle' });
 			await page.locator('input[type=url]').fill('github.com/example/shop');
-			await page.locator('form button[type=submit]').click();
+			await passFirstWait(page, () => page.locator('form button[type=submit]').click());
 
 			const tables = page.locator('.table-scroll');
 			const rows = tables.first().locator('tbody tr');

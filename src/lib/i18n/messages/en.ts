@@ -330,7 +330,7 @@ export const en: Messages = {
 			cancel: 'Cancel',
 			source: 'Pasted text'
 		},
-		loading: { label: 'Checking', lead: 'Reading files.' },
+		loading: { label: 'Checking', lead: 'Reading files.', checking: 'Checking for vulnerabilities.' },
 		errors: {
 			emptyAddress: 'Enter a repository URL.',
 			invalidAddress: 'This is not a GitHub repository URL.',

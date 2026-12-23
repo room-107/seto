@@ -88,12 +88,14 @@
 	};
 
 	async function prepare(next: StackSession): Promise<void> {
-		const found = await client.catalog();
-		data = await client.products(slugsOf(next.items));
+		const [found, loaded] = await Promise.all([
+			client.catalog(),
+			client.products(slugsOf(next.items)),
+			libraries.checkFirst(next.items)
+		]);
+		data = loaded;
 		catalog = found;
 		ready = true;
-		// 결과를 먼저 보여주고, OSV의 답은 오는 대로 넣는다.
-		void libraries.check(next.items);
 	}
 
 	/** 새로 고침이나 뒤로 가기로 결과에 왔다. */
@@ -352,7 +354,7 @@
 />
 
 {#if phase === 'loading'}
-	<StackLoading title={m.check.open} lead={m.check.loading.lead} attach={focusTitle} />
+	<StackLoading title={m.check.open} lead={m.check.loading.checking} attach={focusTitle} />
 {:else if phase === 'result' && report && session && catalog}
 	<StackResult
 		bind:this={result}
