@@ -43,15 +43,19 @@ test.describe('메인 표의 순서', () => {
 	const cells = (page: Page, column: number) =>
 		rows(page).locator(`td:nth-child(${column})`).allTextContents();
 	const header = (page: Page, name: string) => page.getByRole('columnheader', { name });
+	const button = (page: Page, name: string) => header(page, name).getByRole('button');
 	const isSorted = <T>(values: T[], ordered: (before: T, after: T) => boolean) =>
 		values.every((value, index) => index === 0 || ordered(values[index - 1], value));
 	const alphabet = (name: string) => name.replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase();
 
-	test('기본은 언어와 상관없이 이름의 알파벳순이고, 미리 그린 화면도 같다', async ({ page, browser }) => {
+	test('기본은 언어와 상관없이 많이 쓰는 것부터고, 미리 그린 화면도 같다', async ({ page, browser }) => {
 		await page.goto('/ko');
 		await expect(rows(page).first()).toBeVisible();
 		const shown = await names(page);
-		expect(isSorted(shown.map(alphabet), (before, after) => before <= after)).toBe(true);
+		const { packages } = await (await page.request.get('/data/index.json')).json();
+		expect(shown).toEqual(packages.map(({ name }: { name: string }) => name));
+		// 아무 열도 정렬한 것으로 보이지 않는다.
+		await expect(page.locator('th[aria-sort]')).toHaveCount(0);
 
 		// 스크립트 없이 여는 화면이 미리 그린 화면이다.
 		const still = await browser.newContext({ javaScriptEnabled: false });
@@ -87,12 +91,20 @@ test.describe('메인 표의 순서', () => {
 		await expect(page).toHaveURL(/\/ko$/);
 		expect(await names(page)).toEqual(initial);
 
-		// 이름은 기본이 오름차순이라 내림차순만 켜고 끈다.
+		// 이름은 알파벳순부터 시작한다.
 		const name = header(page, '패키지');
-		await name.getByRole('button').click();
+		await button(page, '패키지').click();
+		await expect(name).toHaveAttribute('aria-sort', 'ascending');
+		await expect(page).toHaveURL(/\?sort=name$/);
+		const upward = (await names(page)).map(alphabet);
+		expect(isSorted(upward, (before, after) => before <= after)).toBe(true);
+		await button(page, '패키지').click();
 		await expect(name).toHaveAttribute('aria-sort', 'descending');
-		await name.getByRole('button').click();
+		expect((await names(page)).map(alphabet)).toEqual(upward.toReversed());
+		await button(page, '패키지').click();
+		await expect(name).not.toHaveAttribute('aria-sort');
 		await expect(page).toHaveURL(/\/ko$/);
+		expect(await names(page)).toEqual(initial);
 	});
 
 	test('취약점이 없는 패키지는 날짜를 어느 쪽으로 정렬해도 맨 뒤다', async ({ page }) => {

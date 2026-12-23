@@ -142,11 +142,12 @@ export function nextSort<Key extends string>(
 	return current.direction === 'descending' ? { key, direction: 'ascending' } : undefined;
 }
 
-/** 메인 표는 이름의 오름차순이 기본이라, 이름은 내림차순만 켜고 끈다. */
+/** 메인 표의 이름은 알파벳순으로 찾는 열이라 오름차순부터 시작한다. */
 export function nextHomeSort(
 	current: HomeSort | undefined,
 	key: HomeSortKey
 ): HomeSort | undefined {
-	const next = nextSort(current, key);
-	return next?.key === 'name' && next.direction === 'ascending' ? undefined : next;
+	if (key !== 'name') return nextSort(current, key);
+	if (current?.key !== key) return { key, direction: 'ascending' };
+	return current.direction === 'ascending' ? { key, direction: 'descending' } : undefined;
 }

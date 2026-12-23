@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SiteIndex } from '#lib/data/types.ts';
 import { identify } from '#lib/stack/catalog.ts';
+import { byName } from '#lib/view/packages.ts';
 import { slugOf, targets } from '../../../seto.config.ts';
 import {
 	derivedImages,
@@ -44,6 +45,12 @@ describe('stack.config', () => {
 	it('같은 이미지를 두 가지로 읽지 않는다', () => {
 		expect(Object.keys(derivedImages).filter((name) => name in images)).toEqual([]);
 	});
+});
+
+it('스택 추가의 목록은 알파벳순이다', () => {
+	expect(catalog.products.map(({ slug }) => slug)).toEqual(
+		packages.toSorted(byName).map(({ slug }) => slug)
+	);
 });
 
 describe('identify', () => {

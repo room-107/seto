@@ -1,6 +1,7 @@
 import type { BrandIconRef } from '#lib/data/types.ts';
 import { nameKey, type Names, type StackCatalog, type StackProduct } from '#lib/stack/catalog.ts';
 import type { StackSource } from '#lib/stack/types.ts';
+import { byName } from '#lib/view/packages.ts';
 import type { Target } from '../../../seto.config.ts';
 import { slugOf } from '../../../seto.config.ts';
 import {
@@ -56,7 +57,8 @@ export function buildCatalog(
 	addAll(prefixes, packagePrefixes);
 
 	return {
-		products,
+		// 스택 추가의 목록은 이름으로 찾는 곳이다.
+		products: products.toSorted(byName),
 		icons,
 		names,
 		prefixes,

@@ -92,7 +92,7 @@ const SORT_VALUES: Record<
 	status: ({ latestCount }) => Number(latestCount > 0)
 };
 
-/** 알파벳순으로 온 목록을 다시 놓는다. 값이 없는 줄은 방향과 상관없이 맨 뒤고, 값이 같으면 알파벳순이다. */
+/** 고른 열로 놓는다. 고르지 않으면 받은 순서 그대로다. 값이 없는 줄은 방향과 상관없이 맨 뒤고, 값이 같으면 알파벳순이다. */
 export function sortPackages(matches: PackageMatch[], sort: HomeSort | undefined): PackageMatch[] {
 	if (!sort) return matches;
 	const { key, direction } = sort;
@@ -101,10 +101,10 @@ export function sortPackages(matches: PackageMatch[], sort: HomeSort | undefined
 	const valueOf = SORT_VALUES[key];
 	return matches.toSorted((a, b) => {
 		const [left, right] = [valueOf(a.summary), valueOf(b.summary)];
-		if (left === undefined || right === undefined) {
-			return Number(left === undefined) - Number(right === undefined);
-		}
-		return left === right ? 0 : sign * (left < right ? -1 : 1);
+		if (left === right) return byName(a.summary, b.summary);
+		if (left === undefined) return 1;
+		if (right === undefined) return -1;
+		return sign * (left < right ? -1 : 1);
 	});
 }
 

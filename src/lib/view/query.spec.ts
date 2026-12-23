@@ -139,10 +139,12 @@ describe('readCheckQuery', () => {
 });
 
 describe('nextHomeSort', () => {
-	it('이름은 내림차순만 켜고 끄고, 나머지는 큰 것부터 시작해 기본으로 돌아온다', () => {
+	it('이름은 오름차순부터, 나머지는 큰 것부터 시작해 끝까지 누르면 기본으로 돌아온다', () => {
 		const byName = nextHomeSort(undefined, 'name');
-		expect(byName).toEqual({ key: 'name', direction: 'descending' });
-		expect(nextHomeSort(byName, 'name')).toBeUndefined();
+		expect(byName).toEqual({ key: 'name', direction: 'ascending' });
+		const backward = nextHomeSort(byName, 'name');
+		expect(backward).toEqual({ key: 'name', direction: 'descending' });
+		expect(nextHomeSort(backward, 'name')).toBeUndefined();
 
 		const byTotal = nextHomeSort(byName, 'total');
 		expect(byTotal).toEqual({ key: 'total', direction: 'descending' });

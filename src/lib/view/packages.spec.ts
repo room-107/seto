@@ -143,7 +143,7 @@ describe('sortPackages', () => {
 		},
 		matchedIds: []
 	});
-	const matches = [of('a', 3), of('b', 9, '2026-01-02'), of('c', 3, '2026-03-01'), of('d', 9)];
+	const matches = [of('d', 9), of('c', 3, '2026-03-01'), of('b', 9, '2026-01-02'), of('a', 3)];
 	const order = (key: HomeSortKey, direction: 'ascending' | 'descending') =>
 		sortPackages(matches, { key, direction })
 			.map((match) => match.summary.name)
@@ -163,7 +163,8 @@ describe('sortPackages', () => {
 		expect(order('published', 'ascending')).toBe('bcad');
 	});
 
-	it('이름은 거꾸로 놓을 수 있다', () => {
+	it('이름은 알파벳순과 그 반대로 놓는다', () => {
+		expect(order('name', 'ascending')).toBe('abcd');
 		expect(order('name', 'descending')).toBe('dcba');
 	});
 });
