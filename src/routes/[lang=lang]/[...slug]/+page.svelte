@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { asset } from '$app/paths';
 	import { page } from '$app/state';
+	import { loadJson } from '#lib/data/load.ts';
 	import type { PackageData } from '#lib/data/types.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { TRANSLATED_LOCALES } from '#lib/i18n/locales.ts';
@@ -20,19 +21,15 @@
 
 	const NO_PARAMS = new URLSearchParams();
 
-	async function fetchPackage(path: string): Promise<PackageData> {
-		const response = await fetch(asset(path as Parameters<typeof asset>[0]));
-		if (!response.ok) throw new Error(`${response.status} ${path}`);
-		return response.json();
-	}
+	const fetchPackage = (path: string) =>
+		loadJson<PackageData>(asset(path as Parameters<typeof asset>[0]));
 
 	/** 취약점 제목과 요약의 번역. 번역이 없는 언어나 패키지는 원문을 보여주므로 실패해도 넘어간다. */
 	async function fetchTranslations(path: string): Promise<TranslatedTexts> {
 		if (!TRANSLATED_LOCALES.some((locale) => locale === lang)) return {};
 		const file = path.replace('/data/', `/data/i18n/${lang}/`);
 		try {
-			const response = await fetch(asset(file as Parameters<typeof asset>[0]));
-			return response.ok ? await response.json() : {};
+			return await loadJson<TranslatedTexts>(asset(file as Parameters<typeof asset>[0]));
 		} catch {
 			return {};
 		}

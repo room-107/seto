@@ -229,6 +229,20 @@ test.describe('버전이 정하는 의존성', () => {
 		await expect(rowOf(page, 'Apache Tomcat')).toBeVisible();
 	});
 
+	test('답하지 않는 요청이 있으면 다시 받아 보여준다', async ({ page }) => {
+		const asked = new Set<string>();
+		// 의존성 목록, 제품 목록, 제품 하나의 첫 요청에는 답하지 않는다.
+		await page.route(/\/(data\/boms\/.+|data\/db\/tomcat|stack)\.json$/, (route) => {
+			const url = route.request().url();
+			if (asked.has(url)) return route.continue();
+			asked.add(url);
+		});
+		await page.goto(urlOf(NEW));
+		await expect(rowOf(page, 'Apache Tomcat')).toBeVisible({ timeout: 15_000 });
+		// 의존성 화면이 받는 BOM, 확인 결과, 취약점 목록과 위의 둘.
+		expect(asked.size).toBe(5);
+	});
+
 	test('영어와 일본어 화면도 그 언어로 적는다', async ({ page }) => {
 		for (const [lang, title, heading] of [
 			['en', `Spring Boot ${NEW} dependencies · SETO`, /^Dependency versions/],

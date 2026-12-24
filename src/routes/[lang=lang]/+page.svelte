@@ -16,6 +16,7 @@
 		Toolbar,
 		type SelectOption
 	} from '#lib/design/index.ts';
+	import { loadJson } from '#lib/data/load.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import {
 		LANGUAGES,
@@ -61,9 +62,7 @@
 	function needIdIndex(q: string) {
 		if (idIndexRequested || !isIdSearch(q.trim())) return;
 		idIndexRequested = true;
-		void fetch(resolve('/ids.json'))
-			.then((response) => response.json() as Promise<IdIndex>)
-			.then((index) => (idIndex = index));
+		void loadJson<IdIndex>(resolve('/ids.json')).then((index) => (idIndex = index));
 	}
 
 	// 번호 검색이 든 주소로 바로 들어온 경우.

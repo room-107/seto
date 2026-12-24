@@ -1,4 +1,5 @@
 import { asset, resolve } from '$app/paths';
+import { loadJson } from '#lib/data/load.ts';
 import type { PackageData, Vulnerability } from '#lib/data/types.ts';
 import { TRANSLATED_LOCALES, type Locale } from '#lib/i18n/locales.ts';
 import type { TranslatedTexts } from '#lib/view/localize.ts';
@@ -19,12 +20,6 @@ const BOOT_SLUG = 'spring-boot';
 /** 한꺼번에 받는 제품 수. 스택이 수십 개여도 브라우저의 연결을 다 차지하지 않게 한다. */
 const PARALLEL = 8;
 
-async function getJson<T>(url: string): Promise<T> {
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`${response.status} ${url}`);
-	return response.json() as Promise<T>;
-}
-
 /** 한 번 받은 것은 다시 받지 않는다. 받지 못한 것은 다음에 다시 물어본다. */
 function memoize<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {
 	const pending = new Map<string, Promise<T>>();
@@ -42,7 +37,7 @@ export type StackClient = ReturnType<typeof createStackClient>;
 
 /** 점검에 필요한 제품의 데이터만 받는다. 화면 하나가 하나씩 만들어 쓴다. */
 export function createStackClient(locale: Locale) {
-	const catalog = memoize(() => getJson<StackCatalog>(resolve('/stack.json')));
+	const catalog = memoize(() => loadJson<StackCatalog>(resolve('/stack.json')));
 	const readCatalog = () => catalog('');
 
 	async function pathOf(slug: string): Promise<string> {
@@ -54,13 +49,13 @@ export function createStackClient(locale: Locale) {
 
 	const urlOf = (path: string) => asset(`data/${path}` as Parameters<typeof asset>[0]);
 
-	const product = memoize(async (slug) => getJson<PackageData>(urlOf(await pathOf(slug))));
+	const product = memoize(async (slug) => loadJson<PackageData>(urlOf(await pathOf(slug))));
 
 	/** 취약점 제목과 요약의 번역. 없으면 원문을 보여주므로 실패해도 넘어간다. */
 	const texts = memoize(async (slug): Promise<TranslatedTexts> => {
 		if (!TRANSLATED_LOCALES.some((translated) => translated === locale)) return {};
 		try {
-			return await getJson<TranslatedTexts>(urlOf(`i18n/${locale}/${await pathOf(slug)}`));
+			return await loadJson<TranslatedTexts>(urlOf(`i18n/${locale}/${await pathOf(slug)}`));
 		} catch {
 			return {};
 		}
@@ -80,12 +75,12 @@ export function createStackClient(locale: Locale) {
 		return data;
 	}
 
-	const bomFile = memoize((path) => getJson<BomFile>(urlOf(path)));
-	const bomChecksFile = memoize((path) => getJson<BomChecksFile>(urlOf(path)));
+	const bomFile = memoize((path) => loadJson<BomFile>(urlOf(path)));
+	const bomChecksFile = memoize((path) => loadJson<BomChecksFile>(urlOf(path)));
 	const bomVulnerabilities = memoize((slug) =>
-		getJson<BomVulnerabilities>(urlOf(`boms/${slug}/checks/vulnerabilities.json`))
+		loadJson<BomVulnerabilities>(urlOf(`boms/${slug}/checks/vulnerabilities.json`))
 	);
-	const bomDetails = memoize((path) => getJson<BomDetails>(urlOf(path)));
+	const bomDetails = memoize((path) => loadJson<BomDetails>(urlOf(path)));
 
 	/** 그 버전의 BOM이 정하는 의존성. 아직 수집하지 않은 버전이면 undefined다. */
 	const bom = async (slug: string, version: string): Promise<BomContents | undefined> =>
