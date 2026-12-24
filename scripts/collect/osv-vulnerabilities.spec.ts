@@ -50,3 +50,19 @@ describe('toVulnerabilities의 제목', () => {
 		expect(vulnerability.title).toBe('Cross-Site Request Forgery (CSRF) in FastAPI');
 	});
 });
+
+describe('toVulnerabilities의 번호', () => {
+	it('자기 번호가 중복이라 취소된 기록은 합쳐진 번호로 적는다 (Next.js의 React2Shell)', () => {
+		const score = { probability: 0.99, percentile: 0.99 };
+		const [vulnerability] = toVulnerabilities(
+			[{ id: 'GHSA-9qr9-h5gf-34mp', summary: 'Next.js is vulnerable to RCE', affected }],
+			{ ...context, epss: new Map([['CVE-2025-55182', score]]) }
+		);
+		expect(vulnerability).toMatchObject({
+			id: 'CVE-2025-55182',
+			sourceId: 'GHSA-9qr9-h5gf-34mp',
+			aliases: ['GHSA-9qr9-h5gf-34mp'],
+			epss: score
+		});
+	});
+});

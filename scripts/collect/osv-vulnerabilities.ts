@@ -24,6 +24,20 @@ function severityFromScore(score: number): KnownSeverity {
 	return 'unknown';
 }
 
+/**
+ * 자기 CVE 번호가 중복이라 취소돼 출처에 번호가 없는 기록. 취소된 번호의 CVE 공식 기록이
+ * `replacedBy`로 가리키는 번호를 적는다. 번호가 있어야 실제 공격 목록과 EPSS에서 찾을 수 있다.
+ */
+const REPLACED_CVES: Record<string, string> = {
+	// Next.js의 React2Shell. CVE-2025-66478이 CVE-2025-55182로 합쳐졌다.
+	'GHSA-9qr9-h5gf-34mp': 'CVE-2025-55182'
+};
+
+function withReplacedCve(record: OsvVulnerability): OsvVulnerability {
+	const cve = REPLACED_CVES[record.id];
+	return cve ? { ...record, aliases: [...(record.aliases ?? []), cve] } : record;
+}
+
 /** 서로를 alias로 가리키는 기록(GHSA와 PYSEC 등)을 한 취약점으로 묶는다. */
 function groupByAlias(records: OsvVulnerability[]): OsvVulnerability[][] {
 	const groupOf = new Map<string, OsvVulnerability[]>();
@@ -56,7 +70,7 @@ export type OsvContext = {
 
 /** OSV 기록을 공통 형식으로 바꾼다. 철회된 기록과 다른 패키지의 범위는 뺀다. */
 export function toVulnerabilities(records: OsvVulnerability[], context: OsvContext): Vulnerability[] {
-	const active = records.filter((record) => !record.withdrawn);
+	const active = records.filter((record) => !record.withdrawn).map(withReplacedCve);
 	return groupByAlias(active)
 		.map((group) => {
 			const primary = group.find((record) => record.id.startsWith('GHSA-')) ?? group[0];
