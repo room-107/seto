@@ -307,12 +307,19 @@
 <style>
 	.heading {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-4);
 	}
 
+	/* 이름 옆이 이보다 좁아지면 버튼 묶음이 아래 줄로 내려간다. */
+	.title {
+		flex: 1 1 360px;
+	}
+
 	.actions {
 		display: flex;
+		white-space: nowrap;
 		gap: var(--space-2);
 		margin-left: auto;
 		align-self: flex-start;

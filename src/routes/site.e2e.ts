@@ -730,3 +730,20 @@ test.describe('상세 정보', () => {
 	});
 });
 
+
+test('패키지 머리의 버튼 글자가 줄바꿈되지 않는다', async ({ page }) => {
+	await page.goto('/en/spring-boot');
+	const labels = page.locator('.heading .action-label');
+	await expect(labels).toHaveCount(2);
+	for (const width of [1280, 1100, 800]) {
+		await page.setViewportSize({ width, height: 800 });
+		const lines = await labels.evaluateAll((elements) =>
+			elements.map((element) => {
+				const text = document.createRange();
+				text.selectNodeContents(element);
+				return text.getClientRects().length;
+			})
+		);
+		expect(lines, `${width}px`).toEqual([1, 1]);
+	}
+});
