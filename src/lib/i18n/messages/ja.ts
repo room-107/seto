@@ -78,6 +78,7 @@ export const ja: Messages = {
 				.join('');
 		},
 		recent: '最近公開された脆弱性',
+		nearby: '同じ分野のパッケージ',
 		latest: '最新安定版',
 		latestAffected: (severity, count) => `${severity} を含む${count}件`,
 		total: '登録済みの脆弱性 合計',

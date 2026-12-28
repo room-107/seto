@@ -1,7 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PackageData, SiteIndex } from '#lib/data/types.ts';
 
-const versionRows = (page: Page) => page.locator('.table-scroll.panel tbody tr');
+/** 데이터를 다 받은 버전 표의 줄. 미리 만든 HTML의 앞부분은 세지 않는다. */
+const versionRows = (page: Page) => page.locator('.table-scroll.panel:not(.preview *) tbody tr');
+
+/** 미리 만든 HTML에 든 버전 표의 앞부분. */
+const previewRows = (page: Page) => page.locator('.preview tbody tr');
 
 /** 표는 데이터를 받은 뒤에 그려진다. 첫 줄이 보일 때까지 기다렸다가 센다. */
 async function countRows(rows: Locator): Promise<number> {
@@ -748,6 +752,53 @@ test.describe('공유와 검색엔진', () => {
 		const description = (page: string) => page.match(/<meta name="description" content="([^"]+)"/)?.[1];
 		expect(description(html)).toContain(recent.id);
 		expect(description(await read('/ko/django'))).not.toBe(description(html));
+	});
+
+	test('스크립트 없이도 버전 표의 앞부분이 보이고, 다 받은 표와 같은 줄이다', async ({ page, browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const still = await context.newPage();
+		const texts = (rows: Locator) =>
+			rows.evaluateAll((each) =>
+				each.slice(0, 20).map((row) => row.textContent?.replace(/\s+/g, ' ').trim())
+			);
+		// 버전이 많은 것, 선택 모듈이 있는 것, 지원 종료 버전을 숨기는 것, 20줄이 안 되는 것
+		for (const slug of ['next', 'spring-boot', 'postgresql', 'gorm', 'jsonwebtoken-rs']) {
+			await still.goto(`/ko/${slug}`);
+			await page.goto(`/ko/${slug}`);
+			await expect(previewRows(still).first()).toBeVisible();
+			await expect(versionRows(page).first()).toBeVisible();
+			expect(await texts(previewRows(still)), slug).toEqual(await texts(versionRows(page)));
+		}
+		await context.close();
+	});
+
+	test('조건이 든 주소는 데이터를 받기 전에 조건과 다른 줄을 보여주지 않는다', async ({ page }) => {
+		const waiting = page.getByRole('status', { name: '버전 목록을 불러오는 중입니다.' });
+		const expectWaiting = async () => {
+			await page.goto('/ko/next?major=14');
+			await expect(waiting).toBeVisible();
+			await expect(previewRows(page).filter({ visible: true })).toHaveCount(0);
+			await page.goto('/ko/next');
+			await expect(waiting).toBeHidden();
+			await expect(previewRows(page).filter({ visible: true })).toHaveCount(20);
+		};
+		await page.route('**/data/npm/next.json', () => {});
+		await expectWaiting();
+		// 스크립트가 켜지기 전의 미리 만든 HTML에서도 그렇다.
+		await page.route('**/_app/**/*.js', (route) => route.abort());
+		await expectWaiting();
+	});
+
+	test('같은 분야 패키지의 링크로 다른 패키지 화면에 간다', async ({ page }) => {
+		await page.goto('/ko/redis-js');
+		await page.getByRole('link', { name: /^redis \(PyPI\)/ }).click();
+		await expect(page).toHaveURL(/\/ko\/redis-py$/);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('redis (PyPI)');
+		await expect(page).toHaveTitle('redis (PyPI) 버전별 취약점(CVE) · SETO');
+		const { versions } = (await (await page.request.get('/data/pypi/redis-py.json')).json()) as PackageData;
+		await expect(versionRows(page).first()).toContainText(
+			versions.find(({ prerelease }) => !prerelease)?.version ?? ''
+		);
 	});
 
 	test('최근 취약점의 번호를 누르면 상세가 열린다', async ({ page }) => {

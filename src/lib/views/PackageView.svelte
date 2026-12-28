@@ -1,4 +1,4 @@
-<!-- 패키지 화면. data가 오기 전에는 머리와 자리만 보여준다. -->
+<!-- 패키지 화면. data가 오기 전에는 머리와 표의 앞부분(preview)을 보여준다. -->
 <script lang="ts">
 	import type {
 		BrandIconRef,
@@ -38,13 +38,16 @@
 		hasEol,
 		listLines,
 		sortRows,
-		toRows
+		toRows,
+		type VersionRow
 	} from '#lib/view/versions.ts';
 	import { recommendedOf } from '#lib/view/compare.ts';
+	import type { VersionPreview } from '#lib/view/preview.ts';
 	import type { RecentVulnerability } from '#lib/view/recent.ts';
-	import { relatedAt } from '#lib/view/related.ts';
+	import { countModules } from '#lib/view/related.ts';
 	import CompareView from './CompareView.svelte';
 	import DependencyView from './DependencyView.svelte';
+	import NearbyPackages, { type NearbyPackage } from './NearbyPackages.svelte';
 	import PackageScope from './PackageScope.svelte';
 	import RecentVulnerabilities from './RecentVulnerabilities.svelte';
 	import RelatedTable from './RelatedTable.svelte';
@@ -59,8 +62,12 @@
 		/** 공유할 때 붙는 제목. */
 		title: string;
 		icon?: BrandIconRef;
+		/** 버전 표의 앞부분. data가 오기 전에 보인다. 주소에 조건이 있으면 다른 표를 보이게 되므로 없다. */
+		preview?: VersionPreview;
 		/** 최근 공개된 취약점. data가 오기 전에도 보인다. */
 		recent: RecentVulnerability[];
+		/** 이어 볼 패키지. */
+		nearby: NearbyPackage[];
 		data?: PackageData;
 		failed?: boolean;
 		query: PackageQuery;
@@ -74,7 +81,9 @@
 		label,
 		title,
 		icon,
+		preview,
 		recent,
+		nearby,
 		data,
 		failed = false,
 		query,
@@ -94,19 +103,13 @@
 	);
 	const base = $derived([summary.packages?.[0] ?? summary.name, ...(data?.bundled ?? [])]);
 
+	/** 표의 줄마다 권장 버전을 찾지 않게 한 번에 세어 둔다. */
+	const moduleCounts = $derived(data ? countModules(data) : preview?.modules);
+
 	/** 선택 모듈에 해당 버전이 없으면 건수를 표시하지 않는다. */
 	function optionalCountOf(entry: VersionEntry): number | undefined {
-		return data && entry.related ? relatedAt(data, entry).length : undefined;
+		return entry.related ? moduleCounts?.get(entry.version) : undefined;
 	}
-
-	/** 표의 줄마다 권장 버전을 찾지 않게 한 번에 세어 둔다. */
-	const moduleCounts = $derived(
-		new Map(
-			data && optional.length
-				? data.versions.map((entry) => [entry.version, relatedAt(data, entry).length] as const)
-				: []
-		)
-	);
 
 	/** 버튼이 늦게 나타나 옆 버튼을 밀지 않게, 데이터를 받기 전에는 비교할 수 있다고 본다. */
 	const comparable = $derived(!data || data.versions.length > 1);
@@ -161,6 +164,27 @@
 		...(data ? listLines(data) : []).map((line) => ({ value: line, label: `${line}.x` }))
 	]);
 </script>
+
+<svelte:head>
+	<!-- 미리 만든 HTML은 주소의 조건을 모른다. 조건이 있으면 첫 페인트부터 표의 앞부분을 숨긴다. -->
+	<script>
+		document.documentElement.toggleAttribute('data-query', location.search !== '');
+	</script>
+</svelte:head>
+
+{#snippet versionTable(shownRows: VersionRow[])}
+	<VersionTable
+		label={m.package.tableLabel(summary.name)}
+		rows={shownRows}
+		sort={query.sort}
+		{scoped}
+		onsort={(key) => onpatch({ sort: nextSort(query.sort, key) })}
+		onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
+		relatedCount={moduleCounts ? optionalCountOf : undefined}
+		onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
+		modulesOf={(version) => moduleCounts?.get(version) ?? 0}
+	/>
+{/snippet}
 
 <main class="container fill">
 	<Panel>
@@ -272,19 +296,12 @@
 					<Button variant="text" onclick={() => location.reload()}>{m.package.retry}</Button>
 				</EmptyState>
 			{:else if !data}
-				<SkeletonTable label={m.package.loading} columns={10} />
+				{#if preview?.rows.length}
+					<div class="preview">{@render versionTable(preview.rows)}</div>
+				{/if}
+				<div class="waiting"><SkeletonTable label={m.package.loading} columns={10} /></div>
 			{:else if visible.length}
-				<VersionTable
-					label={m.package.tableLabel(summary.name)}
-					rows={visible}
-					sort={query.sort}
-					{scoped}
-					onsort={(key) => onpatch({ sort: nextSort(query.sort, key) })}
-					onopen={(version) => onpatch({ at: version, in: '', rel: false, cve: '' })}
-					relatedCount={optional.length ? optionalCountOf : undefined}
-					onopenRelated={(version) => onpatch({ at: version, in: '', rel: true, cve: '' })}
-					modulesOf={(version) => moduleCounts.get(version) ?? 0}
-				/>
+				{@render versionTable(visible)}
 			{:else}
 				<EmptyState message={m.package.empty} image={emptySearch}>
 					{#if hiddenEol}
@@ -321,6 +338,10 @@
 					onopen={(name) => onpatch({ at: '', in: name, rel: false, cve: '' })}
 				/>
 			</Panel>
+		{/if}
+
+		{#if !screen && nearby.length}
+			<NearbyPackages packages={nearby} />
 		{/if}
 	{/if}
 </main>
@@ -370,6 +391,17 @@
 
 	.chips {
 		margin-top: var(--space-5);
+	}
+
+	/* 표의 앞부분이 있으면 뼈대는 숨긴다. 주소에 조건이 있으면 거꾸로다. */
+	.preview,
+	:global(html[data-query]) .waiting {
+		display: contents;
+	}
+
+	.preview + .waiting,
+	:global(html[data-query]) .preview {
+		display: none;
 	}
 
 	.lead {

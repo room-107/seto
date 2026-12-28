@@ -81,6 +81,7 @@ export const en: Messages = {
 				.join(' ');
 		},
 		recent: 'Recently published vulnerabilities',
+		nearby: 'Similar packages',
 		latest: 'Latest stable',
 		latestAffected: (severity, count) => `${count} including ${severity}`,
 		total: 'Vulnerabilities on record',

@@ -41,7 +41,7 @@
 		return localize(pkg, texts);
 	}
 
-	// 빌드 중에는 쿼리를 읽을 수 없고 버전 목록도 받지 않는다. 미리 만든 화면에는 머리만 들어간다.
+	// 빌드 중에는 쿼리를 읽을 수 없고 전체 버전도 받지 않는다. 미리 만든 화면의 표에는 앞부분(preview)만 들어간다.
 	const params = $derived(browser ? page.url.searchParams : NO_PARAMS);
 	const query = $derived(readPackageQuery(params));
 	const loading = $derived(browser ? loadPackage(data.dataPath) : undefined);
@@ -83,14 +83,30 @@
 	}}
 />
 
+{#snippet view(state: { data?: PackageData; failed?: boolean })}
+	<PackageView
+		summary={data.summary}
+		label={data.label}
+		{title}
+		icon={data.icon}
+		preview={params.toString() ? undefined : data.preview}
+		recent={data.recent}
+		nearby={data.nearby}
+		{query}
+		onpatch={patch}
+		{hrefOf}
+		{...state}
+	/>
+{/snippet}
+
 {#if loading}
 	{#await loading}
-		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
+		{@render view({})}
 	{:then pkg}
-		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} data={pkg} {query} onpatch={patch} {hrefOf} />
+		{@render view({ data: pkg })}
 	{:catch}
-		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} failed {query} onpatch={patch} {hrefOf} />
+		{@render view({ failed: true })}
 	{/await}
 {:else}
-	<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
+	{@render view({})}
 {/if}

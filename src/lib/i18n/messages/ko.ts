@@ -91,6 +91,7 @@ export const ko = {
 				.join(' ');
 		},
 		recent: '최근 공개된 취약점',
+		nearby: '같은 분야 패키지',
 		latest: '최신 정식 버전',
 		latestAffected: (severity: string, count: number) => `${severity} 포함 ${count}건`,
 		total: '등록된 취약점 전체',

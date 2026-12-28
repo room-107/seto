@@ -8,6 +8,12 @@ export function shortPackageName(name: string): string {
 	return name.slice(name.indexOf(':') + 1);
 }
 
+/** 버전마다 함께 배포되는 선택 모듈에 걸린 취약점 수. 선택 모듈이 없는 제품이면 없다. */
+export function countModules(data: PackageData): Map<string, number> | undefined {
+	if (!data.related.some(({ lockstep }) => lockstep)) return undefined;
+	return new Map(data.versions.map((entry) => [entry.version, relatedAt(data, entry).length]));
+}
+
 export function relatedAt(data: PackageData, entry: VersionEntry, name?: string): RelatedHit[] {
 	const byId = new Map<string, RelatedHit>();
 	for (const pkg of data.related) {
