@@ -54,6 +54,8 @@
 
 	type Props = {
 		summary: PackageSummary;
+		/** 화면 제목. 이름이 같은 패키지가 또 있으면 저장소 이름이 붙는다. */
+		label: string;
 		/** 공유할 때 붙는 제목. */
 		title: string;
 		icon?: BrandIconRef;
@@ -67,7 +69,18 @@
 		hrefOf: (patch: QueryPatch) => string;
 	};
 
-	let { summary, title, icon, recent, data, failed = false, query, onpatch, hrefOf }: Props = $props();
+	let {
+		summary,
+		label,
+		title,
+		icon,
+		recent,
+		data,
+		failed = false,
+		query,
+		onpatch,
+		hrefOf
+	}: Props = $props();
 
 	const m = useMessages();
 
@@ -154,7 +167,7 @@
 		<div class="heading">
 			<PackageLogo {icon} size="lg" />
 			<div class="title">
-				<h1>{summary.name}</h1>
+				<h1>{label}</h1>
 				<p class="facts">
 					<span>{m.package.latest} <b>{summary.latest}</b></span>
 					<span>

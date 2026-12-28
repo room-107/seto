@@ -14,6 +14,7 @@
 	import { localizedPath } from '#lib/i18n/paths.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
 	import SocialPreview from './SocialPreview.svelte';
+	import StructuredData from './StructuredData.svelte';
 
 	type Props = {
 		title: string;
@@ -31,12 +32,6 @@
 
 	const urlOf = (lang: Locale) => `${SITE_ORIGIN}${localizedPath(page.url.pathname, locale, lang)}`;
 	const canonical = $derived(urlOf(locale));
-	// 글 안에 닫는 script 태그가 있어도 태그가 끊기지 않게 꺾쇠를 바꿔 적는다.
-	const jsonLd = $derived(
-		structured
-			? JSON.stringify({ '@context': 'https://schema.org', ...structured }).replaceAll('<', '\\u003c')
-			: undefined
-	);
 </script>
 
 <svelte:head>
@@ -51,10 +46,8 @@
 	{#if feed}
 		<link rel="alternate" type="application/rss+xml" title={feed.title} href={feed.url} />
 	{/if}
-	{#if jsonLd}
-		<!-- eslint-disable-next-line svelte/no-at-html-tags (직접 만든 JSON이고 꺾쇠를 바꿔 적었다) -->
-		{@html `<script type="application/ld+json">${jsonLd}</script>`}
-	{/if}
 </svelte:head>
+
+{#if structured}<StructuredData data={structured} />{/if}
 
 <SocialPreview {title} {description} url={canonical} {locale} imageAlt={m.site.ogImageAlt} />

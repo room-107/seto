@@ -685,6 +685,34 @@ test.describe('공유와 검색엔진', () => {
 		expect(html).toMatch(/<link rel="canonical" href="https:\/\/[^"]+\/en"/);
 	});
 
+	test('갈림길(/)에 사이트 이름과 PNG 아이콘이 있다', async ({ request }) => {
+		const html = await (await request.get('/')).text();
+		const json = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? '';
+		expect(JSON.parse(json)).toMatchObject({
+			'@type': 'WebSite',
+			name: 'SETO',
+			url: expect.stringMatching(/^https:\/\/[^/]+\/$/)
+		});
+		const icon = html.match(/<link rel="icon" type="image\/png"[^>]* href="([^"]+)"/)?.[1] ?? '';
+		expect((await request.get(icon)).headers()['content-type']).toBe('image/png');
+	});
+
+	test('이름이 같은 패키지는 제목과 머리에 저장소 이름이 붙는다', async ({ page, request }) => {
+		for (const [slug, label] of [
+			['redis-js', 'redis (npm)'],
+			['redis-py', 'redis (PyPI)'],
+			['redis', 'Redis'],
+			['next', 'next']
+		]) {
+			const html = await (await request.get(`/ko/${slug}`)).text();
+			expect(html).toContain(`<title>${label} 버전별 취약점(CVE) · SETO</title>`);
+		}
+		await page.goto('/ko/redis-js');
+		await expect(versionRows(page).first()).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('redis (npm)');
+		await expect(page).toHaveTitle('redis (npm) 버전별 취약점(CVE) · SETO');
+	});
+
 	test('패키지 화면에 미리보기와 검색엔진 정보가 있다', async ({ page }) => {
 		await page.goto('/ja/next');
 		const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`);

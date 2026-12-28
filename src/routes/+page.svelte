@@ -17,6 +17,7 @@
 	} from '#lib/i18n/index.ts';
 	import { SITE_ORIGIN } from '#lib/site.ts';
 	import SocialPreview from '#lib/views/SocialPreview.svelte';
+	import StructuredData from '#lib/views/StructuredData.svelte';
 
 	const preview = MESSAGES[FALLBACK_LOCALE].site;
 
@@ -40,6 +41,9 @@
 	{/each}
 	<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}/{FALLBACK_LOCALE}" />
 </svelte:head>
+
+<!-- 구글은 검색 결과에 적는 사이트 이름을 도메인 첫 화면의 WebSite에서만 읽는다. -->
+<StructuredData data={{ '@type': 'WebSite', name: 'SETO', url: `${SITE_ORIGIN}/` }} />
 
 <SocialPreview
 	title={preview.title}

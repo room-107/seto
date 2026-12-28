@@ -48,10 +48,10 @@
 
 	const title = $derived(
 		query.view === 'compare' && query.from && query.to
-			? m.compare.pageTitle(data.summary.name, query.from, query.to)
+			? m.compare.pageTitle(data.label, query.from, query.to)
 			: query.view === 'dependencies' && data.summary.bom
-				? m.dependencies.pageTitle(data.summary.name, query.bom || data.summary.latest)
-				: m.package.title(data.summary.name)
+				? m.dependencies.pageTitle(data.label, query.bom || data.summary.latest)
+				: m.package.title(data.label)
 	);
 
 	const hrefOf = (change: QueryPatch) =>
@@ -76,7 +76,7 @@
 			{
 				'@type': 'ListItem',
 				position: 2,
-				name: data.summary.name,
+				name: data.label,
 				item: `${SITE_ORIGIN}/${lang}/${data.summary.slug}`
 			}
 		]
@@ -85,12 +85,12 @@
 
 {#if loading}
 	{#await loading}
-		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
 	{:then pkg}
-		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} data={pkg} {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} data={pkg} {query} onpatch={patch} {hrefOf} />
 	{:catch}
-		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} failed {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} failed {query} onpatch={patch} {hrefOf} />
 	{/await}
 {:else}
-	<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
+	<PackageView summary={data.summary} label={data.label} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
 {/if}

@@ -3,6 +3,7 @@ import { LOCALES } from '#lib/i18n/locales.ts';
 import { readLocalizedPackage } from '#lib/server/feed.ts';
 import { iconRef } from '#lib/server/icons.ts';
 import { readSiteIndex } from '#lib/server/site-index.ts';
+import { packageLabel } from '#lib/view/package-label.ts';
 import { recentVulnerabilities } from '#lib/view/recent.ts';
 import type { EntryGenerator, PageServerLoad } from './$types';
 
@@ -18,6 +19,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (!summary) error(404, 'Not found');
 	return {
 		summary,
+		label: packageLabel(summary, packages),
 		icon: summary.icon && icons[summary.icon] ? iconRef(summary.icon, icons[summary.icon]) : undefined,
 		dataPath: `/data/${summary.ecosystem}/${summary.slug}.json`,
 		// 버전 표는 브라우저가 받지만, 최근 취약점은 미리 만든 HTML에도 있어야 한다.

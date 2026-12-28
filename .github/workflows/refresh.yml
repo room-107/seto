@@ -70,6 +70,11 @@ jobs:
         if: steps.commit.outputs.changed == 'true' && env.CLOUDFLARE_API_TOKEN == ''
         run: echo "::warning::CLOUDFLARE_API_TOKEN이 없어 배포하지 않았습니다"
 
+      # 보이는 값이 바뀐 주소만 네이버와 Bing에 알린다. 배포는 이미 끝났으므로 실패해도 계속한다.
+      - name: 검색엔진에 바뀐 주소 알림
+        if: steps.commit.outputs.changed == 'true' && env.CLOUDFLARE_API_TOKEN != ''
+        run: pnpm indexnow --since HEAD~1 || echo "::warning::IndexNow로 바뀐 주소를 알리지 못했습니다"
+
       # 제조사가 알린 취약점이 표에 없으면 이 작업을 실패로 끝내 알린다.
       # 나머지 데이터까지 묶이지 않도록 배포가 끝난 뒤에 본다.
       - name: 제조사 공지보다 뒤처졌는지 확인
