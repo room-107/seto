@@ -8,6 +8,7 @@
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { TRANSLATED_LOCALES } from '#lib/i18n/locales.ts';
 	import { SITE_ORIGIN, feedUrl } from '#lib/site.ts';
+	import { describePackage } from '#lib/view/describe-package.ts';
 	import { localize, type TranslatedTexts } from '#lib/view/localize.ts';
 	import { patchSearch, readPackageQuery, type QueryPatch } from '#lib/view/query.ts';
 	import PackageView from '#lib/views/PackageView.svelte';
@@ -66,7 +67,7 @@
 
 <Seo
 	{title}
-	description={m.package.description(data.summary.name)}
+	description={describePackage(data.summary, m)}
 	feed={{ title: m.feed.title(data.summary.name), url: feedUrl(lang, data.summary.slug) }}
 	structured={{
 		'@type': 'BreadcrumbList',
@@ -84,12 +85,12 @@
 
 {#if loading}
 	{#await loading}
-		<PackageView summary={data.summary} {title} icon={data.icon} {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
 	{:then pkg}
-		<PackageView summary={data.summary} {title} icon={data.icon} data={pkg} {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} data={pkg} {query} onpatch={patch} {hrefOf} />
 	{:catch}
-		<PackageView summary={data.summary} {title} icon={data.icon} failed {query} onpatch={patch} {hrefOf} />
+		<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} failed {query} onpatch={patch} {hrefOf} />
 	{/await}
 {:else}
-	<PackageView summary={data.summary} {title} icon={data.icon} {query} onpatch={patch} {hrefOf} />
+	<PackageView summary={data.summary} {title} icon={data.icon} recent={data.recent} {query} onpatch={patch} {hrefOf} />
 {/if}

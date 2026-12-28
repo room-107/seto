@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { LOCALES } from '#lib/i18n/locales.ts';
+import { readLocalizedPackage } from '#lib/server/feed.ts';
 import { iconRef } from '#lib/server/icons.ts';
 import { readSiteIndex } from '#lib/server/site-index.ts';
+import { recentVulnerabilities } from '#lib/view/recent.ts';
 import type { EntryGenerator, PageServerLoad } from './$types';
 
 // 주소는 /ko/next 처럼 언어와 패키지 이름뿐이다. 이름은 seto.config.ts에서 겹치지 않게 막는다.
@@ -17,6 +19,8 @@ export const load: PageServerLoad = async ({ params }) => {
 	return {
 		summary,
 		icon: summary.icon && icons[summary.icon] ? iconRef(summary.icon, icons[summary.icon]) : undefined,
-		dataPath: `/data/${summary.ecosystem}/${summary.slug}.json`
+		dataPath: `/data/${summary.ecosystem}/${summary.slug}.json`,
+		// 버전 표는 브라우저가 받지만, 최근 취약점은 미리 만든 HTML에도 있어야 한다.
+		recent: recentVulnerabilities(await readLocalizedPackage(summary, params.lang))
 	};
 };

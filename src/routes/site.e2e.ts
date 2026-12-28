@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import type { PackageData } from '#lib/data/types.ts';
+import type { PackageData, SiteIndex } from '#lib/data/types.ts';
 
 const versionRows = (page: Page) => page.locator('.table-scroll.panel tbody tr');
 
@@ -688,8 +688,8 @@ test.describe('공유와 검색엔진', () => {
 	test('패키지 화면에 미리보기와 검색엔진 정보가 있다', async ({ page }) => {
 		await page.goto('/ja/next');
 		const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`);
-		await expect(page).toHaveTitle('next バージョン別の脆弱性 · SETO');
-		await expect(meta('og:title')).toHaveAttribute('content', 'next バージョン別の脆弱性 · SETO');
+		await expect(page).toHaveTitle('next バージョン別の脆弱性(CVE) · SETO');
+		await expect(meta('og:title')).toHaveAttribute('content', 'next バージョン別の脆弱性(CVE) · SETO');
 		await expect(meta('og:image')).toHaveAttribute('content', /\/og\.png$/);
 		await expect(meta('og:url')).toHaveAttribute('content', /\/ja\/next$/);
 		await expect(meta('twitter:card')).toHaveAttribute('content', 'summary_large_image');
@@ -707,6 +707,47 @@ test.describe('공유와 검색엔진', () => {
 			expect(sitemap).toContain(`${path}</loc>`);
 		}
 		expect(await (await page.request.get('/robots.txt')).text()).toContain('Sitemap: ');
+	});
+
+	test('미리 만든 HTML의 본문에 최근 취약점이 있고 설명문은 패키지마다 다르다', async ({ request }) => {
+		const { packages }: SiteIndex = await (await request.get('/data/index.json')).json();
+		const recent = packages.find(({ slug }) => slug === 'next')?.recent;
+		if (!recent) throw new Error('next의 최근 취약점이 없음');
+		const read = async (path: string) => (await request.get(path)).text();
+		const html = await read('/ko/next');
+		// 설명문에도 번호가 있어 본문만 본다.
+		expect(html.slice(html.indexOf('<body'), html.indexOf('</main>'))).toContain(recent.id);
+		const description = (page: string) => page.match(/<meta name="description" content="([^"]+)"/)?.[1];
+		expect(description(html)).toContain(recent.id);
+		expect(description(await read('/ko/django'))).not.toBe(description(html));
+	});
+
+	test('최근 취약점의 번호를 누르면 상세가 열린다', async ({ page }) => {
+		const { packages }: SiteIndex = await (await page.request.get('/data/index.json')).json();
+		const id = packages.find(({ slug }) => slug === 'next')?.recent?.id;
+		if (!id) throw new Error('next의 최근 취약점이 없음');
+		await page.goto('/ko/next');
+		await expect(versionRows(page).first()).toBeVisible();
+		await page.getByRole('main').getByRole('button', { name: id, exact: true }).click();
+		await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(id);
+		expect(new URL(page.url()).searchParams.get('cve')).toBe(id);
+	});
+
+	test('사이트맵에는 내용이 바뀐 날을 적는다', async ({ request }) => {
+		const index: SiteIndex = await (await request.get('/data/index.json')).json();
+		const next = index.packages.find(({ slug }) => slug === 'next');
+		if (!next) throw new Error('next가 없음');
+		const sitemap = await (await request.get('/sitemap.xml')).text();
+		const lastmod = (path: string) =>
+			sitemap
+				.split('\n')
+				.find((line) => line.includes(`${path}</loc>`))
+				?.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
+		expect(lastmod('/ko/next')).toBe(
+			[next.latestReleased, next.recent?.published ?? ''].sort().at(-1)
+		);
+		expect(lastmod('/ko')).toBe(index.updatedAt?.slice(0, 10));
+		expect(lastmod('/ko/check')).toBeUndefined();
 	});
 });
 

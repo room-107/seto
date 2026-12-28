@@ -41,10 +41,12 @@
 		toRows
 	} from '#lib/view/versions.ts';
 	import { recommendedOf } from '#lib/view/compare.ts';
+	import type { RecentVulnerability } from '#lib/view/recent.ts';
 	import { relatedAt } from '#lib/view/related.ts';
 	import CompareView from './CompareView.svelte';
 	import DependencyView from './DependencyView.svelte';
 	import PackageScope from './PackageScope.svelte';
+	import RecentVulnerabilities from './RecentVulnerabilities.svelte';
 	import RelatedTable from './RelatedTable.svelte';
 	import SubscribeButton from './SubscribeButton.svelte';
 	import VersionTable from './VersionTable.svelte';
@@ -55,6 +57,8 @@
 		/** 공유할 때 붙는 제목. */
 		title: string;
 		icon?: BrandIconRef;
+		/** 최근 공개된 취약점. data가 오기 전에도 보인다. */
+		recent: RecentVulnerability[];
 		data?: PackageData;
 		failed?: boolean;
 		query: PackageQuery;
@@ -63,7 +67,7 @@
 		hrefOf: (patch: QueryPatch) => string;
 	};
 
-	let { summary, title, icon, data, failed = false, query, onpatch, hrefOf }: Props = $props();
+	let { summary, title, icon, recent, data, failed = false, query, onpatch, hrefOf }: Props = $props();
 
 	const m = useMessages();
 
@@ -285,6 +289,14 @@
 				</EmptyState>
 			{/if}
 		</Panel>
+
+		{#if !screen && recent.length}
+			<RecentVulnerabilities
+				{recent}
+				baseOnly={scoped}
+				onopen={(id) => onpatch({ cve: id, at: '', in: '', rel: false })}
+			/>
+		{/if}
 
 		{#if independent.length}
 			<Panel id="related">

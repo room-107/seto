@@ -1,6 +1,16 @@
 /** 버전 뒤에 붙는 조사. 읽는 소리에 받침이 있으면(영, 삼, 육, m, n) '으로'다. */
 const ro = (text: string) => (/[036mn]$/i.test(text) ? '으로' : '로');
 
+/** 패키지 화면의 설명문에 들어가는 값. */
+export type DescriptionValues = {
+	name: string;
+	latest: string;
+	status: string;
+	total: number;
+	baseOnly: boolean;
+	recent?: { id: string; published: string };
+};
+
 /** 한국어 문구. 다른 언어는 이 모양(Messages)을 그대로 채운다. */
 export const ko = {
 	site: {
@@ -65,9 +75,22 @@ export const ko = {
 		moreIds: (count: number) => `외 ${count}건`
 	},
 	package: {
-		title: (name: string) => `${name} 버전별 취약점 · SETO`,
-		description: (name: string) =>
-			`${name}의 버전마다 걸리는 취약점(CVE)과 심각도, CVSS, EPSS, 권장 버전.`,
+		title: (name: string) => `${name} 버전별 취약점(CVE) · SETO`,
+		/** status는 최신 정식 버전의 상태다. baseOnly면 건수가 기본 구성만 센 것이다. */
+		description: ({ name, latest, status, total, baseOnly, recent }: DescriptionValues) => {
+			const scope = baseOnly ? '기본 구성의 ' : '';
+			const registered = baseOnly ? '기본 구성에 등록된 취약점' : '등록된 취약점';
+			return [
+				`${name} ${latest}(최신 정식 버전): ${scope}${status}.`,
+				total
+					? `${registered} ${total}건의 버전별 심각도, CVSS, EPSS와 권장 버전.`
+					: `${registered}은 없습니다.`,
+				recent && `최근 공개: ${recent.id}(${recent.published}).`
+			]
+				.filter(Boolean)
+				.join(' ');
+		},
+		recent: '최근 공개된 취약점',
 		latest: '최신 정식 버전',
 		latestAffected: (severity: string, count: number) => `${severity} 포함 ${count}건`,
 		total: '등록된 취약점 전체',

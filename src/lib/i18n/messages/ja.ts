@@ -63,9 +63,21 @@ export const ja: Messages = {
 		moreIds: (count) => `ほか${count}件`
 	},
 	package: {
-		title: (name) => `${name} バージョン別の脆弱性 · SETO`,
-		description: (name) =>
-			`${name} の各バージョンに該当する脆弱性(CVE)と深刻度、CVSS、EPSS、推奨バージョン。`,
+		title: (name) => `${name} バージョン別の脆弱性(CVE) · SETO`,
+		description: ({ name, latest, status, total, baseOnly, recent }) => {
+			const scope = baseOnly ? '、基本構成' : '';
+			const registered = baseOnly ? '基本構成に登録済みの脆弱性' : '登録済みの脆弱性';
+			return [
+				`${name} ${latest}(最新安定版${scope}): ${status}。`,
+				total
+					? `${registered}${total}件のバージョン別の深刻度、CVSS、EPSSと推奨バージョン。`
+					: `${registered}はありません。`,
+				recent && `最新の公開: ${recent.id}(${recent.published})。`
+			]
+				.filter(Boolean)
+				.join('');
+		},
+		recent: '最近公開された脆弱性',
 		latest: '最新安定版',
 		latestAffected: (severity, count) => `${severity} を含む${count}件`,
 		total: '登録済みの脆弱性 合計',

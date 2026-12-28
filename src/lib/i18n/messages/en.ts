@@ -65,9 +65,22 @@ export const en: Messages = {
 		moreIds: (count) => `and ${count} more`
 	},
 	package: {
-		title: (name) => `${name} vulnerabilities by version · SETO`,
-		description: (name) =>
-			`Vulnerabilities (CVEs), severity, CVSS, EPSS and the recommended version for each version of ${name}.`,
+		title: (name) => `${name} vulnerabilities (CVEs) by version · SETO`,
+		description: ({ name, latest, status, total, baseOnly, recent }) => {
+			const scope = baseOnly ? ', base setup' : '';
+			const vulnerabilities = total === 1 ? 'vulnerability' : 'vulnerabilities';
+			const registered = `${vulnerabilities} on record${baseOnly ? ' for the base setup' : ''}`;
+			return [
+				`${name} ${latest} (latest stable${scope}): ${status}.`,
+				total
+					? `Severity by version, CVSS, EPSS and the recommended version for ${total} ${registered}.`
+					: `No ${registered}.`,
+				recent && `Most recently published: ${recent.id} (${recent.published}).`
+			]
+				.filter(Boolean)
+				.join(' ');
+		},
+		recent: 'Recently published vulnerabilities',
 		latest: 'Latest stable',
 		latestAffected: (severity, count) => `${count} including ${severity}`,
 		total: 'Vulnerabilities on record',
