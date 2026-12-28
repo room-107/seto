@@ -171,7 +171,7 @@ export type PackageSummary = {
 	registryUrl: string;
 };
 
-/** 화면에 넘기는 로고. 경로는 아이콘 묶음 파일(/icons.svg)에 있고 여기에는 위치만 적는다. */
+/** 화면에 넘기는 로고. 경로는 SVG 파일(/icons.svg나 /icons/이름.svg)에 있고 여기에는 위치만 적는다. */
 export type BrandIconRef = { hex: string; darkGlyph?: boolean; href: string };
 
 /** 메인 목록이 받는 요약. 취약점 번호(ids)는 따로 받는다(IdIndex). */

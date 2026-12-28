@@ -789,6 +789,24 @@ test.describe('공유와 검색엔진', () => {
 		await expectWaiting();
 	});
 
+	test('패키지 화면은 쓰는 로고만 받는다', async ({ page, request }) => {
+		const requested: string[] = [];
+		page.on('request', (each) => requested.push(new URL(each.url()).pathname));
+		await page.goto('/ko/redis-js');
+		await expect(versionRows(page).first()).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		const hrefs = await page
+			.locator('main use')
+			.evaluateAll((uses) => uses.map((use) => use.getAttribute('href') ?? ''));
+		expect(hrefs.length).toBeGreaterThan(1);
+		for (const href of new Set(hrefs)) {
+			const [file, id] = href.split('#');
+			expect(await (await request.get(file)).text()).toContain(`<symbol id="${id}"`);
+			expect(requested).toContain(file);
+		}
+		expect(requested).not.toContain('/icons.svg');
+	});
+
 	test('같은 분야 패키지의 링크로 다른 패키지 화면에 간다', async ({ page }) => {
 		await page.goto('/ko/redis-js');
 		await page.getByRole('link', { name: /^redis \(PyPI\)/ }).click();
