@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { BrandIconRef, RelatedPackage } from '#lib/data/types.ts';
-	import { Icon, PackageLogo, SeverityBadge, TableScroll } from '#lib/design/index.ts';
+	import { Icon, PackageLogo, SeverityBadge, TableScroll } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { summarize } from '#lib/view/versions.ts';
 	import { statCells } from './cells.svelte';
@@ -78,7 +78,7 @@
 
 	@media (max-width: 760px) {
 		.package {
-			gap: 9px;
+			gap: var(--space-2);
 		}
 	}
 </style>

@@ -18,7 +18,6 @@ export const en: Messages = {
 		all: 'All',
 		reset: 'Clear search and filters',
 		noKnown: 'No known vulnerabilities',
-		scrollable: (label) => `${label}, scrolls horizontally`,
 		count: (count) => String(count),
 		share: 'Share',
 		copied: 'Link copied.',

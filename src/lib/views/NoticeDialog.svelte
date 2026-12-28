@@ -1,6 +1,6 @@
 <!-- 머리 막대의 안내 버튼과 그 모달. 사이트가 하는 일과 한계를 적는다. -->
 <script lang="ts">
-	import { Button, Dialog, IconButton } from '#lib/design/index.ts';
+	import { Button, Dialog, IconButton } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { REPOSITORY_URL } from '#lib/site.ts';
 
@@ -46,7 +46,7 @@
 	}
 
 	h3 {
-		margin-bottom: var(--space-1-5);
+		margin-bottom: var(--space-2);
 		font-size: var(--font-size-lg);
 		font-weight: var(--font-weight-bold);
 	}

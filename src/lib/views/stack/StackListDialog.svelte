@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { PackageData } from '#lib/data/types.ts';
-	import { Button, Dialog, SkeletonTable } from '#lib/design/index.ts';
+	import { Button, Dialog, SkeletonTable } from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { packageUrl } from '#lib/site.ts';
 	import type { ListedRow } from '#lib/stack/report.ts';

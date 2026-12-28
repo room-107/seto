@@ -10,7 +10,7 @@
 		Icon,
 		PackageLogo,
 		type ComboboxOption
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { StackCatalog, StackProduct } from '#lib/stack/catalog.ts';
 	import { isListed, type ListedRow, type StackReport } from '#lib/stack/report.ts';
@@ -313,7 +313,7 @@
 		flex: none;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 184px;
-		gap: var(--space-2-5);
+		gap: var(--space-3);
 		align-items: start;
 		padding: 0 var(--gutter) var(--space-5);
 	}

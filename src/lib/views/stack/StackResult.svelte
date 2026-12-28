@@ -28,7 +28,7 @@
 		type BrandIcon,
 		type SegmentOption,
 		type SelectOption
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import {
 		filterByKind,
@@ -472,7 +472,7 @@
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-0-5) 18px;
+		gap: var(--space-1) var(--space-4);
 		margin-top: var(--space-1);
 		color: var(--color-text-muted);
 	}

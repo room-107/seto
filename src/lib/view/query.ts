@@ -1,4 +1,4 @@
-import type { SortDirection } from '#lib/design/index.ts';
+import type { SortDirection } from 'room-107-design-system';
 import { LANGUAGE_IDS, ROLE_IDS, type LanguageId, type RoleId } from '#lib/roles.ts';
 
 /** 화면 상태는 주소의 쿼리에 둔다. 이 파일이 쿼리와 상태 사이를 오가는 유일한 곳이다. */

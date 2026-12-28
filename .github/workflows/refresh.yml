@@ -44,7 +44,7 @@ jobs:
         run: pnpm verify
 
       - run: pnpm check
-      - run: pnpm test:unit
+      - run: pnpm test
       - run: pnpm build
 
       - name: 바뀐 데이터 커밋

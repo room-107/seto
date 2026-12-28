@@ -1,6 +1,6 @@
 <!-- 아직 등록되지 않은 스택의 전체 목록. -->
 <script lang="ts">
-	import { Dialog, TableScroll } from '#lib/design/index.ts';
+	import { Dialog, TableScroll } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { UnregisteredRow } from '#lib/stack/report.ts';
 	import { wrappable } from '../cells.svelte';

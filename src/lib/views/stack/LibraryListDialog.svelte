@@ -1,7 +1,7 @@
 <!-- OSV에서 확인한 라이브러리의 취약점 목록과 상세. 글은 OSV의 영어 원문이다. -->
 <script lang="ts">
 	import type { Vulnerability } from '#lib/data/types.ts';
-	import { Button, Dialog, EmptyState, SkeletonTable } from '#lib/design/index.ts';
+	import { Button, Dialog, EmptyState, SkeletonTable } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { LibraryRow } from '#lib/stack/report.ts';
 	import VulnerabilityList from '../VulnerabilityList.svelte';

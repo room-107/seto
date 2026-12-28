@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '#lib/design/index.css';
+	import 'room-107-design-system/styles.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { SITE_VERIFICATIONS } from '#lib/site.ts';
 	import type { LayoutProps } from './$types';

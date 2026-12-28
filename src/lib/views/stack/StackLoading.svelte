@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
-	import { Panel, SkeletonTable } from '#lib/design/index.ts';
+	import { Panel, SkeletonTable } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 
 	type Props = { title: string; lead?: string; attach?: Attachment<HTMLElement> };

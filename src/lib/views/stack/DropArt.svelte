@@ -38,7 +38,7 @@
 	}
 
 	.top {
-		fill: var(--color-brand);
+		fill: var(--color-highlight);
 	}
 
 	.ink {

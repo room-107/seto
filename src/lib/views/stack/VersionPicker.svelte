@@ -1,6 +1,6 @@
 <!-- 쓰고 있는 버전을 고르는 상자. 표에 수십 개가 놓이고 버전이 수백 개라 브라우저의 선택 상자를 쓴다. -->
 <script lang="ts">
-	import { Icon } from '#lib/design/index.ts';
+	import { Icon } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 
 	type Props = {
@@ -52,7 +52,7 @@
 		appearance: none;
 		border: 0;
 		width: 100%;
-		padding-right: 32px;
+		padding-right: var(--space-8);
 		text-overflow: ellipsis;
 	}
 
@@ -63,7 +63,7 @@
 
 	.caret {
 		position: absolute;
-		right: var(--space-2-5);
+		right: var(--space-3);
 		top: calc((var(--size-control) - 16px) / 2);
 		display: flex;
 		color: var(--color-text-subtle);
@@ -94,12 +94,12 @@
 
 		select {
 			font-size: var(--font-size-input);
-			padding-left: var(--space-2-5);
-			padding-right: 28px;
+			padding-left: var(--space-3);
+			padding-right: var(--space-6);
 		}
 
 		.caret {
-			right: var(--space-1-5);
+			right: var(--space-1);
 		}
 	}
 </style>

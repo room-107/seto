@@ -18,7 +18,6 @@ export const ko = {
 		all: '전체',
 		reset: '검색과 필터 지우기',
 		noKnown: '알려진 취약점 없음',
-		scrollable: (label: string) => `${label}, 좌우로 스크롤할 수 있습니다`,
 		count: (count: number) => `${count}건`,
 		share: '공유',
 		copied: '링크를 복사했습니다.',

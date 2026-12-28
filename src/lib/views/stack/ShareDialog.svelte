@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { Button, Dialog, Skeleton } from '#lib/design/index.ts';
+	import { Button, Dialog, Skeleton } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { copyText } from '#lib/view/clipboard.ts';
 
@@ -64,7 +64,7 @@
 		overflow: auto;
 		border-radius: var(--radius-md);
 		background: var(--color-surface-sunken);
-		box-shadow: var(--shadow-field);
+		box-shadow: inset 0 0 0 1px var(--color-border);
 		color: var(--color-text-secondary);
 		font-size: var(--font-size-md);
 		line-height: 1.55;

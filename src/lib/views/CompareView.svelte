@@ -6,7 +6,7 @@
 		VersionEntry,
 		Vulnerability
 	} from '#lib/data/types.ts';
-	import { Button, Combobox, Dialog, Icon, Panel, SectionTitle } from '#lib/design/index.ts';
+	import { Button, Combobox, Dialog, Icon, Panel, SectionTitle } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import {
 		GROUP_KEYS,
@@ -345,7 +345,7 @@
 	.verdict {
 		display: grid;
 		justify-items: start;
-		gap: var(--space-1-5);
+		gap: var(--space-2);
 		margin: var(--space-6) 0 var(--space-5);
 	}
 
@@ -360,7 +360,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-0-5) var(--space-2);
+		gap: var(--space-1) var(--space-2);
 		font-size: var(--font-size-lg);
 		color: var(--color-text-muted);
 	}

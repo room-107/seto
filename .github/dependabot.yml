@@ -14,10 +14,6 @@ updates:
       prefix: chore
     # 앞에 적은 그룹이 먼저 가져간다. 버전을 맞춰야 하는 묶음은 major도 함께 올린다.
     groups:
-      storybook:
-        patterns:
-          - storybook
-          - '@storybook/*'
       svelte:
         patterns:
           - svelte
@@ -30,7 +26,6 @@ updates:
           - '@vitest/*'
       playwright:
         patterns:
-          - playwright
           - '@playwright/test'
       # 나머지는 minor, patch만 묶고 major는 하나씩 받는다.
       others:

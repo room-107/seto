@@ -13,7 +13,7 @@
 		SkeletonTable,
 		Tooltip,
 		type SegmentOption
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { buildBomReport, splitBom, type BomParts } from '#lib/stack/bom-report.ts';
 	import type { StackCatalog } from '#lib/stack/catalog.ts';
@@ -209,7 +209,7 @@
 	.top {
 		display: flex;
 		align-items: center;
-		gap: var(--space-1-5);
+		gap: var(--space-2);
 		margin-bottom: var(--space-4);
 	}
 

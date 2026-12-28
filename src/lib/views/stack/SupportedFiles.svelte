@@ -1,6 +1,6 @@
 <!-- 올릴 수 있는 파일의 이름을 모두 보여주는 설명. -->
 <script lang="ts">
-	import { Tooltip } from '#lib/design/index.ts';
+	import { Tooltip } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { SUPPORTED_FILES } from '#lib/stack/supported.ts';
 

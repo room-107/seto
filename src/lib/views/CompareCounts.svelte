@@ -1,7 +1,7 @@
 <!-- 두 버전의 취약점을 해결, 남음, 새로 걸림으로 나눈 건수 표. -->
 <script lang="ts">
 	import type { Vulnerability } from '#lib/data/types.ts';
-	import { TableScroll } from '#lib/design/index.ts';
+	import { TableScroll } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { GROUP_KEYS, groupStats, type GroupKey, type Groups } from '#lib/view/compare.ts';
 	import { count } from './cells.svelte';

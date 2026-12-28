@@ -6,7 +6,7 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Logo } from '#lib/design/index.ts';
+	import { Logo } from 'room-107-design-system';
 	import {
 		FALLBACK_LOCALE,
 		LOCALES,

@@ -23,7 +23,7 @@
 		Toolbar,
 		type MultiSelectOption,
 		type SegmentOption
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { REGISTRY_NAMES } from '#lib/registries.ts';
 	import {
@@ -335,7 +335,7 @@
 		color: var(--color-text-muted);
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-0-5) 18px;
+		gap: var(--space-1) var(--space-4);
 	}
 
 	.facts b {

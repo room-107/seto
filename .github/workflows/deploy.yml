@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm check
-      - run: pnpm test:unit
+      - run: pnpm test
       - run: pnpm build
 
       - name: Cloudflare Pages에 배포

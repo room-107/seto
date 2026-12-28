@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon, SeverityBadge, SortHeader, TableScroll } from '#lib/design/index.ts';
+	import { Icon, SeverityBadge, SortHeader, TableScroll } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import type { Sort, SortKey } from '#lib/view/query.ts';
 	import type { VersionEntry } from '#lib/data/types.ts';
@@ -195,7 +195,7 @@
 
 <style>
 	.related {
-		padding: 2px var(--space-2);
+		padding: 0 var(--space-2);
 		border-radius: var(--radius-xs);
 		background: var(--color-surface-sunken);
 		font-weight: var(--font-weight-semibold);

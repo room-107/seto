@@ -1,6 +1,6 @@
 <!-- 스택을 찾은 파일. 손으로 넣은 것은 그렇게 적는다. 첫 경로만 다 적고, 더 있으면 그 수에 전체 목록을 붙인다. -->
 <script lang="ts">
-	import { Tooltip } from '#lib/design/index.ts';
+	import { Tooltip } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { wrappable } from '../cells.svelte';
 	import { filesText } from './text.ts';

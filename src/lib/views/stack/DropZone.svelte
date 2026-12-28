@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { Button } from '#lib/design/index.ts';
+	import { Button } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import DropArt from './DropArt.svelte';
 	import SupportedFiles from './SupportedFiles.svelte';
@@ -89,7 +89,7 @@
 	}
 
 	.files {
-		margin-top: var(--space-1-5);
+		margin-top: var(--space-2);
 	}
 
 	.files > :global(.anchor) {
@@ -142,7 +142,7 @@
 		.files > :global(.anchor) {
 			display: flex;
 			justify-content: center;
-			margin-top: var(--space-0-5);
+			margin-top: var(--space-1);
 			margin-left: 0;
 		}
 	}

@@ -5,8 +5,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { FONT_STYLESHEETS } from '#lib/design/fonts.ts';
-	import { FLAGS, Logo, Select, type FlagCode } from '#lib/design/index.ts';
+	import { FONT_STYLESHEETS } from 'room-107-design-system/fonts';
+	import { FLAGS, type FlagCode } from 'room-107-design-system/flags';
+	import { Logo, MESSAGES as DESIGN_MESSAGES, Select, setMessages } from 'room-107-design-system';
 	import {
 		LOCALES,
 		LOCALE_NAMES,
@@ -26,6 +27,8 @@
 
 	// svelte-ignore state_referenced_locally (언어가 바뀌면 이 컴포넌트를 새로 만든다)
 	setLocale(locale);
+	// svelte-ignore state_referenced_locally
+	setMessages(DESIGN_MESSAGES[locale]);
 	// svelte-ignore state_referenced_locally
 	const m = MESSAGES[locale];
 
@@ -108,7 +111,7 @@
 
 	.container {
 		display: flex;
-		gap: var(--space-1-5);
+		gap: var(--space-2);
 		align-items: center;
 		justify-content: space-between;
 		min-height: 60px;

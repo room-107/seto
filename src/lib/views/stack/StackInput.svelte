@@ -6,7 +6,7 @@
 
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
-	import { Button, Panel } from '#lib/design/index.ts';
+	import { Button, Panel } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import DropZone from './DropZone.svelte';
 
@@ -80,6 +80,7 @@
 		}}
 	>
 		<input
+			class="input"
 			type="url"
 			inputmode="url"
 			autocomplete="off"
@@ -119,6 +120,7 @@
 			}}
 		>
 			<textarea
+				class="input"
 				aria-label={m.check.paste.label}
 				aria-describedby={problem?.field === 'text' ? `${id}-problem` : undefined}
 				placeholder={m.check.paste.placeholder}
@@ -167,41 +169,18 @@
 
 	.repository {
 		display: flex;
-		gap: var(--space-2-5);
+		gap: var(--space-3);
 		margin-top: var(--space-5);
-	}
-
-	input,
-	textarea {
-		border: 0;
-		border-radius: var(--radius-md);
-		background: var(--color-surface-sunken);
-		box-shadow: var(--shadow-field);
-		font-size: var(--font-size-input);
 	}
 
 	input {
 		flex: 1 1 320px;
 		min-width: 0;
 		height: var(--size-control);
-		padding: 0 var(--space-3);
-	}
-
-	input::placeholder,
-	textarea::placeholder {
-		color: var(--color-text-subtle);
-		opacity: 1;
-	}
-
-	input:focus,
-	textarea:focus {
-		outline: 2px solid var(--color-accent);
-		outline-offset: 0;
-		background: var(--color-surface);
 	}
 
 	.alert {
-		margin-top: var(--space-2-5);
+		margin-top: var(--space-3);
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-critical-text);
 	}
@@ -215,9 +194,8 @@
 	textarea {
 		flex: 1;
 		display: block;
-		width: 100%;
 		min-height: 220px;
-		margin-bottom: var(--space-2-5);
+		margin-bottom: var(--space-3);
 		padding: var(--space-3);
 		line-height: 1.5;
 		resize: none;

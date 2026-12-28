@@ -5,7 +5,7 @@
 	import failedStill from '#lib/assets/failed.png';
 	import notFoundAnimated from '#lib/assets/not-found.gif';
 	import notFoundStill from '#lib/assets/not-found.png';
-	import { Button } from '#lib/design/index.ts';
+	import { Button } from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 
 	type Props = { status: number };

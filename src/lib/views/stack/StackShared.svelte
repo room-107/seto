@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { Button, Panel } from '#lib/design/index.ts';
+	import { Button, Panel } from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import type { StackClient } from '#lib/stack/client.ts';
 	import { slugsOf, type StackItem } from '#lib/stack/items.ts';

@@ -1,6 +1,6 @@
 <!-- 새 취약점 RSS 피드의 주소와, Slack 채널에 붙여 넣을 명령을 보여준다. -->
 <script lang="ts">
-	import { CopyField, Dialog, Icon } from '#lib/design/index.ts';
+	import { CopyField, Dialog, Icon } from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { feedUrl } from '#lib/site.ts';
 

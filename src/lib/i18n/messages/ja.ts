@@ -16,7 +16,6 @@ export const ja: Messages = {
 		all: 'すべて',
 		reset: '検索とフィルターをクリア',
 		noKnown: '既知の脆弱性なし',
-		scrollable: (label) => `${label}、横にスクロールできます`,
 		count: (count) => `${count}件`,
 		share: '共有',
 		copied: 'リンクをコピーしました。',

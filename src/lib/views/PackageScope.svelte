@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Dialog, Icon, Panel } from '#lib/design/index.ts';
+	import { Button, Dialog, Icon, Panel } from 'room-107-design-system';
 	import { useMessages } from '#lib/i18n/index.ts';
 	import { shortPackageName } from '#lib/view/related.ts';
 

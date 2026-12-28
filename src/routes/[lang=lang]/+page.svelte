@@ -15,7 +15,7 @@
 		TableScroll,
 		Toolbar,
 		type SelectOption
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { loadJson } from '#lib/data/load.ts';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import {
@@ -248,7 +248,7 @@
 		margin-top: var(--space-5);
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2-5);
+		gap: var(--space-3);
 		align-items: center;
 	}
 
@@ -280,7 +280,7 @@
 		}
 
 		.package {
-			gap: 9px;
+			gap: var(--space-2);
 		}
 
 		/* 좁은 화면의 첫 열에는 두 줄이 들어가지 않는다. */

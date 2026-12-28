@@ -9,7 +9,7 @@
 		TableScroll,
 		Tooltip,
 		type BrandIcon
-	} from '#lib/design/index.ts';
+	} from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import { isAffected, isListed, type ListedRow, type StackRow } from '#lib/stack/report.ts';
 	import { patchSearch } from '#lib/view/query.ts';
@@ -308,8 +308,8 @@
 
 	.kev {
 		display: inline-block;
-		margin-left: var(--space-1-5);
-		padding: 1px var(--space-1-5);
+		margin-left: var(--space-2);
+		padding: 0 var(--space-1);
 		border-radius: var(--radius-xs);
 		background: var(--color-critical-surface);
 		color: var(--color-critical-text);
@@ -325,7 +325,7 @@
 	}
 
 	.fresh td {
-		background: var(--color-highlight);
+		background: var(--color-match);
 	}
 
 	/* 남는 너비는 이름이 쓴다. 세 언어의 머리글과 배지가 들어가는 가장 좁은 너비다. */
@@ -398,12 +398,12 @@
 
 		.in-name {
 			display: inline;
-			margin-left: var(--space-1-5);
+			margin-left: var(--space-2);
 		}
 
 		.kev {
 			display: table;
-			margin: var(--space-0-5) 0 0;
+			margin: var(--space-1) 0 0;
 		}
 	}
 </style>

@@ -1,7 +1,7 @@
 <!-- 표 첫 열의 로고와 이름, 그 아래 작은 글. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { PackageLogo, type BrandIcon } from '#lib/design/index.ts';
+	import { PackageLogo, type BrandIcon } from 'room-107-design-system';
 
 	type Props = { icon?: BrandIcon; detail: Snippet; children: Snippet };
 
@@ -25,7 +25,7 @@
 
 	@media (max-width: 760px) {
 		.package {
-			gap: 9px;
+			gap: var(--space-2);
 		}
 	}
 </style>

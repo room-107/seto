@@ -1,7 +1,7 @@
 <!-- 버전을 하나로 정하지 못해 판정하지 않은 스택의 표. 까닭을 적고, 고를 수 있으면 버전을 고르게 한다. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { TableScroll, type BrandIcon } from '#lib/design/index.ts';
+	import { TableScroll, type BrandIcon } from 'room-107-design-system';
 	import { useLocale, useMessages } from '#lib/i18n/index.ts';
 	import type { UnknownRow } from '#lib/stack/report.ts';
 	import { patchSearch } from '#lib/view/query.ts';
