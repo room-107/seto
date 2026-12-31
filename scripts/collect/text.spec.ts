@@ -57,7 +57,8 @@ describe('excerpt', () => {
 		for (const text of [
 			'It leaves the * and # wildcards unescaped. Users can connect with a client ID of * or # and subscribe.',
 			'The *printf functions and *scanf functions are affected.',
-			'Versions 1.* and 2.* match *.example.com and /static/*/img/*.'
+			'Versions 1.* and 2.* match *.example.com and /static/*/img/*.',
+			'The "-gen-*" or "-gnat*" flags are allowed when origins = "*" or hosts = "*" is set.'
 		]) {
 			expect(excerpt(text)).toBe(text);
 		}
