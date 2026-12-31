@@ -26,7 +26,7 @@ jobs:
       # 제조사 공지(GitHub 저장소)를 읽을 때 쓴다. 없으면 시간당 60번으로 막힌다.
       GITHUB_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
