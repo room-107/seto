@@ -772,6 +772,22 @@ test.describe('공유와 검색엔진', () => {
 		await context.close();
 	});
 
+	test('스크립트 파일을 하나 못 받아도 미리 만든 본문이 남고 색인을 막지 않는다', async ({
+		page,
+		request
+	}) => {
+		const html = await (await request.get('/ko/next')).text();
+		const files = new Set(html.match(/_app\/immutable\/[\w./-]+\.js/g));
+		expect(files.size).toBeGreaterThan(0);
+		for (const file of files) {
+			await page.route(`**/${file}`, (route) => route.abort());
+			await page.goto('/ko/next', { waitUntil: 'networkidle' });
+			await expect(page.getByRole('heading', { level: 1 }), file).toHaveText('next');
+			await expect(page.locator('meta[name="robots"]'), file).toHaveCount(0);
+			await page.unrouteAll();
+		}
+	});
+
 	test('조건이 든 주소는 데이터를 받기 전에 조건과 다른 줄을 보여주지 않는다', async ({ page }) => {
 		const waiting = page.getByRole('status', { name: '버전 목록을 불러오는 중입니다.' });
 		const expectWaiting = async () => {
