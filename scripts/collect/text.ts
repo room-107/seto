@@ -10,22 +10,58 @@ const TEMPLATE_PROMPTS = [
 	'Are there any links users can visit to find out more?'
 ];
 
+/**
+ * 글을 양쪽에서 감싼 별표(`*기울임*`, `**굵게**`)만 강조 표시다.
+ * CVE 기록은 마크다운이 아닌 글이 많아서, 와일드카드(`*`)나 `*printf`의 별표까지 빼면 뜻이 달라진다.
+ */
+const STAR_EMPHASIS = /(?<![\w/.*\\])(\*{1,3})(?![\s*/.,)])([^*]*?[^\s*])\1(?![\w*/])/g;
+
+/** 글을 감싸 꾸미는 HTML 태그. `<script>`나 `<template>`은 취약점 설명이 말하는 대상이라 넣지 않는다. */
+const FORMAT_TAG =
+	/<\/?(a|abbr|b|blockquote|center|code|del|details|div|em|font|h[1-6]|i|ins|kbd|li|ol|p|pre|samp|small|span|strong|sub|summary|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s[^<>]*)?>/gi;
+
+/**
+ * 서식으로 쓴 HTML만 뺀다. 꺾쇠를 모두 태그로 읽으면 `<pid>` 같은 자리 표시나
+ * `< 3.11 … > 2.0`처럼 부등호 사이에 있는 글이 통째로 사라진다.
+ */
+function stripHtml(text: string): string {
+	const lower = text.toLowerCase();
+	return (
+		text
+			.replace(/^[ \t]*<!--[\s\S]*?-->/gm, ' ')
+			.replace(/<(https?:\/\/[^\s<>]+)>/g, '$1')
+			// `<br> tags`처럼 뒤에 말이 이어지면 줄바꿈이 아니라 태그 이름을 말하는 글이다.
+			.replace(/<img\s[^<>]*\bsrc=[^<>]*>|<[bh]r\s*\/?>(?! \w)/gi, ' ')
+			.replace(FORMAT_TAG, (tag, name: string) => (lower.includes(`</${name.toLowerCase()}>`) ? ' ' : tag))
+	);
+}
+
 /** 마크다운 한 덩어리를 평문 한 줄로 바꾼다. */
 function toPlain(block: string): string {
 	return block
 		.replace(/^\s*#{1,6}\s+.*$/gm, ' ')
 		.replace(/^\s*>+\s?/gm, '')
+		.replace(/^\s*\*\s+/gm, '')
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-		.replace(/\*+/g, '')
-		// 밑줄은 글을 양쪽에서 감쌀 때만 강조 표시다. `_bsontype`처럼 이름 앞에 붙은 밑줄은 둔다.
-		.replace(/(?<![A-Za-z0-9_])_+(?=\S)([^_\n]*?\S)_+(?![A-Za-z0-9_])/g, '$1')
+		// 굵은 글씨 안에 기울임이 든 글이 있어서 안쪽부터 두 번 뺀다.
+		.replace(STAR_EMPHASIS, '$2')
+		.replace(STAR_EMPHASIS, '$2')
+		// 밑줄도 글을 감쌀 때만 강조 표시다. `_bsontype`처럼 이름 앞에 붙은 밑줄과 `__proto__` 같은 이름은 둔다.
+		.replace(
+			/(?<![A-Za-z0-9_])(?!__[A-Za-z0-9]+__(?![A-Za-z0-9_]))_+(?=\S)([^_\n]*?\S)_+(?![A-Za-z0-9_])/g,
+			'$1'
+		)
 		.replace(/\s+/g, ' ')
 		.trim();
 }
 
 const isLabel = (text: string) => text.length <= LABEL_LIMIT && !/[.!?。]$/.test(text);
 
-const isFiller = (text: string) => isLabel(text) || TEMPLATE_PROMPTS.includes(text);
+/** NATS 공지가 맨 앞에 적는 원문 주소 줄. */
+const isCanonicalNote = (text: string) => /^\(This advisory is canonically \S+\)$/.test(text);
+
+const isFiller = (text: string) =>
+	isLabel(text) || isCanonicalNote(text) || TEMPLATE_PROMPTS.includes(text);
 
 /** 문장이 끝나는 자리. "e.g. "처럼 줄임말 뒤의 마침표는 문장 끝으로 보지 않는다. */
 function sentenceEnds(text: string): number[] {
@@ -76,11 +112,11 @@ const sentenceCount = (text: string) => text.match(/[.!?](?=\s|$)/g)?.length ?? 
 export function excerpt(markdown: string, limit = PARAGRAPH_LIMIT): string {
 	// 코드 표기 안의 글자(`<script>`, `__proto__`)는 마크다운이나 HTML로 읽지 않게 잠시 빼 둔다.
 	const codes: string[] = [];
-	const blocks = markdown
+	const text = markdown
 		.replace(/\r\n?/g, '\n')
 		.replace(/```[\s\S]*?```/g, '\n\n')
-		.replace(/`([^`\n]+)`/g, (_, code: string) => `\u0000${codes.push(code) - 1}\u0000`)
-		.replace(/<[^>]+>/g, ' ')
+		.replace(/`([^`\n]+)`/g, (_, code: string) => `\u0000${codes.push(code) - 1}\u0000`);
+	const blocks = stripHtml(text)
 		.split(/\n[ \t]*\n/)
 		.map((block) => ({
 			list: isListOrTable(block),

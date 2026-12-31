@@ -27,6 +27,12 @@ describe('excerpt', () => {
 		expect(excerpt(markdown)).toBe('Attackers can read arbitrary files.');
 	});
 
+	it('원문 주소만 알리는 줄은 건너뛴다', () => {
+		const markdown =
+			'(This advisory is canonically <https://advisories.example.com/secnote-2026-01.txt>)\n\nThe server crashes. Update now.';
+		expect(excerpt(markdown)).toBe('The server crashes. Update now.');
+	});
+
 	it('코드 표기 안의 글자는 그대로 둔다', () => {
 		expect(excerpt('Setting `__proto__` via `<script>` and a_b pollutes **all** objects.')).toBe(
 			'Setting __proto__ via <script> and a_b pollutes all objects.'
@@ -37,8 +43,48 @@ describe('excerpt', () => {
 		expect(excerpt('It checks only its _bsontype property, such as {"_bsontype":"ObjectID"}.')).toBe(
 			'It checks only its _bsontype property, such as {"_bsontype":"ObjectID"}.'
 		);
-		expect(excerpt('This is _very_ important and __bold__ text.')).toBe(
-			'This is very important and bold text.'
+		expect(excerpt('This is _very_ important and __really bold__ text.')).toBe(
+			'This is very important and really bold text.'
+		);
+	});
+
+	it('코드 표기가 없는 __proto__ 같은 이름은 강조 표시로 보지 않는다', () => {
+		const text = 'Attackers who supply a model file containing a __proto__ block can set properties.';
+		expect(excerpt(text)).toBe(text);
+	});
+
+	it('와일드카드와 포인터의 별표는 두고, 글을 감싼 별표만 뺀다', () => {
+		for (const text of [
+			'It leaves the * and # wildcards unescaped. Users can connect with a client ID of * or # and subscribe.',
+			'The *printf functions and *scanf functions are affected.',
+			'Versions 1.* and 2.* match *.example.com and /static/*/img/*.'
+		]) {
+			expect(excerpt(text)).toBe(text);
+		}
+		expect(excerpt('**Note:** this is *very* important, ***really***.')).toBe(
+			'Note: this is very important, really.'
+		);
+		expect(excerpt('**An *inner* mark\nover two lines** is removed.')).toBe(
+			'An inner mark over two lines is removed.'
+		);
+	});
+
+	it('부등호와 본문이 말하는 태그 이름은 두고, 서식으로 쓴 HTML만 뺀다', () => {
+		for (const text of [
+			'The parser mishandles a <template> element. Input with nested <svg> tags can reach <script> blocks.',
+			'On Python < 3.11 the check is skipped. Upgrade to Python >= 3.11 or > 2.0 of the library.',
+			'Splitting and joining with <br> tags. The file is /proc/<pid>/cmdline.'
+		]) {
+			expect(excerpt(text)).toBe(text);
+		}
+		expect(excerpt('<p>First <b>bold</b> part.</p>\n<p>Second<br/>part.</p>')).toBe(
+			'First bold part. Second part.'
+		);
+		expect(excerpt('See <https://example.com/a>. It is fixed.\n<img width="4" src="https://example.com/b.png" />')).toBe(
+			'See https://example.com/a. It is fixed.'
+		);
+		expect(excerpt('It leaks memory. Update now.\n<!-- _What > kind_\nof -->')).toBe(
+			'It leaks memory. Update now.'
 		);
 	});
 
