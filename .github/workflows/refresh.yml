@@ -40,8 +40,18 @@ jobs:
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
+      # 수집하고 대조하기까지 20분쯤 걸려서 그사이 새 공지가 올라오면 어긋난다.
+      # 어긋난 패키지만 다시 수집해 한 번 더 대조하고, 그래도 어긋나면 실패로 끝낸다.
+      # 대조가 끝까지 돌지 못했으면 목록이 없으므로 여기서 멈춘다.
       - name: 출처와 대조
-        run: pnpm verify
+        run: |
+          pnpm verify && exit 0
+          only="$(cat .cache/verify/mismatched.txt)"
+          echo "::warning::출처와 어긋나 다시 수집합니다: $only"
+          pnpm collect --only "$only"
+          pnpm verify --only "$only"
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
       - run: pnpm check
       - run: pnpm test

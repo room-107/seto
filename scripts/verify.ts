@@ -2,8 +2,9 @@
  * 수집한 표가 출처의 답과 같은지 확인한다. 패키지마다 버전 3개(최신 정식, 취약점이 가장 많은 버전, 가운데 버전)를
  * 골라 출처에 버전을 지정해 묻고, 표의 취약점 집합과 비교한다.
  *   node scripts/verify.ts [--only npm/next,...]
+ * 어긋난 패키지는 .cache/verify/mismatched.txt 에 `--only`에 그대로 넣을 수 있게 적는다.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PackageData, VersionEntry, Vulnerability } from '#lib/data/types.ts';
 import { inInterval, isAffected } from '#lib/judge/affected.ts';
@@ -15,6 +16,7 @@ import { ECOSYSTEMS } from './collect/ecosystems/index.ts';
 import { listWithFamily } from './collect/family.ts';
 
 const DATA_DIR = path.join(import.meta.dirname, '../static/data');
+const MISMATCHED_FILE = path.join(import.meta.dirname, '../.cache/verify/mismatched.txt');
 
 /**
  * 데이터베이스·서버는 제조사가 지원이 끝난 계열을 공지에 적지 않는다.
@@ -91,6 +93,10 @@ let unreviewed = 0;
 let relatedChecked = 0;
 let relatedMismatches = 0;
 let relatedExceptions = 0;
+const mismatched = new Set<string>();
+
+// 중간에 멈추면 지난 목록이 남아 엉뚱한 패키지를 다시 수집하게 된다.
+await rm(MISMATCHED_FILE, { force: true });
 
 for (const target of targets) {
 	const key = `${target.ecosystem}/${target.slug ?? target.name}`;
@@ -197,6 +203,7 @@ for (const target of targets) {
 		checked++;
 		if (missing.length || extra.length) {
 			mismatches++;
+			mismatched.add(key);
 			console.log(`불일치 ${key} ${entry.version}: 표에 없음 [${missing}] 표에만 있음 [${extra}]`);
 		} else if (expected.length) {
 			exceptions++;
@@ -250,6 +257,7 @@ for (const target of targets) {
 			if (expected.length) relatedExceptions++;
 			if (missing.length || extra.length) {
 				relatedMismatches++;
+				mismatched.add(key);
 				console.log(
 					`불일치 ${key} ${entry.version} 관련 ${pkg.name}: 표에 없음 [${missing}] 표에만 있음 [${extra.map((index) => pkg.vulnerabilities[index].id)}]`
 				);
@@ -264,4 +272,8 @@ console.log(
 );
 if (skipped) console.log(`제조사 자료를 읽지 못해 대조하지 않은 제품 ${skipped}개`);
 if (unreviewed) console.log(`출처에 없어 대조하지 않은 취약점 ${unreviewed}건(CVE 기록과 제조사 공지에서 보충)`);
-if (mismatches || relatedMismatches) process.exitCode = 1;
+if (mismatched.size) {
+	await mkdir(path.dirname(MISMATCHED_FILE), { recursive: true });
+	await writeFile(MISMATCHED_FILE, [...mismatched].join(','));
+	process.exitCode = 1;
+}
